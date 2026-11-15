@@ -596,7 +596,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         Bukkit.getPluginManager().callEvent(new CreatureDeathEvent(data, bukkitKiller, this, eventContributors));
 
         // Calculate damage distribution and distribute loot/XP
-        distributeLootAndXP();
+        if (eventOwner == null || !eventOwner.isPlaytest()) distributeLootAndXP();
 
         AetherHolder qxlHolder = getOrLoadHolder("deathActions");
         if (qxlHolder != null) {

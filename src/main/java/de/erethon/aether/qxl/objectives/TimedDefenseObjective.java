@@ -34,7 +34,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 
-@QLoadableDoc(value = "timed_defense",
+@QLoadableDoc(value = "timed_defense", contexts = "events",
         description = "Defeat the scheduled attackers before the deadline while keeping losses below the defender limit. Use the Hermes timed defense template to configure it.",
         shortExample = "<YAML section required>",
         longExample = {"defense:", "  type: timed_defense", "  attackers: [Bandit]", "  approaches: [village.east]",
@@ -43,6 +43,7 @@ public final class TimedDefenseObjective extends QBaseObjective<CreatureDeathEve
     private static final RuntimeStateSpec<DefenseRun> STATE =
             RuntimeStateSpec.activation("timed-defense", ignored -> new DefenseRun());
 
+    @de.erethon.questsxl.common.doc.QParamGroup
     private DefensePlan.Definition definition;
 
     @Override

@@ -10,6 +10,7 @@ import de.erethon.questsxl.common.script.QTranslatable;
 import de.erethon.questsxl.component.objective.ActiveObjective;
 import de.erethon.questsxl.component.objective.QBaseObjective;
 import de.erethon.questsxl.livingworld.QEvent;
+import de.erethon.questsxl.livingworld.EventParticipationProfile.Signal;
 import de.erethon.questsxl.player.QPlayer;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -73,10 +74,9 @@ public class KillMobObjective extends QBaseObjective<CreatureDeathEvent> impleme
             Set<QPlayer> contributors = QxlDeathCredit.contributors(death, event);
             QPlayer killer = death.getKiller() instanceof Player player ? getRelevantPlayer(active, player) : null;
             event.withObjectiveContributors(contributors, () -> {
-                var instigator = killer == null ? event : killer;
+                var instigator = killer == null || !event.acceptsSignalFrom(killer) ? event : killer;
                 if (conditions(event, instigator)) {
-                    event.getTrace().add("death", mobId + " counted for " + active.getComponentPath());
-                    checkCompletion(active, this, instigator);
+                    checkCompletion(active, this, instigator, Signal.MOB_KILL, mob.getUUID());
                 } else {
                     event.getTrace().add("rejected", mobId + " did not meet the objective conditions");
                 }
