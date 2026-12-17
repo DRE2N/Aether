@@ -4,7 +4,6 @@ import de.erethon.aether.Aether;
 import de.erethon.aether.ai.behavior.actions.MoveAwayFromAttackerAction;
 import de.erethon.aether.creature.AetherBaseMob;
 
-import java.util.Comparator;
 import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
@@ -14,6 +13,7 @@ public class MobBehaviorController {
     private final AetherBaseMob mob;
     private final BehaviorDefinition behavior;
     private final BehaviorContext context;
+    private final int tickPhase;
 
     private String currentStateId;
     private int stateTicks;
@@ -24,6 +24,7 @@ public class MobBehaviorController {
         this.mob = mob;
         this.behavior = behavior;
         this.context = new BehaviorContext(this, mob);
+        this.tickPhase = behavior == null ? 0 : Math.floorMod(mob.getId(), behavior.tickInterval());
     }
 
     /**
@@ -46,12 +47,17 @@ public class MobBehaviorController {
             return;
         }
 
-        applyTransitions(state);
+        // Script clocks advance on every tick. Idle transition checks can be staggered.
+        boolean engaged = mob.getTarget() != null || mob.hurtTime > 0 || mob.getBukkitLivingEntity().isChanneling();
+        if (engaged || (worldTicks + tickPhase + mob.getId()) % 4 == 0
+                || de.erethon.aether.ai.goals.CombatPerception.hostileArrivedNear(mob, 32)) {
+            applyTransitions(state);
+        }
         // A breakbar outcome may have changed state; never tick the old cast once more.
         state = getCurrentState();
         if (state == null) return;
 
-        if (worldTicks % behavior.tickInterval() != 0) {
+        if ((worldTicks + tickPhase) % behavior.tickInterval() != 0) {
             return;
         }
 
@@ -65,7 +71,7 @@ public class MobBehaviorController {
         if (behavior == null || mob.isDeadOrDying() || currentStateId == null) {
             return;
         }
-        if (worldTicks % behavior.tickInterval() != 0) {
+        if ((worldTicks + tickPhase) % behavior.tickInterval() != 0) {
             return;
         }
 
@@ -90,11 +96,7 @@ public class MobBehaviorController {
     }
 
     private void applyTransitions(BehaviorStateDefinition state) {
-        List<BehaviorTransitionDefinition> transitions = state.transitions().stream()
-                .sorted(Comparator.comparingInt(BehaviorTransitionDefinition::priority).reversed())
-                .toList();
-
-        for (BehaviorTransitionDefinition transition : transitions) {
+        for (BehaviorTransitionDefinition transition : state.transitions()) {
             if (stateTicks < transition.minStateTicks()) {
                 continue;
             }

@@ -2,6 +2,7 @@ package de.erethon.aether;
 
 import de.erethon.aether.commands.CommandCache;
 import de.erethon.aether.combat.MobAttributeCurve;
+import de.erethon.aether.combat.MobRanks;
 import de.erethon.aether.creature.ActiveCreatureManager;
 import de.erethon.aether.creature.CreatureManager;
 import de.erethon.aether.creature.SkinCache;
@@ -36,6 +37,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.minecraft.core.Holder;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import org.bukkit.Bukkit;
+import org.bukkit.craftbukkit.CraftWorld;
 import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -78,6 +80,7 @@ public final class Aether extends EPlugin implements Listener {
     SpawnerManager spawnerManager;
     MobSpawnConfig mobSpawnConfig;
     private Map<Holder<Attribute>, MobAttributeCurve> mobAttributeCurves = Map.of();
+    private MobRanks mobRanks = MobRanks.NONE;
     private static final String MOB_ATTRIBUTE_CURVES_FILE = "mob-attribute-curves.yml";
 
     private Hephaestus hephaestusPlugin;
@@ -135,6 +138,7 @@ public final class Aether extends EPlugin implements Listener {
             getDataFolder().mkdir();
         }
 
+        de.erethon.aether.ai.goals.CombatPerception.start(this);
         MODELS = new File(getDataFolder(), "models");
         if (!MODELS.exists()) {
             MODELS.mkdir();
@@ -163,6 +167,9 @@ public final class Aether extends EPlugin implements Listener {
         if (Bukkit.getPluginManager().isPluginEnabled("Factions")) {
             naturalSpawningListener = new NaturalSpawningListener(mobSpawnConfig);
             Bukkit.getPluginManager().registerEvents(naturalSpawningListener, this);
+            for (var world : Bukkit.getWorlds()) {
+                ((CraftWorld) world).getHandle().setSurfaceSpawning(true);
+            }
         } else {
             getLogger().warning("Factions is unavailable; region-aware natural spawning is disabled.");
         }
@@ -202,10 +209,17 @@ public final class Aether extends EPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        de.erethon.aether.ai.goals.CombatPerception.stop();
+        if (naturalSpawningListener != null) {
+            for (var world : Bukkit.getWorlds()) {
+                ((CraftWorld) world).getHandle().setSurfaceSpawning(false);
+            }
+        }
         skinCache.saveCache();
     }
     
     public void reload() {
+        de.erethon.aether.ai.goals.CombatPerception.invalidateDecisions();
         errors.clear();
         loadMobAttributeCurves();
         creatureManager.reload();
@@ -219,6 +233,10 @@ public final class Aether extends EPlugin implements Listener {
         for (ErrorEntry error : errors) {
             sendNiceErrorToAdmins(error);
         }
+    }
+
+    public MobRanks getMobRanks() {
+        return mobRanks;
     }
 
     public Map<Holder<Attribute>, MobAttributeCurve> getMobAttributeCurves() {
@@ -241,6 +259,7 @@ public final class Aether extends EPlugin implements Listener {
             config.load(file);
             curves.putAll(MobAttributeCurve.load(config));
             mobAttributeCurves = Map.copyOf(curves);
+            mobRanks = MobRanks.load(config.contains("ranks") ? config : bundled);
         } catch (IOException | InvalidConfigurationException | IllegalArgumentException e) {
             addException(MOB_ATTRIBUTE_CURVES_FILE, "Could not load mob attribute curves: " + e.getMessage(),
                     "Correct the curve configuration and reload Aether", null);
@@ -316,7 +335,7 @@ public final class Aether extends EPlugin implements Listener {
 
     public void registerTranslation(String key, Locale locale, String translation) {
         hephaestusPlugin.getTranslationManager().registerTranslation(key, locale, translation);
-        Aether.log("Registered translation " + key + " for locale " + locale + " with text: " + translation);
+        getLogger().fine("Registered translation " + key + " for locale " + locale + " with text: " + translation);
     }
 
     public MobSpawnConfig getMobSpawnConfig() {
@@ -332,6 +351,9 @@ public final class Aether extends EPlugin implements Listener {
         if (Bukkit.getPluginManager().isPluginEnabled("Factions")) {
             naturalSpawningListener = new NaturalSpawningListener(mobSpawnConfig);
             Bukkit.getPluginManager().registerEvents(naturalSpawningListener, this);
+            for (var world : Bukkit.getWorlds()) {
+                ((CraftWorld) world).getHandle().setSurfaceSpawning(true);
+            }
         }
     }
 

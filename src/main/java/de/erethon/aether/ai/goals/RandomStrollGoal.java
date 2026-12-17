@@ -17,7 +17,7 @@ public class RandomStrollGoal extends AEPathfinderGoal {
 
     @Override
     public Goal get(LivingEntity entity) {
-        return new net.minecraft.world.entity.ai.goal.RandomStrollGoal((PathfinderMob) entity, speed, interval, checkNoActionTime);
+        return IdleStrollBudget.stroll((PathfinderMob) entity, speed, interval, checkNoActionTime);
     }
 
     @Override

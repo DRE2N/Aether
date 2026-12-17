@@ -23,16 +23,50 @@ public final class EncounterSpawnPlacement {
 
     public static final int MAX_NEARBY_HOSTILES = 4;
     public static final int BUDGET_RADIUS = 20;
+    private static final int[] EVENT_HEIGHT_OFFSETS = {0, 1, -1, 2, -2, 3, -3};
 
     private EncounterSpawnPlacement() {
     }
 
     public static boolean fits(ServerLevel level, AetherBaseMob mob) {
-        AABB bounds = mob.getBoundingBox();
+        return fits(level, mob, mob.getBoundingBox());
+    }
+
+    private static boolean fits(ServerLevel level, AetherBaseMob mob, AABB bounds) {
         return level.hasChunksAt((int) Math.floor(bounds.minX), (int) Math.floor(bounds.minZ),
                         (int) Math.floor(bounds.maxX), (int) Math.floor(bounds.maxZ))
                 && level.getWorldBorder().isWithinBounds(bounds)
                 && level.noCollision(mob, bounds) && !level.containsAnyLiquid(bounds);
+    }
+
+    public static Location findEventPosition(ServerLevel level, AetherBaseMob mob, Location origin) {
+        // Try the authored height first, then nearby footing on uneven terrain.
+        for (int dy : EVENT_HEIGHT_OFFSETS) {
+            for (int radius = 0; radius <= 3; radius++) {
+                for (int x = -radius; x <= radius; x++) {
+                    for (int z = -radius; z <= radius; z++) {
+                        if (Math.max(Math.abs(x), Math.abs(z)) != radius) continue;
+                        double targetX = origin.getX() + x;
+                        double targetY = origin.getY() + dy;
+                        double targetZ = origin.getZ() + z;
+                        BlockPos feet = BlockPos.containing(targetX, targetY, targetZ);
+                        if (!level.isInValidBounds(feet)
+                                || !level.hasChunksAt(feet.getX(), feet.getZ(), feet.getX(), feet.getZ())) continue;
+                        if (mob.getData().isGravity()) {
+                            double floor = level.getBlockFloorHeight(feet);
+                            if (!Double.isFinite(floor)) continue;
+                            targetY = feet.getY() + floor;
+                        }
+                        AABB bounds = mob.getBoundingBox().move(targetX - mob.getX(),
+                                targetY - mob.getY(), targetZ - mob.getZ());
+                        if (fits(level, mob, bounds)) {
+                            return new Location(origin.getWorld(), targetX, targetY, targetZ, origin.getYaw(), origin.getPitch());
+                        }
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     static int publicHostiles(ServerLevel level, BlockPos pos) {

@@ -29,9 +29,6 @@ public class ModelledMob extends AetherBaseMob {
     private ModeledEntity model;
 
     private EntityStatusDisplay display;
-    private TextDisplay healthDisplay;
-    private TextDisplay nameTag;
-    private TextDisplay statusDisplay;
     private double hitboxHeight;
 
     private AnimationStateType currentMovementState = AnimationStateType.IDLE;
@@ -73,20 +70,15 @@ public class ModelledMob extends AetherBaseMob {
         model.setUnderlyingEntity(getBukkitEntity());
         Hecate hecate = Hecate.getInstance();
         display = new EntityStatusDisplay(getBukkitLivingEntity());
-        healthDisplay = display.healthDisplay;
-        nameTag = display.entityNameTag;
-        statusDisplay = display.statusDisplay;
-        if (healthDisplay == null || nameTag == null || statusDisplay == null) {
-            return;
-        }
+        display.useModelAnchor(hitboxHeight, () -> {
+            var viewers = model.getViewers();
+            viewers.removeIf(id -> {
+                var viewer = org.bukkit.Bukkit.getPlayer(id);
+                return viewer == null || !de.erethon.aether.qxl.QxlInstanceScope.canInteract(this, (org.bukkit.entity.Entity) viewer);
+            });
+            return viewers;
+        });
         hecate.getStatusDisplayManager().addStatusDisplay(getBukkitLivingEntity(), display);
-        // We will handle positioning ourselves to account for the entity changes
-        getBukkitEntity().removePassenger(nameTag);
-        getBukkitEntity().removePassenger(healthDisplay);
-        getBukkitEntity().removePassenger(statusDisplay);
-        healthDisplay.setTeleportDuration(1);
-        statusDisplay.setTeleportDuration(1);
-        nameTag.setTeleportDuration(1);
     }
 
     @Override
@@ -148,15 +140,6 @@ public class ModelledMob extends AetherBaseMob {
             model.getAnimationComponent().playAnimation(targetState.name().toLowerCase(), false, true);
             currentMovementState = targetState;
         }
-        if (nameTag == null || healthDisplay == null || statusDisplay == null) {
-            return;
-        }
-        // Update displays
-        Location loc = getBukkitEntity().getLocation().add(0, hitboxHeight + 0.18f, 0);
-        loc.setPitch(0);
-        loc.setYaw(0);
-        nameTag.teleport(loc);
-        healthDisplay.teleport(loc);
-        statusDisplay.teleport(loc);
+        if (display != null) display.moveModelAnchor();
     }
 }

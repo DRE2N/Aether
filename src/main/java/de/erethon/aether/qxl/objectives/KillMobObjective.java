@@ -83,6 +83,11 @@ public class KillMobObjective extends QBaseObjective<CreatureDeathEvent> impleme
             });
             return;
         }
+        // Everyone who took part in the fight gets the credit, not only the last hit
+        if (active.getHolder() instanceof QPlayer owner && death.getContributors().contains(owner.getCharacterId())) {
+            if (conditions(owner, owner)) checkCompletion(active, this, owner);
+            return;
+        }
         if (death.getKiller() instanceof Player player) {
             QPlayer owner = getRelevantPlayer(active, player);
             if (owner != null && conditions(active.getHolder(), owner)) checkCompletion(active, this, owner);

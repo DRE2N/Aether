@@ -180,7 +180,7 @@ public class CreatureManager {
         try {
             clazz = (Class<? extends Entity>) Class.forName(className);
             EntityType.customEntities.put(id, Map.entry(Aether.getInstance(), clazz));
-            Aether.log("Registered class mapping for " + id + " to " + className);
+            Aether.getInstance().getLogger().fine("Registered class mapping for " + id + " to " + className);
         } catch (ClassNotFoundException e) {
             Aether.addException("NPCData", "Error loading NPC data" + id, "Class " + className + " not found", e);
             Aether.log("Error loading NPC data " + id + ": Class " + className + " not found");

@@ -129,16 +129,14 @@ public final class TimedDefenseObjective extends QBaseObjective<CreatureDeathEve
             throw exception;
         }
         var tasks = active.getRuntimeScope();
-        tasks.later(() -> spawn(active, event, run, run.plan.defenders(), false), 0);
+        tasks.later(() -> spawn(active, event, run, run.plan.defenders(), false, () -> {}), 0);
         for (DefensePlan.Wave wave : run.plan.waves()) {
-            tasks.later(() -> {
-                if (spawn(active, event, run, wave.attackers(), true)) {
-                    run.wavesSpawned++;
-                    event.getTrace().add("wave", "Wave " + run.wavesSpawned + " spawned " + wave.attackers().size()
-                            + " attackers at " + wave.attackers().getFirst().point());
-                    updateTrace(active, event, run);
-                }
-            }, wave.atSeconds() * 20L);
+            tasks.later(() -> spawn(active, event, run, wave.attackers(), true, () -> {
+                run.wavesSpawned++;
+                event.getTrace().add("wave", "Wave " + run.wavesSpawned + " spawned " + wave.attackers().size()
+                        + " attackers at " + wave.attackers().getFirst().point());
+                updateTrace(active, event, run);
+            }), wave.atSeconds() * 20L);
         }
         tasks.later(() -> fail(event, "Deadline expired"), run.plan.deadlineSeconds() * 20L);
         tasks.repeating(() -> updateTrace(active, event, run), 20, 20);
@@ -147,26 +145,24 @@ public final class TimedDefenseObjective extends QBaseObjective<CreatureDeathEve
         updateTrace(active, event, run);
     }
 
-    private boolean spawn(ActiveObjective active, QEvent event, DefenseRun run, List<DefensePlan.Spawn> spawns, boolean attacker) {
-        for (DefensePlan.Spawn spawn : spawns) {
-            if (!active.isRunning() || !event.isCurrentStage(active.getStage())) return false;
-            try {
-                NPCData npc = Aether.getInstance().getCreatureManager().getByID(spawn.mob());
-                if (npc == null || npc.isInvulnerable() || (attacker && npc.isInvulnerableToPlayers())) {
-                    throw new IllegalArgumentException("Invalid defense mob " + spawn.mob());
-                }
-                Location point = run.points.get(spawn.point());
-                var mob = QxlMobSpawner.spawnDefenseMob(npc, point, spawn.level(), event);
-                run.actors.put(mob.getUUID(), attacker);
-                Location home = attacker && run.rally != null ? run.rally : point;
-                int homeRange = attacker && run.rally == null ? event.getRange() : 8;
-                mob.setHomeTo(new BlockPos(home.getBlockX(), home.getBlockY(), home.getBlockZ()), homeRange);
-            } catch (ReflectiveOperationException | RuntimeException exception) {
-                fail(event, "Spawn failed for " + spawn.mob() + " at " + spawn.point() + " (" + exception.getMessage() + ")");
-                return false;
+    private void spawn(ActiveObjective active, QEvent event, DefenseRun run, List<DefensePlan.Spawn> spawns,
+                       boolean attacker, Runnable complete) {
+        if (!active.isRunning() || !event.isCurrentStage(active.getStage())) return;
+        QxlMobSpawner.spawnBatch(active.getRuntimeScope(), spawns, spawn -> {
+            NPCData npc = Aether.getInstance().getCreatureManager().getByID(spawn.mob());
+            if (npc == null || npc.isInvulnerable() || (attacker && npc.isInvulnerableToPlayers())) {
+                throw new IllegalArgumentException("Invalid defense mob " + spawn.mob());
             }
-        }
-        return true;
+            var mob = QxlMobSpawner.spawnDefenseMob(npc, run.points.get(spawn.point()), spawn.level(), event);
+            run.actors.put(mob.getUUID(), attacker);
+            if (attacker && run.rally == null) {
+                QxlMobSpawner.setDefaultEventHome(mob, event);
+            } else {
+                Location home = attacker ? run.rally : mob.getBukkitEntity().getLocation();
+                mob.setHomeTo(new BlockPos(home.getBlockX(), home.getBlockY(), home.getBlockZ()), 8);
+            }
+        }, complete, (spawn, exception) ->
+                fail(event, "Spawn failed for " + spawn.mob() + " at " + spawn.point() + " (" + exception.getMessage() + ")"));
     }
 
     @Override

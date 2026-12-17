@@ -1,9 +1,12 @@
 package de.erethon.aether.ai.goals;
 
 import de.erethon.aether.creature.AetherBaseMob;
+import de.erethon.aether.spawning.EncounterSpawnPlacement;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.phys.Vec3;
+import org.bukkit.Location;
 import org.bukkit.event.entity.EntityTargetEvent;
 
 import java.util.EnumSet;
@@ -13,10 +16,15 @@ public final class ReturnHomeGoal extends Goal {
 
     private static final int CHASE_BUFFER = 8;
     private static final int MIN_LEASH_RADIUS = 12;
+    private static final int EVENT_IDLE_RADIUS = 12;
+    private static final int EVENT_CHASE_BUFFER = 12;
+    private static final int EVENT_PATH_TIMEOUT = 160;
 
     private final AetherBaseMob mob;
     private boolean returning;
     private int nextPathAttempt;
+    private int lastProgressTick;
+    private double bestDistance;
 
     public ReturnHomeGoal(AetherBaseMob mob) {
         this.mob = mob;
@@ -29,13 +37,20 @@ public final class ReturnHomeGoal extends Goal {
             return false;
         }
         int radius = Math.max(MIN_LEASH_RADIUS, mob.getHomeRadius() + CHASE_BUFFER);
-        return mob.distanceToSqr(Vec3.atBottomCenterOf(mob.getHomePosition())) > (double) radius * radius;
+        if (mob.hasDefaultEventHome()) {
+            radius = mob.getTarget() == null ? Math.min(EVENT_IDLE_RADIUS, mob.getHomeRadius()) : eventChaseRadius();
+        }
+        return mob.distanceToSqr(home()) > (double) radius * radius;
     }
 
     @Override
     public boolean canContinueToUse() {
-        return mob.hasHome() && !mob.shouldSuppressCombatGoalsFromBehavior() && !mob.isWithinHome()
-                && mob.distanceToSqr(Vec3.atBottomCenterOf(mob.getHomePosition())) > 4;
+        if (!mob.hasHome() || mob.shouldSuppressCombatGoalsFromBehavior()) return false;
+        if (mob.hasDefaultEventHome()) {
+            int arrivalRadius = Math.clamp(mob.getHomeRadius() / 2, 1, 4);
+            return mob.distanceToSqr(home()) > (double) arrivalRadius * arrivalRadius;
+        }
+        return !mob.isWithinHome() && mob.distanceToSqr(home()) > 4;
     }
 
     @Override
@@ -45,15 +60,36 @@ public final class ReturnHomeGoal extends Goal {
         mob.setAggressive(false);
         mob.getNavigation().stop();
         nextPathAttempt = mob.tickCount;
+        lastProgressTick = mob.tickCount;
+        bestDistance = mob.distanceToSqr(home());
     }
 
     @Override
     public void tick() {
+        Vec3 home = home();
+        if (mob.hasDefaultEventHome()) {
+            double distance = mob.distanceToSqr(home);
+            if (distance + 1 < bestDistance) {
+                bestDistance = distance;
+                lastProgressTick = mob.tickCount;
+            } else if (mob.tickCount - lastProgressTick >= EVENT_PATH_TIMEOUT) {
+                lastProgressTick = mob.tickCount;
+                ServerLevel level = (ServerLevel) mob.level();
+                Location safe = EncounterSpawnPlacement.findEventPosition(level, mob,
+                        new Location(level.getWorld(), home.x, home.y, home.z));
+                if (safe != null && home.distanceToSqr(safe.getX(), safe.getY(), safe.getZ()) < distance) {
+                    mob.getNavigation().stop();
+                    mob.teleportTo(safe.getX(), safe.getY(), safe.getZ());
+                    mob.setDeltaMovement(Vec3.ZERO);
+                    mob.resetFallDistance();
+                    return;
+                }
+            }
+        }
         if (mob.tickCount < nextPathAttempt || !mob.getNavigation().isDone()) {
             return;
         }
 
-        Vec3 home = Vec3.atBottomCenterOf(mob.getHomePosition());
         if (!mob.getNavigation().moveTo(home.x, home.y, home.z, 1.2)) {
             Vec3 waypoint = DefaultRandomPos.getPosTowards(mob, 12, 5, home, Math.PI / 2);
             if (waypoint != null) {
@@ -71,5 +107,19 @@ public final class ReturnHomeGoal extends Goal {
 
     public boolean blocksTargeting() {
         return returning || canUse();
+    }
+
+    public boolean canChaseTo(Vec3 position) {
+        int radius = eventChaseRadius();
+        return !mob.hasDefaultEventHome() || !mob.hasHome()
+                || home().distanceToSqr(position) <= (double) radius * radius;
+    }
+
+    private Vec3 home() {
+        return Vec3.atBottomCenterOf(mob.getHomePosition());
+    }
+
+    private int eventChaseRadius() {
+        return mob.getHomeRadius() + EVENT_CHASE_BUFFER;
     }
 }

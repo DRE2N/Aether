@@ -51,7 +51,7 @@ public class GoalLoader {
     public static Set<AEPathfinderGoal> loadGoals(List<String> cfg) {
         Set<AEPathfinderGoal> goals = new HashSet<>();
         for (String cfgString : cfg) {
-            Aether.log("Raw: " + cfgString);
+            Aether.getInstance().getLogger().fine(() -> "Raw goal: " + cfgString);
             String[] split = cfgString.split(";");
             if (split.length < 2) {
                 Aether.addException("GoalLoader", "Invalid goal config: " + cfgString, "Expected format: '<prio>;<goal_name>;<goal_config>'", null);
@@ -74,7 +74,7 @@ public class GoalLoader {
                 continue;
             }
             AEPathfinderGoal goal = null;
-            Aether.log("Split1: " + Arrays.toString(split));
+            Aether.getInstance().getLogger().fine(() -> "Goal fields: " + Arrays.toString(split));
             switch (goalType) {
                 case AVOID_TARGET -> {
                     goal = new AEAvoidTargetGoal();
@@ -132,7 +132,7 @@ public class GoalLoader {
                 }
             }
             String[] args = Arrays.copyOfRange(split, 2,split.length);
-            Aether.log("SplitArgs: " + Arrays.toString(args));
+            Aether.getInstance().getLogger().fine(() -> "Goal arguments: " + Arrays.toString(args));
             try {
                 goal.load(args);
             }

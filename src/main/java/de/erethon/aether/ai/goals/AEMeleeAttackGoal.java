@@ -34,6 +34,7 @@ public class AEMeleeAttackGoal extends Goal {
     private int recoverUntil;
     private int nextPathAttempt;
     private Vec3 lastPathTarget;
+    private LivingEntity lastChaseTarget;
 
     public AEMeleeAttackGoal(PathfinderMob mob, double speedModifier, boolean followingTargetEvenIfNotSeen) {
         this.mob = mob;
@@ -46,7 +47,8 @@ public class AEMeleeAttackGoal extends Goal {
     public boolean canUse() {
         LivingEntity target = mob.getTarget();
         return target != null && target.isAlive() && mob.canAttack(target)
-                && (!(mob instanceof AetherBaseMob base) || !base.shouldSuppressCombatGoalsFromBehavior());
+                && (!(mob instanceof AetherBaseMob base) || !base.shouldSuppressCombatGoalsFromBehavior())
+                && (followingTargetEvenIfNotSeen || mob.getSensing().hasLineOfSight(target));
     }
 
     @Override
@@ -58,7 +60,8 @@ public class AEMeleeAttackGoal extends Goal {
     public void start() {
         mob.setAggressive(true);
         lastPathTarget = null;
-        nextPathAttempt = 0;
+        lastChaseTarget = null;
+        nextPathAttempt = mob.tickCount + Math.floorMod(mob.getId(), 4);
     }
 
     @Override
@@ -161,18 +164,23 @@ public class AEMeleeAttackGoal extends Goal {
     }
 
     private void chase(LivingEntity target) {
-        if (mob.tickCount < nextPathAttempt
-                || (!mob.getNavigation().isDone() && lastPathTarget != null
-                && lastPathTarget.distanceToSqr(target.position()) < 1.0)) {
+        var navigation = mob.getNavigation();
+        Vec3 targetPosition = target.position();
+        if (mob.tickCount < nextPathAttempt || (target == lastChaseTarget && !navigation.isDone()
+                && lastPathTarget != null && lastPathTarget.distanceToSqr(targetPosition) < 2.25)) {
             return;
         }
 
         Vec3 direction = horizontalDirectionTo(target);
         double stopAt = Math.max(0.1, MeleeReachUtil.approximateMeleeReach(mob, target) - MeleeReachUtil.CHASE_INSET_BLOCKS);
-        Vec3 approach = target.position().subtract(direction.scale(stopAt));
-        boolean foundPath = mob.getNavigation().moveTo(approach.x, approach.y, approach.z, speedModifier);
-        lastPathTarget = target.position();
-        nextPathAttempt = mob.tickCount + (foundPath ? 5 : 15) + Math.floorMod(mob.getId(), 4);
+        Vec3 approach = targetPosition.subtract(direction.scale(stopAt));
+        var path = navigation.createPath(approach.x, approach.y, approach.z, 1);
+        boolean accepted = path != null && navigation.moveTo(path, speedModifier);
+        if (accepted) {
+            lastChaseTarget = target;
+            lastPathTarget = targetPosition;
+        }
+        nextPathAttempt = mob.tickCount + (accepted ? 6 : 10) + Math.floorMod(mob.getId(), 6);
     }
 
     private Vec3 horizontalDirectionTo(LivingEntity target) {

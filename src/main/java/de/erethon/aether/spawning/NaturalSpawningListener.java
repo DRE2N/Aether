@@ -44,6 +44,7 @@ public class NaturalSpawningListener implements Listener {
     // Cache some values
     private final HashMap<Holder<Biome>, WeightedList<MobSpawnSettings.SpawnerData>> spawnerDataCache = new HashMap<>();
     private final HashMap<Holder<Biome>, WeightedList<NPCData>> npcDataCache = new HashMap<>();
+    private final HashMap<String, WeightedList<MobSpawnSettings.SpawnerData>> regionPlaceholderCache = new HashMap<>();
     private final HashMap<Region, WeightedList<NPCData>> regionNpcDataCache = new HashMap<>();
 
     private final Random random = new Random();
@@ -52,8 +53,11 @@ public class NaturalSpawningListener implements Listener {
         this.spawnConfig = spawnConfig;
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     private void onFinalizeSpawn(MobSpawnFinalizedEvent event) {
+        if (event.getMobCategory() != MobCategory.MONSTER) {
+            return;
+        }
         Location loc = new Location(event.getLevel().getWorld(), event.getPos().getX(), event.getPos().getY(), event.getPos().getZ());
         Region region = regionManager.getRegionByLocation(loc);
         Holder<Biome> biome = event.getLevel().getBiome(event.getPos());
@@ -73,10 +77,14 @@ public class NaturalSpawningListener implements Listener {
         try {
             AetherBaseMob activeNPC = createMob(event.getLevel(), data, mobLevel);
             activeNPC.snapTo(currentMob.position(), currentMob.getYRot(), currentMob.getXRot());
+            if (!event.getLevel().noCollision(activeNPC) || !activeNPC.checkSpawnObstruction(event.getLevel())) {
+                event.setCancelled(true);
+                activeNPC.discard();
+                return;
+            }
             activeNPC.applyRelativeHome();
             event.setMob(activeNPC);
-            event.getLevel().getChunkSource().chunkMap.updatePlayerMobTypeMap(activeNPC);
-            if (event.getMobCategory() == MobCategory.MONSTER && !activeNPC.isRemoved()) {
+            if (!activeNPC.isRemoved()) {
                 encounters.tryPlan(event.getLevel(), activeNPC, region, pool, mobLevel);
             }
         } catch (ReflectiveOperationException e) {
@@ -188,7 +196,8 @@ public class NaturalSpawningListener implements Listener {
         Location loc = new Location(event.getLevel().getWorld(), event.getPos().getX(), event.getPos().getY(), event.getPos().getZ());
         Region region = regionManager.getRegionByLocation(loc);
         if (region != null) {
-            WeightedList<MobSpawnSettings.SpawnerData> regionPlaceholders = buildPlaceholderSpawns(spawnConfig.getSpawnsForRegion(region.getName()), event.getMobCategory());
+            WeightedList<MobSpawnSettings.SpawnerData> regionPlaceholders = regionPlaceholderCache.computeIfAbsent(
+                    region.getName(), name -> buildPlaceholderSpawns(spawnConfig.getSpawnsForRegion(name), MobCategory.MONSTER));
             if (!regionPlaceholders.isEmpty()) {
                 event.setSpawnerData(regionPlaceholders);
                 return;

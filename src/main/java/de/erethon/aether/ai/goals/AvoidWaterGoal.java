@@ -18,7 +18,7 @@ public class AvoidWaterGoal extends AEPathfinderGoal {
 
     @Override
     public Goal get(LivingEntity entity) {
-        return new WaterAvoidingRandomStrollGoal((PathfinderMob) entity, speed, interval);
+        return IdleStrollBudget.avoidWater((PathfinderMob) entity, speed, interval);
     }
 
     @Override

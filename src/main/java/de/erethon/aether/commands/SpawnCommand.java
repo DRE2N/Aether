@@ -21,8 +21,9 @@ public class SpawnCommand extends ECommand {
         setCommand("spawn");
         setAliases("s");
         setMinArgs(0);
-        setMaxArgs(3);
+        setMaxArgs(7);
         setPlayerCommand(true);
+        setConsoleCommand(true);
         setHelp("Help.");
         setPermission("mxl.spawn");
     }
@@ -40,7 +41,7 @@ public class SpawnCommand extends ECommand {
 
         Location location = null;
         int amount = 0;
-        if (args.length > 2) {
+        if (args.length > 2 && args[2] != null) {
             amount = Integer.parseInt(args[2]);
         }
         if (args.length > 3) {
@@ -49,28 +50,45 @@ public class SpawnCommand extends ECommand {
                 return;
             }
             World world = Bukkit.getWorld(args[3]);
-            int x = Integer.parseInt(args[4]);
-            int y = Integer.parseInt(args[5]);
-            int z = Integer.parseInt(args[6]);
-            location = new Location(world, x, y, z);
+            if (world == null) {
+                MessageUtil.sendMessage(commandSender, "&cDie Welt " + args[3] + " &cexistiert nicht.");
+                return;
+            }
+            // Whole numbers mean the middle of the block
+            location = new Location(world, coordinate(args[4]), Double.parseDouble(args[5]), coordinate(args[6]),
+                    args.length > 7 ? Float.parseFloat(args[7]) : 0, 0);
         }
+        Player player = commandSender instanceof Player sender ? sender : null;
         if (location == null) {
-            Player player = (Player) commandSender;
-            for (int i = 0; i <= amount; i++) {
-                try {
-                    Class<? extends AetherBaseMob> toSpawn = npcData.getEntityClass();
-                    AetherBaseMob activeNPC = toSpawn.getConstructor(NPCData.class, World.class).newInstance(npcData, player.getWorld());
-                    activeNPC.setPos(player.getX(), player.getY(), player.getZ());
-                    activeNPC.setInstanceScope(QxlInstanceScope.getPlayerScopeAt(player, player.getLocation()));
-                    activeNPC.addToWorld();
-                    MessageUtil.sendMessage(commandSender, "&aNPC " + npcData.getID() + " gespawnt. BaseClass: " + activeNPC.getClass().getSimpleName());
-                } catch (Exception e) {
-                    MessageUtil.sendMessage(commandSender, "&cFehler beim Spawnen des NPCs: " + e.getMessage());
-                    Aether.log("Error while spawning NPC " + npcData.getID()+ " for " + player.getName());
-                    e.printStackTrace();
-                }
+            if (player == null) {
+                MessageUtil.sendMessage(commandSender, "&cBitte gebe alle Parameter an. /ae s <mob> <amount> <world> <x> <y> <z> [yaw]");
+                return;
+            }
+            location = player.getLocation();
+        } else {
+            location.getChunk(); // Loads the chunk, entities cannot be added to an unloaded one
+        }
+        for (int i = 0; i <= amount; i++) {
+            try {
+                Class<? extends AetherBaseMob> toSpawn = npcData.getEntityClass();
+                AetherBaseMob activeNPC = toSpawn.getConstructor(NPCData.class, World.class).newInstance(npcData, location.getWorld());
+                activeNPC.setPos(location.getX(), location.getY(), location.getZ());
+                activeNPC.setYRot(location.getYaw());
+                activeNPC.setYHeadRot(location.getYaw());
+                if (player != null) activeNPC.setInstanceScope(QxlInstanceScope.getPlayerScopeAt(player, location));
+                activeNPC.addToWorld();
+                MessageUtil.sendMessage(commandSender, "&aNPC " + npcData.getID() + " gespawnt. BaseClass: " + activeNPC.getClass().getSimpleName());
+            } catch (Exception e) {
+                MessageUtil.sendMessage(commandSender, "&cFehler beim Spawnen des NPCs: " + e.getMessage());
+                Aether.log("Error while spawning NPC " + npcData.getID() + " for " + commandSender.getName());
+                e.printStackTrace();
             }
         }
+    }
+
+    private static double coordinate(String value) {
+        double parsed = Double.parseDouble(value);
+        return value.contains(".") ? parsed : parsed + 0.5;
     }
 
     @Override

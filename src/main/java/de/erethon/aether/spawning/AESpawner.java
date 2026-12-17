@@ -397,7 +397,7 @@ public class AESpawner {
         int z = config.getInt("loc.z", 0);
         isTicking = config.getBoolean("isTicking", true);
         centerLocation = new Location(world, x, y, z);
-        Aether.log("Loaded spawner " + config.getName() + " at " + centerLocation);
+        Aether.getInstance().getLogger().fine("Loaded spawner " + config.getName() + " at " + centerLocation);
         radius = config.getInt("radius", 16);
         radiusY = config.getInt("radiusY", 4);
         mobsPerSpawn = config.getInt("mobsPerSpawn", 1);

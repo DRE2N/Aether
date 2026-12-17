@@ -3,7 +3,7 @@ package de.erethon.aether.creature;
 import com.magmaguy.freeminecraftmodels.utils.DataMappings;
 import de.erethon.aether.Aether;
 import de.erethon.aether.ai.behavior.BehaviorTrigger;
-import de.erethon.aether.ai.goals.AetherTargetingCache;
+import de.erethon.aether.ai.goals.CombatPerception;
 import de.erethon.aether.ai.behavior.MobBehaviorController;
 import de.erethon.aether.ai.goals.AEMeleeAttackGoal;
 import de.erethon.aether.ai.goals.AEPathfinderGoal;
@@ -77,7 +77,7 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
-import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
+import de.erethon.aether.ai.goals.IdleStrollBudget;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -135,7 +135,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
     private String instanceScope = null;
     private int instanceVisibilityTicks = 0;
     private final Set<java.util.UUID> instanceHiddenPlayers = new HashSet<>();
-    private EntityStatusDisplay detachedHorseStatusDisplay;
+
 
     protected int mobLevel = 1;
     private boolean hasSpawnLevel;
@@ -156,10 +156,13 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
     private boolean isTalking = false;
     private boolean isChargingCrossbow = false;
     private ReturnHomeGoal returnHomeGoal;
+    private boolean defaultEventHome;
     private boolean inSetTarget = false;
     private boolean skipPostTargetSideEffects = false;
     private MobBehaviorController behaviorController;
 
+    private UUID provokedBy;
+    private int provokedAt;
     private org.bukkit.entity.Player lastAttackingPlayer;
 
     private final Map<Player, Double> damageTracker = new HashMap<>();
@@ -200,6 +203,15 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
 
     public UUID getEventRunId() {
         return eventRunId;
+    }
+
+    public void setDefaultEventHome(int range) {
+        setHomeTo(blockPosition(), range);
+        defaultEventHome = true;
+    }
+
+    public boolean hasDefaultEventHome() {
+        return defaultEventHome;
     }
 
     protected Set<org.bukkit.entity.Player> getDamageParticipants() {
@@ -247,7 +259,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         if (data.isInstancable() || instanceScope != null) {
             getBukkitLivingEntity().setVisibleByDefault(false);
         }
-        level.addFreshEntity(this);
+        if (level.addFreshEntity(this)) CombatPerception.observe(this);
         QxlInstanceScope.syncVisibility(this);
     }
 
@@ -261,6 +273,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
             remove(RemovalReason.DISCARDED);
             return;
         }
+        if ((tickCount & 3) == (getId() & 3)) CombatPerception.observe(this);
         getBossBreakbar();
         if (bossBreakbar != null) bossBreakbar.tick();
         if (getTarget() != null && !QxlInstanceScope.canInteract(this, getTarget())) {
@@ -279,45 +292,10 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         if (behaviorController != null && (bossBreakbar == null || !bossBreakbar.isBroken())) {
             behaviorController.tickAfterGoals();
         }
-        syncHorseStatusDisplay();
         if (++instanceVisibilityTicks >= 10) {
             instanceVisibilityTicks = 0;
             QxlInstanceScope.syncVisibility(this);
         }
-    }
-
-    private void syncHorseStatusDisplay() {
-        if (!isHorseDisplayType() || this instanceof ModelledMob) {
-            return;
-        }
-        EntityStatusDisplay display = Hecate.getInstance().getStatusDisplayManager().getStatusDisplay(getBukkitLivingEntity());
-        if (display == null || display.entityNameTag == null || display.healthDisplay == null || display.statusDisplay == null) {
-            return;
-        }
-        if (display != detachedHorseStatusDisplay) {
-            getBukkitEntity().removePassenger(display.entityNameTag);
-            getBukkitEntity().removePassenger(display.healthDisplay);
-            getBukkitEntity().removePassenger(display.statusDisplay);
-            display.entityNameTag.setTeleportDuration(1);
-            display.healthDisplay.setTeleportDuration(1);
-            display.statusDisplay.setTeleportDuration(1);
-            detachedHorseStatusDisplay = display;
-        }
-        Location location = getBukkitLivingEntity().getLocation();
-        location.setY(getBoundingBox().maxY + 0.18);
-        location.setPitch(0);
-        location.setYaw(0);
-        display.entityNameTag.teleport(location);
-        display.healthDisplay.teleport(location);
-        display.statusDisplay.teleport(location);
-    }
-
-    private boolean isHorseDisplayType() {
-        return displayType == net.minecraft.world.entity.EntityTypes.HORSE
-                || displayType == net.minecraft.world.entity.EntityTypes.DONKEY
-                || displayType == net.minecraft.world.entity.EntityTypes.MULE
-                || displayType == net.minecraft.world.entity.EntityTypes.SKELETON_HORSE
-                || displayType == net.minecraft.world.entity.EntityTypes.ZOMBIE_HORSE;
     }
 
     /**
@@ -359,11 +337,11 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
 
     @Override
     public @NotNull CraftLivingEntity getBukkitEntity() {
-        return Objects.requireNonNullElseGet(bukkitLivingEntity, () -> new CraftCustomMob(MinecraftServer.getServer().server, this));
+        return bukkitLivingEntity != null ? bukkitLivingEntity : new CraftCustomMob(MinecraftServer.getServer().server, this);
     }
 
     public @NotNull CraftLivingEntity getBukkitLivingEntity() {
-        return Objects.requireNonNullElseGet(bukkitLivingEntity, () -> new CraftCustomMob(MinecraftServer.getServer().server, this));
+        return bukkitLivingEntity != null ? bukkitLivingEntity : new CraftCustomMob(MinecraftServer.getServer().server, this);
     }
 
     @Override
@@ -500,6 +478,16 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         } finally {
             pendingHit = previousHit;
             if (previousHit != null) previousHit.health = getHealth();
+        }
+        if (hurt && exposedAmount > 0 && isAlive() && source.getEntity() instanceof ServerPlayer player
+                && canAttack(player) && !player.isCreative() && !player.isSpectator()) {
+            provokedBy = player.getUUID();
+            provokedAt = tickCount;
+            if (getTarget() != player && targetSelector.getAvailableGoals().stream()
+                    .anyMatch(goal -> goal.getGoal() instanceof HurtByTargetGoal
+                            || goal.getGoal() instanceof SharedNearestAttackableTargetGoal<?>)) {
+                setTarget(player, EntityTargetEvent.TargetReason.TARGET_ATTACKED_ENTITY);
+            }
         }
         if (hurt && behaviorController != null) {
             behaviorController.trigger(BehaviorTrigger.DAMAGED);
@@ -792,7 +780,8 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         inSetTarget = true;
         try {
             if (entityliving != null && (!isValidCombatTarget(entityliving)
-                    || (returnHomeGoal != null && returnHomeGoal.blocksTargeting()))) {
+                    || (returnHomeGoal != null && (returnHomeGoal.blocksTargeting()
+                    || !returnHomeGoal.canChaseTo(entityliving.position()))))) {
                 return false;
             }
 
@@ -800,6 +789,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
             boolean retaliation = reason == EntityTargetEvent.TargetReason.TARGET_ATTACKED_ENTITY
                     && entityliving == getLastHurtByMob();
             if (entityliving instanceof Player player && entityliving != getTarget() && !retaliation
+                    && !(player.getUUID().equals(provokedBy) && tickCount - provokedAt <= 100)
                     && !tracker.canEngage(player.getUUID(), this)) {
                 return false;
             }
@@ -1004,7 +994,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
             addHomeGoals();
         }
         if (!data.hasConfiguredGoals() && !data.hasConfiguredTargets()) {
-            goalSelector.addGoal(2, new RandomStrollGoal(this, 1));
+            goalSelector.addGoal(2, IdleStrollBudget.stroll(this, 1, 120, true));
             goalSelector.addGoal(1, new RandomLookAroundGoal(this));
             goalSelector.addGoal(0, new AEMeleeAttackGoal(this, 1.4, false));
             targetSelector.addGoal(0, new HurtByTargetGoal(this, this.getClass()));
@@ -1051,6 +1041,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
 
     @Override
     public void onRemoval(RemovalReason reason) {
+        CombatPerception.forget(getId());
         if (eventOwner != null) {
             eventOwner.forgetMob(getUUID());
             if (reason == RemovalReason.UNLOADED_TO_CHUNK && !dead) eventOwner.interruptRun(eventRunId);
@@ -1354,7 +1345,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         for (var entry : curves.entrySet()) {
             var instance = getAttribute(entry.getKey());
             if (instance != null) {
-                double base = entry.getValue().valueAt(mobLevel);
+                double base = entry.getValue().valueAt(mobLevel) * plugin.getMobRanks().multiplier(data.getRank(), entry.getKey());
                 instance.setBaseValue(base + data.getConfiguredAttribute(entry.getKey()));
             }
         }
@@ -1413,7 +1404,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         }
 
         org.bukkit.entity.LivingEntity bukkitAttacker = getBukkitLivingEntity();
-        return AetherTargetingCache.canAttack(bukkitAttacker, bukkitTarget);
+        return Spellbook.canAttack(bukkitAttacker, bukkitTarget);
     }
 
     public org.bukkit.entity.Player getLastAttackingPlayer() {

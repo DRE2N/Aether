@@ -177,17 +177,24 @@ public class NPCData {
         return currentVersion;
     }
 
+    private boolean bossBreakbarEnabled;
+
+    public String getRank() {
+        return cfg == null ? null : cfg.getString("rank", null);
+    }
+
     public boolean hasBossBreakbar() {
-        return cfg != null && cfg.getBoolean("boss.breakbar.enabled", false);
+        return bossBreakbarEnabled;
     }
 
     public double getBossBreakbarMax() { return cfg.getDouble("boss.breakbar.max", 100.0); }
     public boolean isBossBreakbarAutoWindow() { return cfg.getBoolean("boss.breakbar.autoWindow", true); }
     public int getBossBreakbarWindowTicks() { return cfg.getInt("boss.breakbar.windowTicks", 140); }
     public int getBossBreakbarIntervalTicks() { return cfg.getInt("boss.breakbar.intervalTicks", 280); }
-    public int getBossBreakbarBrokenTicks() { return cfg.getInt("boss.breakbar.brokenTicks", 100); }
+    public int getBossBreakbarBrokenTicks() { return cfg.getInt("boss.breakbar.brokenTicks", 120); }
     public double getBossBreakbarDamageMultiplier() { return cfg.getDouble("boss.breakbar.damageMultiplier", 1.5); }
     public double getBossBreakbarViewRadius() { return cfg.getDouble("boss.breakbar.viewRadius", 32.0); }
+    public double getBossBreakbarCcPressurePerSecond() { return cfg.getDouble("boss.breakbar.ccPressurePerSecond", de.erethon.aether.combat.BreakbarSettings.DEFAULT_CC_PRESSURE_PER_SECOND); }
     public String getBossBreakbarName() { return cfg.getString("boss.breakbar.name", "Defiance"); }
 
     public boolean isValid() {
@@ -394,7 +401,8 @@ public class NPCData {
     }
 
     public void load() {
-        Aether.log("Loading npc " + ID);
+        bossBreakbarEnabled = cfg.getBoolean("boss.breakbar.enabled", false);
+        Aether.getInstance().getLogger().fine("Loading npc " + ID);
         // Loading
         String classString = cfg.getString("class", "de.erethon.aether.creature.AetherBaseMob");
         try {
@@ -450,7 +458,7 @@ public class NPCData {
         skinLink = cfg.getString("skin");
         if (cfg.contains("skins")) {
             skins = cfg.getStringList("skins");
-            Aether.log("Loaded " + skins.size() + " skins.");
+            Aether.getInstance().getLogger().fine("Loaded " + skins.size() + " skins.");
         }
         Registry<Attribute> attributeRegistry = BuiltInRegistries.ATTRIBUTE;
         // Populate with default for display type
@@ -637,7 +645,7 @@ public class NPCData {
         if (cfg.contains("loot.items")) {
             loot.clear();
             for (String s : cfg.getStringList("loot.items")) {
-                Aether.log("Parsing loot item " + s);
+                Aether.getInstance().getLogger().fine("Parsing loot item " + s);
                 String[] split = s.split(";");
                 float chance = 100.0f;
                 if (split.length == 2) {
@@ -655,7 +663,7 @@ public class NPCData {
                 }
                 loot.put(hitem, chance);
             }
-            Aether.log("Loaded " + loot.size() + " loot items.");
+            Aether.getInstance().getLogger().fine("Loaded " + loot.size() + " loot items.");
         }
 
         // Level System
@@ -665,7 +673,7 @@ public class NPCData {
             qxlSection = cfg.getConfigurationSection("qxl");
         }
 
-        Aether.log("Loaded NPC: " + getID());
+        Aether.getInstance().getLogger().fine("Loaded NPC: " + getID());
         isValid = true;
     }
 
@@ -860,7 +868,7 @@ public class NPCData {
                             // Load items
                             if (lootSection.contains("items")) {
                                 for (String itemString : lootSection.getStringList("items")) {
-                                    Aether.log("Parsing level " + level + " loot item " + itemString);
+                                    Aether.getInstance().getLogger().fine("Parsing level " + level + " loot item " + itemString);
                                     String[] split = itemString.split(";");
                                     float chance = 100.0f;
                                     if (split.length == 2) {
@@ -888,7 +896,7 @@ public class NPCData {
                     levelWeights.put(level, weight);
                     levelInfo.put(level, info);
                 }
-                Aether.log("Loaded " + levelInfo.size() + " level configurations for " + ID);
+                Aether.getInstance().getLogger().fine("Loaded " + levelInfo.size() + " level configurations for " + ID);
             }
         }
     }

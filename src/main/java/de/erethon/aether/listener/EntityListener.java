@@ -3,6 +3,8 @@ package de.erethon.aether.listener;
 import com.destroystokyo.paper.event.entity.EntityKnockbackByEntityEvent;
 import com.destroystokyo.paper.event.entity.ProjectileCollideEvent;
 import de.erethon.aether.Aether;
+import de.erethon.aether.combat.BossBreakbar;
+import de.erethon.aether.combat.BreakbarSettings;
 import de.erethon.aether.creature.AetherBaseMob;
 import de.erethon.aether.qxl.QxlInstanceScope;
 import de.erethon.papyrus.entities.CraftCustomMob;
@@ -19,13 +21,22 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.Set;
 
 public class EntityListener implements Listener {
 
     private static final Set<String> BOSS_CONTROL_EFFECTS = Set.of(
             "StunEffect", "FearEffect", "SilenceEffect", "SlowEffect", "BlindnessEffect");
+    private static final Set<String> HARD_CONTROL_EFFECTS = Set.of("StunEffect", "FearEffect");
+    /** Skills that send their own pressure also apply the effect; skip the effect for this many ticks. */
+    private static final int AUTHORED_PRESSURE_GRACE_TICKS = 5;
+
+    private record AuthoredPressure(UUID actor, int tick) {}
+    private final Map<UUID, AuthoredPressure> lastAuthoredPressure = new HashMap<>();
 
     Aether plugin = Aether.getInstance();
 
@@ -45,7 +56,29 @@ public class EntityListener implements Listener {
             return;
         }
         boolean accepted = aetherMob.getBossBreakbar().apply(event.getPressure());
+        lastAuthoredPressure.put(mob.getUniqueId(), new AuthoredPressure(event.getActor().getUniqueId(), Bukkit.getCurrentTick()));
         event.setResult(accepted, aetherMob.getBossBreakbar().isBroken());
+    }
+
+    /** Crowd control a breakbar boss ignores still wears its bar down, scaled by the control's duration. */
+    private void controlToPressure(CraftCustomMob mob, AetherBaseMob aetherMob, SpellEffectAddEvent event) {
+        BossBreakbar bar = aetherMob.getBossBreakbar();
+        if (event.wasExtended() || !bar.isActive() || !(event.getEffect().getCaster() instanceof LivingEntity caster)) return;
+        if (!QxlInstanceScope.canInteract(aetherMob, caster) || aetherMob.getData().isInvulnerable()
+                || (caster instanceof Player && aetherMob.getData().isInvulnerableToPlayers())) return;
+        double seconds = Math.max(0, event.getEffect().getTicksLeft()) / 20.0;
+        double weight = HARD_CONTROL_EFFECTS.contains(event.getEffect().getClass().getSimpleName()) ? 1.0 : BreakbarSettings.SOFT_CC_WEIGHT;
+        double pressure = seconds * weight * aetherMob.getData().getBossBreakbarCcPressurePerSecond();
+        if (pressure <= 0) return;
+        int appliedAt = Bukkit.getCurrentTick();
+        // Skills may send their own pressure before or after applying the effect; wait a tick so both orders dedupe.
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!mob.isValid() || aetherMob.getBossBreakbar() != bar) return;
+            AuthoredPressure authored = lastAuthoredPressure.get(mob.getUniqueId());
+            if (authored != null && authored.actor().equals(caster.getUniqueId())
+                    && Math.abs(authored.tick() - appliedAt) <= AUTHORED_PRESSURE_GRACE_TICKS) return;
+            bar.apply(pressure);
+        }, 1L);
     }
 
     @EventHandler
@@ -55,6 +88,7 @@ public class EntityListener implements Listener {
             if (aetherMob.getBossBreakbar() != null
                     && BOSS_CONTROL_EFFECTS.contains(event.getEffect().getClass().getSimpleName())) {
                 event.setCancelled(true);
+                controlToPressure(mob, aetherMob, event);
                 return;
             }
             if (event.getEffect().getCaster() instanceof Entity caster

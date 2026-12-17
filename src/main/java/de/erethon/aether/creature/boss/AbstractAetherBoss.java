@@ -4,6 +4,7 @@ import de.erethon.aether.Aether;
 import de.erethon.aether.creature.ModelledMob;
 import de.erethon.aether.creature.NPCData;
 import de.erethon.papyrus.CraftPDamageType;
+import de.erethon.spellbook.aoe.telegraph.Telegraph;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import net.minecraft.server.level.ServerLevel;
@@ -13,23 +14,22 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 import org.bukkit.Bukkit;
-import org.bukkit.Color;
 import org.bukkit.Location;
-import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Consumer;
+import java.util.Map;
 
 /**
  * Base class for Aether boss encounter
@@ -94,6 +94,8 @@ public abstract class AbstractAetherBoss extends ModelledMob {
     // ── Scheduled mechanics ───────────────────────────────────────────────────
 
     private final List<BukkitTask> scheduledTasks = new ArrayList<>();
+    /** Areas on the ground whose mechanic has not fired yet. */
+    private final Map<BukkitTask, Telegraph> telegraphs = new HashMap<>();
 
     // ── Constructors ──────────────────────────────────────────────────────────
 
@@ -151,6 +153,8 @@ public abstract class AbstractAetherBoss extends ModelledMob {
     private void teardown() {
         scheduledTasks.forEach(BukkitTask::cancel);
         scheduledTasks.clear();
+        telegraphs.values().forEach(Telegraph::close);
+        telegraphs.clear();
         if (bossBar != null) {
             bossBar.removeAll();
             bossBar = null;
@@ -399,21 +403,17 @@ public abstract class AbstractAetherBoss extends ModelledMob {
     protected void cancelMechanic(BukkitTask task) {
         task.cancel();
         scheduledTasks.remove(task);
+        Telegraph telegraph = telegraphs.remove(task);
+        if (telegraph != null) telegraph.close();
     }
 
     // ── Attack telegraphs ─────────────────────────────────────────────────────
 
-    // Particle colors for the two telegraph states
-    private static final Particle.DustOptions TELEGRAPH_WARNING = new Particle.DustOptions(Color.fromRGB(255, 140, 0), 1.5f);
-    private static final Particle.DustOptions TELEGRAPH_DANGER  = new Particle.DustOptions(Color.fromRGB(220, 30,  30), 1.5f);
-    /** Ticks remaining at which the telegraph color changes from orange to red. */
-    private static final int TELEGRAPH_DANGER_TICKS = 40;
-    /** How often (in ticks) the telegraph shape is redrawn. */
-    private static final int TELEGRAPH_DRAW_INTERVAL = 3;
+    /** Width in blocks of the path a line telegraph marks. */
+    private static final double TELEGRAPH_LINE_WIDTH = 1.5;
 
     /**
-     * Draws a circular AoE indicator on the ground that changes from orange to
-     * red in the final 2 seconds, then fires {@code onActivate}.
+     * Marks a circle on the ground that fills up until {@code onActivate} fires.
      *
      * @param center       center of the circle
      * @param radius       radius in blocks
@@ -421,18 +421,20 @@ public abstract class AbstractAetherBoss extends ModelledMob {
      * @param onActivate   mechanic to trigger when the telegraph expires
      */
     protected BukkitTask telegraphCircle(Location center, double radius, int warningTicks, Runnable onActivate) {
-        return runTelegraph(warningTicks, color -> drawCircle(center.getWorld(), center, radius, color), onActivate);
+        return runTelegraph(Telegraph.circle(center, radius), warningTicks, onActivate);
     }
 
     /**
-     * Draws a line indicator (cleave / laser path) that changes color and fires.
+     * Marks a path (cleave / laser) that fills up from its start.
      */
     protected BukkitTask telegraphLine(Location from, Location to, int warningTicks, Runnable onActivate) {
-        return runTelegraph(warningTicks, color -> drawLine(from.getWorld(), from, to, color), onActivate);
+        Vector direction = to.toVector().subtract(from.toVector()).setY(0);
+        return runTelegraph(Telegraph.lane(from, direction, Math.max(0.5, direction.length()), TELEGRAPH_LINE_WIDTH),
+                warningTicks, onActivate);
     }
 
     /**
-     * Draws a cone indicator in front of the boss.
+     * Marks a cone in front of the boss.
      *
      * @param origin       tip of the cone (usually the boss location)
      * @param yaw          facing direction in Minecraft yaw degrees (0 = south)
@@ -440,126 +442,42 @@ public abstract class AbstractAetherBoss extends ModelledMob {
      * @param halfAngleDeg half-width of the cone in degrees (e.g. 30 for a 60° cone)
      */
     protected BukkitTask telegraphCone(Location origin, float yaw, double length, float halfAngleDeg, int warningTicks, Runnable onActivate) {
-        return runTelegraph(warningTicks, color -> drawCone(origin.getWorld(), origin, yaw, length, halfAngleDeg, color), onActivate);
+        double radians = Math.toRadians(yaw);
+        Vector direction = new Vector(-Math.sin(radians), 0, Math.cos(radians));
+        return runTelegraph(Telegraph.cone(origin, length, halfAngleDeg * 2, direction), warningTicks, onActivate);
     }
 
     /**
-     * Draws a shrinking ring that collapses onto {@code target} as the telegraph
-     * expires — useful for telegraphing a targeted meteor or AoE drop.
+     * Marks a circle that closes in on {@code target} as the telegraph expires,
+     * useful for telegraphing a targeted meteor or AoE drop.
      *
      * @param target       impact location
-     * @param radius       starting radius of the ring; shrinks to zero on activation
+     * @param radius       radius of the marked area
      */
     protected BukkitTask telegraphPoint(Location target, double radius, int warningTicks, Runnable onActivate) {
-        int totalDraws = Math.max(1, warningTicks / TELEGRAPH_DRAW_INTERVAL);
-        AtomicInteger remaining = new AtomicInteger(totalDraws);
-        BukkitTask[] taskHolder = {null};
-        taskHolder[0] = Bukkit.getScheduler().runTaskTimer(Aether.getInstance(), () -> {
-            if (isDeadOrDying()) {
-                taskHolder[0].cancel();
-                return;
-            }
-            int left = remaining.decrementAndGet();
-            double currentRadius = radius * ((double) left / totalDraws);
-            Particle.DustOptions color = left > TELEGRAPH_DANGER_TICKS / TELEGRAPH_DRAW_INTERVAL ? TELEGRAPH_WARNING : TELEGRAPH_DANGER;
-            drawCircle(target.getWorld(), target, Math.max(0.05, currentRadius), color);
-            if (left <= 0) {
-                taskHolder[0].cancel();
-                scheduledTasks.remove(taskHolder[0]);
-                if (!isDeadOrDying()) onActivate.run();
-            }
-        }, 0L, TELEGRAPH_DRAW_INTERVAL);
-        scheduledTasks.add(taskHolder[0]);
-        return taskHolder[0];
-    }
-
-    /** Common timing/color logic shared by non-point telegraphs. */
-    private BukkitTask runTelegraph(int warningTicks, Consumer<Particle.DustOptions> draw, Runnable onActivate) {
-        int dangerDrawThreshold = TELEGRAPH_DANGER_TICKS / TELEGRAPH_DRAW_INTERVAL;
-        AtomicInteger remaining = new AtomicInteger(Math.max(1, warningTicks / TELEGRAPH_DRAW_INTERVAL));
-        BukkitTask[] taskHolder = {null};
-        taskHolder[0] = Bukkit.getScheduler().runTaskTimer(Aether.getInstance(), () -> {
-            if (isDeadOrDying()) {
-                taskHolder[0].cancel();
-                return;
-            }
-            int left = remaining.decrementAndGet();
-            draw.accept(left > dangerDrawThreshold ? TELEGRAPH_WARNING : TELEGRAPH_DANGER);
-            if (left <= 0) {
-                taskHolder[0].cancel();
-                scheduledTasks.remove(taskHolder[0]);
-                if (!isDeadOrDying()) onActivate.run();
-            }
-        }, 0L, TELEGRAPH_DRAW_INTERVAL);
-        scheduledTasks.add(taskHolder[0]);
-        return taskHolder[0];
-    }
-
-    // ── Shape drawing helpers ─────────────────────────────────────────────────
-
-    private void drawCircle(World world, Location center, double radius, Particle.DustOptions color) {
-        int points = Math.min(120, Math.max(16, (int) (2 * Math.PI * radius * 4)));
-        double step = 2 * Math.PI / points;
-        for (int i = 0; i < points; i++) {
-            double angle = step * i;
-            world.spawnParticle(Particle.DUST,
-                    center.getX() + radius * Math.cos(angle),
-                    center.getY() + 0.1,
-                    center.getZ() + radius * Math.sin(angle),
-                    1, 0, 0, 0, 0, color);
-        }
-    }
-
-    private void drawLine(World world, Location from, Location to, Particle.DustOptions color) {
-        double length = from.distance(to);
-        int points = Math.max(4, (int) (length * 3));
-        double dx = (to.getX() - from.getX()) / points;
-        double dy = (to.getY() - from.getY()) / points;
-        double dz = (to.getZ() - from.getZ()) / points;
-        for (int i = 0; i <= points; i++) {
-            world.spawnParticle(Particle.DUST,
-                    from.getX() + dx * i,
-                    from.getY() + dy * i + 0.1,
-                    from.getZ() + dz * i,
-                    1, 0, 0, 0, 0, color);
-        }
+        return runTelegraph(Telegraph.circle(target, radius).gather(), warningTicks, onActivate);
     }
 
     /**
-     * Draws a filled cone on the ground using radial lines and a far arc.
-     * Minecraft yaw: 0 = south (+Z), 90 = west (-X), 180 = north (-Z), 270 = east (+X).
+     * Shows the telegraph and fires the mechanic when it is full. The telegraph disappears when the boss dies
+     * or the task is cancelled before that.
      */
-    private void drawCone(World world, Location origin, float yaw, double length, float halfAngleDeg, Particle.DustOptions color) {
-        double baseRad = Math.toRadians(yaw);
-        double halfRad = Math.toRadians(halfAngleDeg);
-        int radials     = Math.max(3, (int) (halfAngleDeg * 2 / 10));
-        int pointPerRay = Math.max(4, (int) (length * 2));
-        int arcPoints   = Math.max(8, (int) (halfAngleDeg * 2 / 360.0 * 2 * Math.PI * length * 4));
-
-        // Radial lines from tip to far end
-        for (int r = 0; r <= radials; r++) {
-            double rayAngle = baseRad - halfRad + (halfRad * 2 * r / radials);
-            double dx = -Math.sin(rayAngle);
-            double dz =  Math.cos(rayAngle);
-            for (int p = 0; p <= pointPerRay; p++) {
-                double dist = length * p / pointPerRay;
-                world.spawnParticle(Particle.DUST,
-                        origin.getX() + dx * dist,
-                        origin.getY() + 0.1,
-                        origin.getZ() + dz * dist,
-                        1, 0, 0, 0, 0, color);
+    private BukkitTask runTelegraph(Telegraph telegraph, int warningTicks, Runnable onActivate) {
+        int ticks = Math.max(1, warningTicks);
+        telegraph.by((LivingEntity) getBukkitEntity()).charge(ticks).show();
+        BukkitTask[] holder = {null};
+        holder[0] = Bukkit.getScheduler().runTaskLater(Aether.getInstance(), () -> {
+            scheduledTasks.remove(holder[0]);
+            telegraphs.remove(holder[0]);
+            if (isDeadOrDying()) {
+                telegraph.close();
+            } else {
+                onActivate.run();
             }
-        }
-
-        // Closing arc at the far end
-        for (int p = 0; p <= arcPoints; p++) {
-            double arcAngle = baseRad - halfRad + (halfRad * 2 * p / arcPoints);
-            world.spawnParticle(Particle.DUST,
-                    origin.getX() - Math.sin(arcAngle) * length,
-                    origin.getY() + 0.1,
-                    origin.getZ() + Math.cos(arcAngle) * length,
-                    1, 0, 0, 0, 0, color);
-        }
+        }, ticks);
+        scheduledTasks.add(holder[0]);
+        telegraphs.put(holder[0], telegraph);
+        return holder[0];
     }
 
     // ── Combat utilities ──────────────────────────────────────────────────────
