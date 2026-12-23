@@ -21,7 +21,7 @@ java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(25))
 }
 
-val papyrusVersion = "26.3-SNAPSHOT"
+val papyrusVersion = "26.4.1-SNAPSHOT"
 paperweight.reobfArtifactConfiguration = io.papermc.paperweight.userdev.ReobfArtifactConfiguration.MOJANG_PRODUCTION
 
 dependencies {
@@ -29,7 +29,7 @@ dependencies {
 
     compileOnly("de.erethon", "Daedalus", "1.4-SNAPSHOT")
 
-    compileOnly("de.erethon.hephaestus:Hephaestus:26.3-SNAPSHOT")
+    compileOnly("de.erethon.hephaestus:Hephaestus:26.4.1-SNAPSHOT")
     compileOnly("de.erethon.questsxl:QuestsXL:1.0.6-SNAPSHOT")
     compileOnly("de.erethon.hecate:Hecate:1.3-SNAPSHOT")
     compileOnly("de.erethon.factions:Factions:1.0-SNAPSHOT")

@@ -208,7 +208,7 @@ public final class QxlInstanceScope {
     private static boolean isAt(InstancedArea instance, Location location, BlockPos pos) {
         return location.getWorld() != null
                 && location.getWorld().equals(instance.getTemplate().getWorld())
-                && instance.containsPosition(pos);
+                && instance.isInArea(pos);
     }
 
     private static BlockPos toBlockPos(Location location) {

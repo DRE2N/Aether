@@ -24,6 +24,7 @@ import org.bukkit.util.Transformation;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -79,6 +80,9 @@ public class SpawnerCommand extends ECommand {
                 return;
             case "toggle":
                 handleToggle(args, player);
+                return;
+            case "delete":
+                handleDelete(args, player);
                 return;
             case "list":
                 handleList(args, player);
@@ -584,6 +588,39 @@ public class SpawnerCommand extends ECommand {
         MessageUtil.sendMessage(player, "&aSpawner '&f" + spawnerId + "&a' ticking is now &f" + (!ticking));
     }
 
+    private void handleDelete(String[] args, Player player) {
+        if (args.length < 3) {
+            MessageUtil.sendMessage(player, "&cUsage: /ae spawner delete <spawnerId> confirm");
+            return;
+        }
+        String spawnerId = args[2];
+        File file = findSpawnerFile(spawnerId);
+        if (file == null) {
+            MessageUtil.sendMessage(player, "&cSpawner '&f" + spawnerId + "&c' not found.");
+            return;
+        }
+        if (args.length < 4 || !args[3].equalsIgnoreCase("confirm")) {
+            MessageUtil.sendMessage(player, "&eThis permanently deletes spawner '&f" + spawnerId + "&e'. Run &f/ae spawner delete " + spawnerId + " confirm");
+            return;
+        }
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        yaml.set(spawnerId, null);
+        try {
+            // A file can hold several spawners
+            if (yaml.getKeys(false).isEmpty()) {
+                Files.delete(file.toPath());
+            } else {
+                yaml.save(file);
+            }
+        } catch (IOException e) {
+            Aether.addException("SpawnerCommand.delete", "Failed deleting spawner '" + spawnerId + "'", "Could not update spawner file", e);
+            MessageUtil.sendMessage(player, "&cFailed to delete spawner: " + e.getMessage());
+            return;
+        }
+        spawnerManager.reloadSpawners();
+        MessageUtil.sendMessage(player, "&aDeleted spawner '&f" + spawnerId + "&a'.");
+    }
+
     private void teleport(Player player, Location loc) {
         player.teleport(loc);
         MessageUtil.sendMessage(player, "&aTeleported to spawner location.");
@@ -614,6 +651,7 @@ public class SpawnerCommand extends ECommand {
         MessageUtil.sendMessage(sender, "&7/ae spawner show [range] [seconds]");
         MessageUtil.sendMessage(sender, "&7/ae spawner info [range]");
         MessageUtil.sendMessage(sender, "&7/ae spawner toggle <spawnerId>");
+        MessageUtil.sendMessage(sender, "&7/ae spawner delete <spawnerId> confirm");
         MessageUtil.sendMessage(sender, "&7/ae spawner list");
         MessageUtil.sendMessage(sender, "&8Properties: id|npc, radius, radiusY, mobsPerSpawn, maxMobs, maxMobsRange, maxMobsRangeY, cooldown, activationRange, chance, isTicking, world, x, y, z, waveSize, waveCooldown, minLevel, maxLevel");
     }
@@ -689,7 +727,7 @@ public class SpawnerCommand extends ECommand {
     public List<String> onTabComplete(CommandSender sender, String[] args) {
         List<String> out = new ArrayList<>();
         if (args.length == 2) {
-            List<String> subs = Arrays.asList("create", "copy", "copyproperties", "set", "movehere", "show", "info", "toggle", "list", "tp");
+            List<String> subs = Arrays.asList("create", "copy", "copyproperties", "set", "movehere", "show", "info", "toggle", "delete", "list", "tp");
             return filterStartsWith(subs, args[1]);
         }
         if (args.length == 3) {
@@ -701,7 +739,7 @@ public class SpawnerCommand extends ECommand {
             } else if (sub.equals("copy") || sub.equals("copyproperties")) {
                 List<String> ids = spawnerManager.getConfiguredSpawners().stream().map(AESpawner::getId).collect(Collectors.toList());
                 return filterStartsWith(ids, partial);
-            } else if (Arrays.asList("set", "movehere", "toggle", "tp").contains(sub)) {
+            } else if (Arrays.asList("set", "movehere", "toggle", "delete", "tp").contains(sub)) {
                 List<String> ids = spawnerManager.getConfiguredSpawners().stream().map(AESpawner::getId).collect(Collectors.toList());
                 return filterStartsWith(ids, partial);
             }
@@ -713,6 +751,9 @@ public class SpawnerCommand extends ECommand {
             if (sub.equals("create")) {
                 List<String> npcIds = plugin.getCreatureManager().getCreatures().stream().map(NPCData::getID).collect(Collectors.toList());
                 return filterStartsWith(npcIds, partial);
+            }
+            if (sub.equals("delete")) {
+                return filterStartsWith(List.of("confirm"), partial);
             }
             if (sub.equals("copy")) {
                 if (partial.isEmpty()) out.add("<newSpawnerId>");
