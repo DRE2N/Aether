@@ -14,6 +14,8 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.level.ClipContext;
@@ -166,6 +168,18 @@ final class NaturalEncounterSpawner {
         return null;
     }
 
+    /**
+     * The server spawns creatures in place of monsters by the general mob rules, not by those of the creature. A
+     * bandit that is configured as a cow does not need grass and daylight.
+     */
+    @SuppressWarnings("unchecked")
+    private static boolean checkSpawnRules(EntityType<?> type, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (type.getCategory() == MobCategory.MONSTER) {
+            return SpawnPlacements.checkSpawnRules(type, level, EntitySpawnReason.NATURAL, pos, random);
+        }
+        return Mob.checkMobSpawnRules((EntityType<? extends Mob>) type, level, EntitySpawnReason.NATURAL, pos, random);
+    }
+
     private boolean canPlace(ServerLevel level, AetherBaseMob anchor, NPCData data, Region region, BlockPos pos, long seed) {
         Vec3 point = Vec3.atBottomCenterOf(pos);
         AABB bounds = data.getNaturalSpawnType().getSpawnAABB(point);
@@ -177,8 +191,7 @@ final class NaturalEncounterSpawner {
                         new Location(level.getWorld(), point.x, point.y, point.z)))
                 || !level.getBiome(pos).equals(level.getBiome(origin))
                 || !SpawnPlacements.isSpawnPositionOk(data.getNaturalSpawnType(), level, pos)
-                || !SpawnPlacements.checkSpawnRules(data.getNaturalSpawnType(), level, EntitySpawnReason.NATURAL,
-                        pos, RandomSource.create(seed ^ pos.asLong()))
+                || !checkSpawnRules(data.getNaturalSpawnType(), level, pos, RandomSource.create(seed ^ pos.asLong()))
                 || !level.noCollision(null, bounds) || level.containsAnyLiquid(bounds)) {
             return false;
         }
