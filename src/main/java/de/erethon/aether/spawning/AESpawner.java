@@ -8,6 +8,7 @@ import de.erethon.aether.qxl.QxlInstanceScope;
 import de.erethon.hephaestus.utils.HRandom;
 import de.erethon.papyrus.entities.CustomMob;
 import de.erethon.questsxl.livingworld.QEvent;
+import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.scheduler.BukkitTask;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
@@ -202,6 +203,7 @@ public class AESpawner {
         }
         activeNPC.setPos(location.getX(), location.getY(), location.getZ());
         activeNPC.setInstanceScope(instanceScope);
+        activeNPC.spawnReason = CreatureSpawnEvent.SpawnReason.SPAWNER;
         if (event != null && !activeNPC.attachToEvent(event)) return;
         activeNPC.addToWorld();
         BlockPos bp = new BlockPos(centerLocation.getBlockX(), centerLocation.getBlockY(),

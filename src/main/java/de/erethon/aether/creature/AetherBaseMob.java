@@ -108,6 +108,7 @@ import org.bukkit.craftbukkit.CraftSound;
 import org.bukkit.craftbukkit.CraftWorld;
 import org.bukkit.craftbukkit.entity.CraftEntity;
 import org.bukkit.craftbukkit.entity.CraftLivingEntity;
+import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitRunnable;
@@ -1239,7 +1240,15 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         if (data == null || eventRunId != null) {
             return false;
         }
-        return data.isPersistent();
+        return data.isPersistent() && !isReplaceable();
+    }
+
+    /**
+     * Mobs from natural spawning and spawners are refilled on their own. They despawn and count towards the mob cap,
+     * even if their creature is persistent. That setting is only for mobs someone placed.
+     */
+    private boolean isReplaceable() {
+        return spawnReason == CreatureSpawnEvent.SpawnReason.NATURAL || spawnReason == CreatureSpawnEvent.SpawnReason.SPAWNER;
     }
 
     @Override
@@ -1248,7 +1257,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         if (data == null) {
             return false;
         }
-        return data.isPersistent();
+        return data.isPersistent() && !isReplaceable();
     }
 
     protected void onLoad() {
