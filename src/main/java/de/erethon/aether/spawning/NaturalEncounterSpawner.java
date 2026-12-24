@@ -183,6 +183,10 @@ final class NaturalEncounterSpawner {
             return false;
         }
 
+        if (DeadLandsGuard.preventsSpawn(new Location(level.getWorld(), point.x, point.y, point.z))) {
+            return false;
+        }
+
         boolean publicPlayerNearby = false;
         for (var player : level.players()) {
             if (player.isSpectator() || player.isCreative()) {

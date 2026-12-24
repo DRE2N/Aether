@@ -114,6 +114,7 @@ public class NaturalSpawningListener implements Listener {
         BlockPos pos = BlockPos.containing(location.getX(), location.getY(), location.getZ());
         ServerLevel level = ((CraftWorld) location.getWorld()).getHandle();
         if ((region != null && (region.getMode() == RegionMode.SAFE_ZONE || region.getMode() == RegionMode.PVP))
+                || DeadLandsGuard.preventsSpawn(location)
                 || !encounters.allowsNaturalSpawn(level, pos)) {
             event.setCancelled(true);
         }
@@ -226,6 +227,11 @@ public class NaturalSpawningListener implements Listener {
         }
         Location loc = new Location(event.getLevel().getWorld(), event.getPos().getX(), event.getPos().getY(), event.getPos().getZ());
         Region region = regionManager.getRegionByLocation(loc);
+
+        if (DeadLandsGuard.preventsSpawn(loc)) {
+            event.setShouldAbortVanillaLogic(true);
+            return;
+        }
 
         double spawnChance;
         boolean hasCustomSpawns;

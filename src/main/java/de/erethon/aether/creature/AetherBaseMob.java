@@ -8,6 +8,7 @@ import de.erethon.aether.ai.behavior.MobBehaviorController;
 import de.erethon.aether.ai.goals.AEMeleeAttackGoal;
 import de.erethon.aether.ai.goals.AEPathfinderGoal;
 import de.erethon.aether.ai.goals.HurtByTarget;
+import de.erethon.aether.ai.goals.LeaveBrazierLightGoal;
 import de.erethon.aether.ai.goals.MobSeparationGoal;
 import de.erethon.aether.ai.goals.ReturnHomeGoal;
 import de.erethon.aether.ai.goals.MeleeAttackGoal;
@@ -15,12 +16,14 @@ import de.erethon.aether.ai.goals.NearestAttackableTarget;
 import de.erethon.aether.ai.goals.RangedBowAttackGoal;
 import de.erethon.aether.ai.goals.RangedCrossbowAttackGoal;
 import de.erethon.aether.ai.goals.SharedNearestAttackableTargetGoal;
+import de.erethon.aether.ai.goals.TowardsHomeGoal;
 import de.erethon.aether.combat.BossBreakbar;
 import de.erethon.aether.combat.MobAttributeRange;
 import de.erethon.aether.combat.MobAttributeCurve;
 import de.erethon.aether.combat.MobLevelInfo;
 import de.erethon.aether.combat.MobLevelLoot;
 import de.erethon.aether.combat.MobLootEntry;
+import de.erethon.aether.creature.boss.AbstractAetherBoss;
 import de.erethon.aether.combat.SpellCastEntry;
 import de.erethon.aether.events.CreatureDeathEvent;
 import de.erethon.aether.events.CreatureInteractEvent;
@@ -28,6 +31,8 @@ import de.erethon.aether.events.CreatureLoadEvent;
 import de.erethon.aether.events.MobDeliverItemEvent;
 import de.erethon.aether.qxl.AetherHolder;
 import de.erethon.aether.qxl.QxlInstanceScope;
+import de.erethon.aether.spawning.DeadLandsGuard;
+import de.erethon.aether.spawning.EncounterSpawnPlacement;
 import de.erethon.aether.tools.NMSUtils;
 import de.erethon.hecate.Hecate;
 import de.erethon.hecate.data.HCharacter;
@@ -75,7 +80,6 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import de.erethon.aether.ai.goals.IdleStrollBudget;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
@@ -95,6 +99,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -123,6 +128,8 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
 
     private static final int DEFAULT_TARGET_RANGE = 32;
     private static final String DEFAULT_TEAM_ID = "mobs";
+    private static final int PROVOKED_TICKS = 100;
+    private static final int LIGHT_CHECK_TICKS = 10;
 
     protected Aether plugin = Aether.getInstance();
     protected NPCData data;
@@ -163,6 +170,9 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
 
     private UUID provokedBy;
     private int provokedAt;
+    /** The burning brazier in whose light the mob stands, if it minds. */
+    private @Nullable Vec3 shunnedLight;
+    private boolean homeLit;
     private org.bukkit.entity.Player lastAttackingPlayer;
 
     private final Map<Player, Double> damageTracker = new HashMap<>();
@@ -274,6 +284,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
             return;
         }
         if ((tickCount & 3) == (getId() & 3)) CombatPerception.observe(this);
+        if (tickCount % LIGHT_CHECK_TICKS == getId() % LIGHT_CHECK_TICKS) checkBrazierLight();
         getBossBreakbar();
         if (bossBreakbar != null) bossBreakbar.tick();
         if (getTarget() != null && !QxlInstanceScope.canInteract(this, getTarget())) {
@@ -789,7 +800,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
             boolean retaliation = reason == EntityTargetEvent.TargetReason.TARGET_ATTACKED_ENTITY
                     && entityliving == getLastHurtByMob();
             if (entityliving instanceof Player player && entityliving != getTarget() && !retaliation
-                    && !(player.getUUID().equals(provokedBy) && tickCount - provokedAt <= 100)
+                    && !(player.getUUID().equals(provokedBy) && tickCount - provokedAt <= PROVOKED_TICKS)
                     && !tracker.canEngage(player.getUUID(), this)) {
                 return false;
             }
@@ -1036,7 +1047,50 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
     private void addHomeGoals() {
         returnHomeGoal = new ReturnHomeGoal(this);
         goalSelector.addGoal(-1, returnHomeGoal);
-        goalSelector.addGoal(16, new MoveTowardsRestrictionGoal(this, 1.2f));
+        goalSelector.addGoal(16, new TowardsHomeGoal(this, 1.2f));
+        goalSelector.addGoal(-2, new LeaveBrazierLightGoal(this));
+    }
+
+    /** Hostile mobs in the open world shun burning braziers. Bosses and mobs of an event stay where they were placed. */
+    private boolean shunsLight() {
+        return data != null && eventOwner == null && instanceScope == null && !data.hasBossBreakbar()
+                && !(this instanceof AbstractAetherBoss) && EncounterSpawnPlacement.isHostile(data);
+    }
+
+    private @Nullable Vec3 lightAt(Vec3 position) {
+        return DeadLandsGuard.lightAt(new Location(level().getWorld(), position.x, position.y, position.z));
+    }
+
+    private void checkBrazierLight() {
+        boolean shuns = shunsLight();
+        shunnedLight = shuns ? lightAt(position()) : null;
+        homeLit = shuns && hasHome() && lightAt(Vec3.atBottomCenterOf(getHomePosition())) != null;
+        LivingEntity target = getTarget();
+        if (shuns && target != null && !wasJustProvokedBy(target) && lightAt(target.position()) != null) {
+            setCombatTarget(null, EntityTargetEvent.TargetReason.FORGOT_TARGET);
+        }
+    }
+
+    /** Whether the mob does not want to go to a place because a brazier burns there. */
+    public boolean shunsLightAt(Vec3 position) {
+        return shunsLight() && lightAt(position) != null;
+    }
+
+    public @Nullable Vec3 getShunnedLight() {
+        return shunnedLight;
+    }
+
+    public boolean isHomeLit() {
+        return homeLit;
+    }
+
+    /** Whether a player attacked the mob moments ago. It then follows them even into the light. */
+    public boolean wasJustProvoked() {
+        return provokedBy != null && tickCount - provokedAt <= PROVOKED_TICKS;
+    }
+
+    private boolean wasJustProvokedBy(LivingEntity target) {
+        return wasJustProvoked() && target.getUUID().equals(provokedBy);
     }
 
     @Override
@@ -1392,6 +1446,9 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
             return false;
         }
         if (!QxlInstanceScope.canInteract(this, target)) {
+            return false;
+        }
+        if (!wasJustProvokedBy(target) && shunsLightAt(target.position())) {
             return false;
         }
         org.bukkit.entity.LivingEntity bukkitTarget;

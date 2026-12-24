@@ -11,7 +11,7 @@ import de.erethon.questsxl.livingworld.QEvent;
 import org.bukkit.scheduler.BukkitTask;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal;
+import de.erethon.aether.ai.goals.TowardsHomeGoal;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.HeightMap;
@@ -155,6 +155,10 @@ public class AESpawner {
             nextIntraTick = now + cooldown;
             return;
         }
+        if (event == null && EncounterSpawnPlacement.isHostile(chosen) && DeadLandsGuard.preventsSpawn(loc)) {
+            nextIntraTick = now + Math.max(20, cooldown);
+            return;
+        }
         Class<? extends AetherBaseMob> toSpawn = chosen.getEntityClass();
         Set<String> activeScopes = QxlInstanceScope.getActiveScopesNear(loc, activationRange);
         List<String> targetScopes = activeScopes.isEmpty()
@@ -205,7 +209,7 @@ public class AESpawner {
         activeNPC.setHomeTo(bp, radius);
         activeNPC.persistenceRequired = false;
         activeNPC.persist = false;
-        activeNPC.getGoalSelector().addGoal(7, new MoveTowardsRestrictionGoal(activeNPC, 0.15));
+        activeNPC.getGoalSelector().addGoal(7, new TowardsHomeGoal(activeNPC, 0.15));
     }
 
     private int countNearbyMobs(String instanceScope) {

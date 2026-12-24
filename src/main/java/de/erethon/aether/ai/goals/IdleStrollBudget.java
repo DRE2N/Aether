@@ -1,5 +1,6 @@
 package de.erethon.aether.ai.goals;
 
+import de.erethon.aether.creature.AetherBaseMob;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.MinecraftServer;
@@ -25,11 +26,16 @@ public final class IdleStrollBudget {
         return occupied.add(SectionPos.asLong(mob.blockPosition()));
     }
 
+    /** Hostile mobs do not stroll into the light of a burning brazier. */
+    private static Vec3 unlit(PathfinderMob mob, Vec3 position) {
+        return position != null && mob instanceof AetherBaseMob base && base.shunsLightAt(position) ? null : position;
+    }
+
     public static RandomStrollGoal stroll(PathfinderMob mob, double speed, int interval, boolean checkIdle) {
         return new RandomStrollGoal(mob, speed, interval, checkIdle) {
             @Override
             protected Vec3 getPosition() {
-                return forceTrigger || reserve(this.mob) ? super.getPosition() : null;
+                return forceTrigger || reserve(this.mob) ? unlit(this.mob, super.getPosition()) : null;
             }
         };
     }
@@ -38,7 +44,7 @@ public final class IdleStrollBudget {
         return new WaterAvoidingRandomStrollGoal(mob, speed, probability) {
             @Override
             protected Vec3 getPosition() {
-                return forceTrigger || reserve(this.mob) ? super.getPosition() : null;
+                return forceTrigger || reserve(this.mob) ? unlit(this.mob, super.getPosition()) : null;
             }
         };
     }

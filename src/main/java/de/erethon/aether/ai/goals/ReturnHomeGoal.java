@@ -40,12 +40,12 @@ public final class ReturnHomeGoal extends Goal {
         if (mob.hasDefaultEventHome()) {
             radius = mob.getTarget() == null ? Math.min(EVENT_IDLE_RADIUS, mob.getHomeRadius()) : eventChaseRadius();
         }
-        return mob.distanceToSqr(home()) > (double) radius * radius;
+        return mob.distanceToSqr(home()) > (double) radius * radius && !mob.isHomeLit();
     }
 
     @Override
     public boolean canContinueToUse() {
-        if (!mob.hasHome() || mob.shouldSuppressCombatGoalsFromBehavior()) return false;
+        if (!mob.hasHome() || mob.shouldSuppressCombatGoalsFromBehavior() || mob.isHomeLit()) return false;
         if (mob.hasDefaultEventHome()) {
             int arrivalRadius = Math.clamp(mob.getHomeRadius() / 2, 1, 4);
             return mob.distanceToSqr(home()) > (double) arrivalRadius * arrivalRadius;

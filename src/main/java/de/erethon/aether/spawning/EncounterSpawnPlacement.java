@@ -118,7 +118,7 @@ public final class EncounterSpawnPlacement {
         return false;
     }
 
-    static boolean isHostile(NPCData data) {
+    public static boolean isHostile(NPCData data) {
         return data.getMobCategoryOverride() == MobCategory.MONSTER && !data.isInvulnerable()
                 && ((!data.hasConfiguredGoals() && !data.hasConfiguredTargets())
                 || isRanged(data) || data.getGoals().stream().anyMatch(MeleeAttackGoal.class::isInstance));
