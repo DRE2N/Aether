@@ -24,6 +24,7 @@ public class AEMeleeAttackGoal extends Goal {
     private static final int WINDUP_TICKS = 10;
     private static final int RECOVERY_TICKS = 10;
     private static final double ATTACK_ARC_DOT = 0.5;
+    private static final double CLOSE_IN_DISTANCE_SQR = 9;
 
     protected final PathfinderMob mob;
     private final double speedModifier;
@@ -104,6 +105,10 @@ public class AEMeleeAttackGoal extends Goal {
         }
         if (!inReach || !canSee) {
             chase(target);
+            // Paths end at a block, which can be just out of reach. Walk the rest directly.
+            if (canSee && mob.getNavigation().isDone() && mob.distanceToSqr(target) < CLOSE_IN_DISTANCE_SQR) {
+                mob.getMoveControl().setWantedPosition(target.getX(), target.getY(), target.getZ(), speedModifier);
+            }
         } else {
             mob.getNavigation().stop();
             lastPathTarget = null;
@@ -174,7 +179,7 @@ public class AEMeleeAttackGoal extends Goal {
         Vec3 direction = horizontalDirectionTo(target);
         double stopAt = Math.max(0.1, MeleeReachUtil.approximateMeleeReach(mob, target) - MeleeReachUtil.CHASE_INSET_BLOCKS);
         Vec3 approach = targetPosition.subtract(direction.scale(stopAt));
-        var path = navigation.createPath(approach.x, approach.y, approach.z, 1);
+        var path = navigation.createPath(approach.x, approach.y, approach.z, 0);
         boolean accepted = path != null && navigation.moveTo(path, speedModifier);
         if (accepted) {
             lastChaseTarget = target;

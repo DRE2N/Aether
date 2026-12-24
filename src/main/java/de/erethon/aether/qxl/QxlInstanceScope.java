@@ -86,7 +86,7 @@ public final class QxlInstanceScope {
         if (qPlayer == null) {
             return null;
         }
-        InstancedArea instance = manager.getActiveInstance(qPlayer);
+        InstancedArea instance = manager.getOccupiedInstance(qPlayer);
         return instance == null ? null : scopeKey(instance);
     }
 

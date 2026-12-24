@@ -19,9 +19,12 @@ public final class ReturnHomeGoal extends Goal {
     private static final int EVENT_IDLE_RADIUS = 12;
     private static final int EVENT_CHASE_BUFFER = 12;
     private static final int EVENT_PATH_TIMEOUT = 160;
+    private static final int EVENT_IDLE_TICKS = 60;
 
     private final AetherBaseMob mob;
     private boolean returning;
+    private boolean leashed;
+    private int lastTargetTick;
     private int nextPathAttempt;
     private int lastProgressTick;
     private double bestDistance;
@@ -36,10 +39,14 @@ public final class ReturnHomeGoal extends Goal {
         if (!mob.hasHome() || mob.shouldSuppressCombatGoalsFromBehavior()) {
             return false;
         }
-        int radius = Math.max(MIN_LEASH_RADIUS, mob.getHomeRadius() + CHASE_BUFFER);
         if (mob.hasDefaultEventHome()) {
-            radius = mob.getTarget() == null ? Math.min(EVENT_IDLE_RADIUS, mob.getHomeRadius()) : eventChaseRadius();
+            if (mob.getTarget() != null) lastTargetTick = mob.tickCount;
+            if (!canChaseTo(mob.position())) return true;
+            int idleRadius = Math.min(EVENT_IDLE_RADIUS, mob.getHomeRadius());
+            return mob.getTarget() == null && mob.tickCount - lastTargetTick >= EVENT_IDLE_TICKS
+                    && mob.distanceToSqr(home()) > (double) idleRadius * idleRadius;
         }
+        int radius = Math.max(MIN_LEASH_RADIUS, mob.getHomeRadius() + CHASE_BUFFER);
         return mob.distanceToSqr(home()) > (double) radius * radius && !mob.isHomeLit();
     }
 
@@ -47,6 +54,7 @@ public final class ReturnHomeGoal extends Goal {
     public boolean canContinueToUse() {
         if (!mob.hasHome() || mob.shouldSuppressCombatGoalsFromBehavior() || mob.isHomeLit()) return false;
         if (mob.hasDefaultEventHome()) {
+            if (mob.getTarget() != null) return false;
             int arrivalRadius = Math.clamp(mob.getHomeRadius() / 2, 1, 4);
             return mob.distanceToSqr(home()) > (double) arrivalRadius * arrivalRadius;
         }
@@ -56,6 +64,7 @@ public final class ReturnHomeGoal extends Goal {
     @Override
     public void start() {
         returning = true;
+        leashed = !mob.hasDefaultEventHome() || !canChaseTo(mob.position());
         mob.setCombatTarget(null, EntityTargetEvent.TargetReason.FORGOT_TARGET);
         mob.setAggressive(false);
         mob.getNavigation().stop();
@@ -105,21 +114,23 @@ public final class ReturnHomeGoal extends Goal {
         mob.getNavigation().stop();
     }
 
+    /** An event mob on its way back may pick a new fight again once it is close enough to its home. */
     public boolean blocksTargeting() {
+        if (mob.hasDefaultEventHome()) {
+            return !canChaseTo(mob.position()) || returning && leashed
+                    && mob.distanceToSqr(home()) > (double) mob.getHomeRadius() * mob.getHomeRadius();
+        }
         return returning || canUse();
     }
 
+    /** Event mobs fight anywhere in the area of their event, and a bit beyond their home if that reaches further. */
     public boolean canChaseTo(Vec3 position) {
-        int radius = eventChaseRadius();
-        return !mob.hasDefaultEventHome() || !mob.hasHome()
+        int radius = mob.getHomeRadius() + EVENT_CHASE_BUFFER;
+        return !mob.hasDefaultEventHome() || !mob.hasHome() || mob.isInEventArea(position)
                 || home().distanceToSqr(position) <= (double) radius * radius;
     }
 
     private Vec3 home() {
         return Vec3.atBottomCenterOf(mob.getHomePosition());
-    }
-
-    private int eventChaseRadius() {
-        return mob.getHomeRadius() + EVENT_CHASE_BUFFER;
     }
 }

@@ -57,6 +57,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -88,6 +89,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.CrossbowAttackMob;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.RangedAttackMob;
+import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
@@ -131,6 +133,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
     private static final String DEFAULT_TEAM_ID = "mobs";
     private static final int PROVOKED_TICKS = 100;
     private static final int LIGHT_CHECK_TICKS = 10;
+    private static final @Nullable EntityDataAccessor<Boolean> DISPLAY_IMMUNE_TO_ZOMBIFICATION = findZombificationImmunity();
 
     protected Aether plugin = Aether.getInstance();
     protected NPCData data;
@@ -165,6 +168,8 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
     private boolean isChargingCrossbow = false;
     private ReturnHomeGoal returnHomeGoal;
     private boolean defaultEventHome;
+    private @Nullable Vec3 eventCenter;
+    private double eventRange;
     private boolean inSetTarget = false;
     private boolean skipPostTargetSideEffects = false;
     private MobBehaviorController behaviorController;
@@ -216,9 +221,16 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         return eventRunId;
     }
 
-    public void setDefaultEventHome(int range) {
+    public void setDefaultEventHome(int range, Location eventCenter, double eventRange) {
         setHomeTo(blockPosition(), range);
         defaultEventHome = true;
+        this.eventCenter = new Vec3(eventCenter.getX(), eventCenter.getY(), eventCenter.getZ());
+        this.eventRange = eventRange;
+    }
+
+    /** Whether a position is in the area of the event that spawned this mob. */
+    public boolean isInEventArea(Vec3 position) {
+        return eventCenter != null && eventCenter.distanceToSqr(position) <= eventRange * eventRange;
     }
 
     public boolean hasDefaultEventHome() {
@@ -254,13 +266,36 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         bukkitLivingEntity.setHandle(this);
         bukkitLivingEntity.setPapyrusId(data.getID());
         bukkitLivingEntity.setType(data.getDisplayType());
-        entityData = DataMappings.getSynchedEntityData(data.getDisplayType());
+        applyDisplayData();
         version = data.getCurrentVersion();
         onLoad();
         onFirstSpawn();
         if (holder != null && !holder.checkSpawnConditions()) {
             remove(Entity.RemovalReason.DISCARDED);
             return;
+        }
+    }
+
+    /** Gives clients the entity data of the displayed type. */
+    private void applyDisplayData() {
+        entityData = DataMappings.getSynchedEntityData(displayType);
+        if (DISPLAY_IMMUNE_TO_ZOMBIFICATION != null
+                && (displayType == net.minecraft.world.entity.EntityTypes.PIGLIN
+                || displayType == net.minecraft.world.entity.EntityTypes.PIGLIN_BRUTE)) {
+            // Clients shake piglins that are about to turn into zombified ones, which these mobs never do
+            entityData.set(DISPLAY_IMMUNE_TO_ZOMBIFICATION, true);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static @Nullable EntityDataAccessor<Boolean> findZombificationImmunity() {
+        try {
+            var field = AbstractPiglin.class.getDeclaredField("DATA_IMMUNE_TO_ZOMBIFICATION");
+            field.setAccessible(true);
+            return (EntityDataAccessor<Boolean>) field.get(null);
+        } catch (ReflectiveOperationException e) {
+            Aether.log("Piglin mobs will shake: " + e.getMessage());
+            return null;
         }
     }
 
@@ -800,9 +835,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
             PlayerCombatTracker tracker = PlayerCombatTracker.getInstance();
             boolean retaliation = reason == EntityTargetEvent.TargetReason.TARGET_ATTACKED_ENTITY
                     && entityliving == getLastHurtByMob();
-            if (entityliving instanceof Player player && entityliving != getTarget() && !retaliation
-                    && !(player.getUUID().equals(provokedBy) && tickCount - provokedAt <= PROVOKED_TICKS)
-                    && !tracker.canEngage(player.getUUID(), this)) {
+            if (entityliving != null && !retaliation && !hasRoomToEngage(entityliving)) {
                 return false;
             }
 
@@ -816,6 +849,12 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         } finally {
             inSetTarget = false;
         }
+    }
+
+    /** Only a few mobs may attack the same player at once. */
+    private boolean hasRoomToEngage(LivingEntity target) {
+        return !(target instanceof Player player) || target == getTarget() || wasJustProvokedBy(target)
+                || PlayerCombatTracker.getInstance().canEngage(player.getUUID(), this);
     }
 
     private void schedulePostTargetSideEffects(LivingEntity entityliving) {
@@ -1008,7 +1047,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         if (!data.hasConfiguredGoals() && !data.hasConfiguredTargets()) {
             goalSelector.addGoal(2, IdleStrollBudget.stroll(this, 1, 120, true));
             goalSelector.addGoal(1, new RandomLookAroundGoal(this));
-            goalSelector.addGoal(0, new AEMeleeAttackGoal(this, 1.4, false));
+            goalSelector.addGoal(0, new AEMeleeAttackGoal(this, 1.4, true));
             targetSelector.addGoal(0, new HurtByTargetGoal(this, this.getClass()));
             if (data.getFaction() == null) {
                 targetSelector.addGoal(1, new SharedNearestAttackableTargetGoal<>(this, Player.class, DEFAULT_TARGET_RANGE, true));
@@ -1155,7 +1194,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
             return;
         }
         this.displayType = data.getDisplayType();
-        entityData = DataMappings.getSynchedEntityData(data.getDisplayType());
+        applyDisplayData();
         Optional<Integer> savedVersion = input.getInt("aether-mob-version");
         if (savedVersion.isEmpty()) {
             savedVersion = input.getInt("papyrus-entity-version");
@@ -1446,8 +1485,10 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         }
     }
 
+    /** Whether {@link #setTarget} would accept the target. A search that ignored this would never try the next one. */
     public boolean testSpellbookTeam(LivingEntity target, ServerLevel level) {
-        return isValidCombatTarget(target);
+        return isValidCombatTarget(target) && hasRoomToEngage(target)
+                && (returnHomeGoal == null || !returnHomeGoal.blocksTargeting() && returnHomeGoal.canChaseTo(target.position()));
     }
 
     public boolean isValidCombatTarget(LivingEntity target) {

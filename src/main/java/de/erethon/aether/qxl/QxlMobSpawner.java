@@ -61,7 +61,8 @@ public final class QxlMobSpawner {
     }
 
     public static void setDefaultEventHome(AetherBaseMob mob, QEvent event) {
-        mob.setDefaultEventHome(Math.min(DEFAULT_EVENT_HOME_RANGE, Math.max(1, event.getRange())));
+        mob.setDefaultEventHome(Math.min(DEFAULT_EVENT_HOME_RANGE, Math.max(1, event.getRange())),
+                event.getLocation(), event.getRange());
     }
 
     public static <T> void spawnBatch(RuntimeScope scope, List<T> requests, SpawnAttempt<T> spawn,
