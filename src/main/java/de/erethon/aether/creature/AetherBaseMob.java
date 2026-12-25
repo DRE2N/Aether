@@ -1,6 +1,8 @@
 package de.erethon.aether.creature;
 
 import com.magmaguy.freeminecraftmodels.utils.DataMappings;
+import de.erethon.papyrus.combat.CombatContext;
+import de.erethon.papyrus.combat.CombatSource;
 import de.erethon.aether.Aether;
 import de.erethon.aether.ai.behavior.BehaviorTrigger;
 import de.erethon.aether.ai.goals.CombatPerception;
@@ -464,8 +466,10 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         }
         // Model hitboxes can forward an attack without vanilla's normal packet reach validation.
         // Use the player's configured entity-interaction range against the underlying mob bounds.
+        // Skills also name the player as the direct source, but bring their own range.
         if (source.getEntity() instanceof ServerPlayer player
                 && source.getDirectEntity() == player
+                && isMeleeHit()
                 && !isWithinPlayerInteractionRange(player)) {
             return false;
         }
@@ -540,6 +544,11 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
             behaviorController.trigger(BehaviorTrigger.DAMAGED);
         }
         return hurt;
+    }
+
+    private static boolean isMeleeHit() {
+        CombatSource combatSource = CombatContext.capture();
+        return combatSource == null || combatSource.type() == CombatSource.Type.BASIC_ATTACK;
     }
 
     private boolean isWithinPlayerInteractionRange(ServerPlayer player) {
