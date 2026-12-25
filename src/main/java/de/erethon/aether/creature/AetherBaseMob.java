@@ -1413,6 +1413,10 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         return data;
     }
 
+    public int getMobLevel() {
+        return mobLevel;
+    }
+
     public boolean shouldSuppressCombatGoalsFromBehavior() {
         return behaviorController != null && behaviorController.shouldSuppressCombatGoals();
     }
