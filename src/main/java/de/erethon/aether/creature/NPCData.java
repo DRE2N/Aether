@@ -195,7 +195,6 @@ public class NPCData {
     public double getBossBreakbarDamageMultiplier() { return cfg.getDouble("boss.breakbar.damageMultiplier", 1.5); }
     public double getBossBreakbarViewRadius() { return cfg.getDouble("boss.breakbar.viewRadius", 32.0); }
     public double getBossBreakbarCcPressurePerSecond() { return cfg.getDouble("boss.breakbar.ccPressurePerSecond", de.erethon.aether.combat.BreakbarSettings.DEFAULT_CC_PRESSURE_PER_SECOND); }
-    public String getBossBreakbarName() { return cfg.getString("boss.breakbar.name", "Defiance"); }
 
     public boolean isValid() {
         return isValid;

@@ -3,6 +3,9 @@ package de.erethon.aether.creature.boss;
 import de.erethon.aether.Aether;
 import de.erethon.aether.creature.ModelledMob;
 import de.erethon.aether.creature.NPCData;
+import de.erethon.hecate.Hecate;
+import de.erethon.hecate.ui.BossHealthBar;
+import de.erethon.hecate.ui.EntityStatusDisplay;
 import de.erethon.papyrus.CraftPDamageType;
 import de.erethon.spellbook.aoe.telegraph.Telegraph;
 import net.kyori.adventure.text.Component;
@@ -17,9 +20,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.World;
-import org.bukkit.boss.BarColor;
-import org.bukkit.boss.BarStyle;
-import org.bukkit.boss.BossBar;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
@@ -28,8 +28,10 @@ import org.bukkit.util.Vector;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Base class for Aether boss encounter
@@ -68,11 +70,12 @@ public abstract class AbstractAetherBoss extends ModelledMob {
     protected int breakbarBrokenDuration = 100; // 5 s
     /** Incoming damage multiplier while the defiance bar is broken. */
     protected double breakbarDamageBuff = 1.5;
-    private BossBar defianceBar;
+    private boolean defianceShown;
 
     // ── HP boss bar ───────────────────────────────────────────────────────────
 
-    private BossBar bossBar;
+    private BossHealthBar bossBar;
+    private final Set<Player> bossBarViewers = new HashSet<>();
     private static final int BOSSBAR_SYNC_INTERVAL = 10; // ticks
 
     // ── Arena ─────────────────────────────────────────────────────────────────
@@ -155,14 +158,7 @@ public abstract class AbstractAetherBoss extends ModelledMob {
         scheduledTasks.clear();
         telegraphs.values().forEach(Telegraph::close);
         telegraphs.clear();
-        if (bossBar != null) {
-            bossBar.removeAll();
-            bossBar = null;
-        }
-        if (defianceBar != null) {
-            defianceBar.removeAll();
-            defianceBar = null;
-        }
+        hideBossBar();
     }
 
     // ── Phase system ──────────────────────────────────────────────────────────
@@ -241,51 +237,40 @@ public abstract class AbstractAetherBoss extends ModelledMob {
 
     // ── Boss bar display ──────────────────────────────────────────────────────
 
-    /**
-     * Creates and enables the HP boss bar shown to all fight participants.
-     * Call this during construction or {@code onPhaseStart} to change appearance.
-     */
-    protected void setupBossBar(String name, BarColor color, BarStyle style) {
-        if (bossBar != null) bossBar.removeAll();
-        bossBar = Bukkit.createBossBar(name, color, style);
+    /** Creates and enables the HP boss bar shown to all fight participants. Call this during construction. */
+    protected void setupBossBar(Component name) {
+        hideBossBar();
+        bossBar = new BossHealthBar(name);
     }
 
-    /**
-     * Creates and enables a secondary defiance bar shown below the HP bar.
-     * Automatically switches to yellow while the boss is Broken.
-     */
-    protected void setupDefianceBar(String name) {
-        if (defianceBar != null) defianceBar.removeAll();
-        defianceBar = Bukkit.createBossBar(name, BarColor.BLUE, BarStyle.SEGMENTED_10);
+    /** Shows below the health on the nameplate how far the boss is from being broken. */
+    protected void showDefianceBar() {
+        defianceShown = true;
     }
 
     private void syncBossBars() {
-        if (bossBar == null && defianceBar == null) return;
-
-        for (Player player : getDamageParticipants()) {
-            if (bossBar != null && !bossBar.getPlayers().contains(player)) {
-                bossBar.addPlayer(player);
-            }
-            if (defianceBar != null && !defianceBar.getPlayers().contains(player)) {
-                defianceBar.addPlayer(player);
-            }
-        }
-
         if (bossBar != null) {
-            bossBar.setProgress(Math.max(0.0, Math.min(1.0, getHealth() / getMaxHealth())));
+            bossBar.update(getHealth() / getMaxHealth(), breakbarBroken);
+            for (Player player : getDamageParticipants()) {
+                bossBar.show(player);
+                bossBarViewers.add(player);
+            }
         }
         syncDefianceBar();
     }
 
+    private void hideBossBar() {
+        if (bossBar == null) return;
+        bossBarViewers.forEach(bossBar::hide);
+        bossBarViewers.clear();
+        bossBar = null;
+    }
+
     private void syncDefianceBar() {
-        if (defianceBar == null) return;
-        if (breakbarBroken) {
-            defianceBar.setProgress(1.0);
-            defianceBar.setColor(BarColor.YELLOW);
-        } else {
-            defianceBar.setProgress(Math.min(1.0, breakbarDamage / breakbarMax));
-            defianceBar.setColor(BarColor.BLUE);
-        }
+        if (!defianceShown) return;
+        EntityStatusDisplay nameplate = Hecate.getInstance().getStatusDisplayManager().getStatusDisplay(getBukkitLivingEntity());
+        if (nameplate == null) return;
+        nameplate.showBreakbar(breakbarBroken ? (double) breakbarBrokenTicksLeft / breakbarBrokenDuration : 1 - getBreakbarProgress(), breakbarBroken);
     }
 
     // ── Arena boundary ────────────────────────────────────────────────────────

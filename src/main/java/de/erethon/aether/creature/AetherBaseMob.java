@@ -160,7 +160,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
             bossBreakbar = new BossBreakbar(this, data.getBossBreakbarMax(),
                     data.getBossBreakbarWindowTicks(), data.getBossBreakbarIntervalTicks(),
                     data.getBossBreakbarBrokenTicks(), data.getBossBreakbarDamageMultiplier(),
-                    data.getBossBreakbarViewRadius(), data.getBossBreakbarName(),
+                    data.getBossBreakbarViewRadius(),
                     data.isBossBreakbarAutoWindow());
         }
         return bossBreakbar;
