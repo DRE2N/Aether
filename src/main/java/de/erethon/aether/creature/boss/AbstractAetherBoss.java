@@ -243,14 +243,14 @@ public abstract class AbstractAetherBoss extends ModelledMob {
         bossBar = new BossHealthBar(name);
     }
 
-    /** Shows below the health on the nameplate how far the boss is from being broken. */
+    /** Shows below the health, on the nameplate and at the top of the screen, how far the boss is from being broken. */
     protected void showDefianceBar() {
         defianceShown = true;
     }
 
     private void syncBossBars() {
         if (bossBar != null) {
-            bossBar.update(getHealth() / getMaxHealth(), breakbarBroken);
+            bossBar.update(getHealth() / getMaxHealth(), breakbarBroken, defianceShown ? breakbarShare() : BossHealthBar.NOTHING_TO_BREAK);
             for (Player player : getDamageParticipants()) {
                 bossBar.show(player);
                 bossBarViewers.add(player);
@@ -266,11 +266,16 @@ public abstract class AbstractAetherBoss extends ModelledMob {
         bossBar = null;
     }
 
+    /** How much is left to break, or how long it stays broken. */
+    private double breakbarShare() {
+        return breakbarBroken ? (double) breakbarBrokenTicksLeft / breakbarBrokenDuration : 1 - getBreakbarProgress();
+    }
+
     private void syncDefianceBar() {
         if (!defianceShown) return;
         EntityStatusDisplay nameplate = Hecate.getInstance().getStatusDisplayManager().getStatusDisplay(getBukkitLivingEntity());
         if (nameplate == null) return;
-        nameplate.showBreakbar(breakbarBroken ? (double) breakbarBrokenTicksLeft / breakbarBrokenDuration : 1 - getBreakbarProgress(), breakbarBroken);
+        nameplate.showBreakbar(breakbarShare(), breakbarBroken);
     }
 
     // ── Arena boundary ────────────────────────────────────────────────────────
