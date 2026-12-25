@@ -26,6 +26,11 @@ public final class IdleStrollBudget {
         return occupied.add(SectionPos.asLong(mob.blockPosition()));
     }
 
+    /** The mobs of an encounter do not wander off while they have an opponent. */
+    private static boolean isFighting(PathfinderMob mob) {
+        return mob instanceof AetherBaseMob base && base.isEncounterMob() && base.getTarget() != null;
+    }
+
     /** Hostile mobs do not stroll into the light of a burning brazier. */
     private static Vec3 unlit(PathfinderMob mob, Vec3 position) {
         return position != null && mob instanceof AetherBaseMob base && base.shunsLightAt(position) ? null : position;
@@ -35,7 +40,7 @@ public final class IdleStrollBudget {
         return new RandomStrollGoal(mob, speed, interval, checkIdle) {
             @Override
             protected Vec3 getPosition() {
-                return forceTrigger || reserve(this.mob) ? unlit(this.mob, super.getPosition()) : null;
+                return forceTrigger || !isFighting(this.mob) && reserve(this.mob) ? unlit(this.mob, super.getPosition()) : null;
             }
         };
     }
@@ -44,7 +49,7 @@ public final class IdleStrollBudget {
         return new WaterAvoidingRandomStrollGoal(mob, speed, probability) {
             @Override
             protected Vec3 getPosition() {
-                return forceTrigger || reserve(this.mob) ? unlit(this.mob, super.getPosition()) : null;
+                return forceTrigger || !isFighting(this.mob) && reserve(this.mob) ? unlit(this.mob, super.getPosition()) : null;
             }
         };
     }

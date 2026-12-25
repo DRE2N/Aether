@@ -49,7 +49,7 @@ public class AEMeleeAttackGoal extends Goal {
         LivingEntity target = mob.getTarget();
         return target != null && target.isAlive() && mob.canAttack(target)
                 && (!(mob instanceof AetherBaseMob base) || !base.shouldSuppressCombatGoalsFromBehavior())
-                && (followingTargetEvenIfNotSeen || mob.getSensing().hasLineOfSight(target));
+                && (followsUnseenTarget() || mob.getSensing().hasLineOfSight(target));
     }
 
     @Override
@@ -100,7 +100,7 @@ public class AEMeleeAttackGoal extends Goal {
             return;
         }
 
-        if (!canSee && !followingTargetEvenIfNotSeen) {
+        if (!canSee && !followsUnseenTarget()) {
             return;
         }
         if (!inReach || !canSee) {
@@ -120,8 +120,17 @@ public class AEMeleeAttackGoal extends Goal {
         }
     }
 
+    /** The mobs of an encounter always know where their opponents are. */
+    private boolean followsUnseenTarget() {
+        return followingTargetEvenIfNotSeen || isEncounterMob();
+    }
+
+    private boolean isEncounterMob() {
+        return mob instanceof AetherBaseMob base && base.isEncounterMob();
+    }
+
     private boolean beginWindup(LivingEntity target) {
-        if (target instanceof Player player && !PlayerCombatTracker.getInstance()
+        if (!isEncounterMob() && target instanceof Player player && !PlayerCombatTracker.getInstance()
                 .tryBeginWindup(player.getUUID(), mob.getUUID(), WINDUP_TICKS)) {
             return false;
         }

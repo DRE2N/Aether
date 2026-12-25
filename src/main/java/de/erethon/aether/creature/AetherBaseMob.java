@@ -188,6 +188,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
     private PlayerHit pendingHit;
     private QEvent eventOwner;
     private UUID eventRunId;
+    private boolean encounterMob;
 
     private static final class PlayerHit {
         private final Player player;
@@ -217,6 +218,19 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         eventOwner = event;
         eventRunId = event.getRunId();
         return true;
+    }
+
+    /**
+     * Marks a mob that belongs to a running encounter which spawns and removes it, such as a dungeon chamber.
+     * It is never saved, does not despawn on its own and gives no loot or experience. Any number of these mobs may
+     * attack the same player at once, because the encounter decides how many there are and how hard they hit.
+     */
+    public void setEncounterMob(boolean encounterMob) {
+        this.encounterMob = encounterMob;
+    }
+
+    public boolean isEncounterMob() {
+        return encounterMob;
     }
 
     public UUID getEventRunId() {
@@ -640,7 +654,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         Bukkit.getPluginManager().callEvent(new CreatureDeathEvent(data, bukkitKiller, this, eventContributors));
 
         // Calculate damage distribution and distribute loot/XP
-        if (eventOwner == null || !eventOwner.isPlaytest()) distributeLootAndXP();
+        if (!encounterMob && (eventOwner == null || !eventOwner.isPlaytest())) distributeLootAndXP();
 
         AetherHolder qxlHolder = getOrLoadHolder("deathActions");
         if (qxlHolder != null) {
@@ -862,7 +876,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
 
     /** Only a few mobs may attack the same player at once. */
     private boolean hasRoomToEngage(LivingEntity target) {
-        return !(target instanceof Player player) || target == getTarget() || wasJustProvokedBy(target)
+        return encounterMob || !(target instanceof Player player) || target == getTarget() || wasJustProvokedBy(target)
                 || PlayerCombatTracker.getInstance().canEngage(player.getUUID(), this);
     }
 
@@ -1285,7 +1299,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
 
     @Override
     public boolean shouldBeSaved() {
-        if (data == null || eventRunId != null) {
+        if (data == null || eventRunId != null || encounterMob) {
             return false;
         }
         return data.isPersistent() && !isReplaceable();
@@ -1301,7 +1315,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
 
     @Override
     public boolean isPersistenceRequired() {
-        if (eventRunId != null) return true;
+        if (eventRunId != null || encounterMob) return true;
         if (data == null) {
             return false;
         }
