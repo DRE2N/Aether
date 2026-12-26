@@ -10,6 +10,7 @@ jobs:
   build:
     permissions:
       contents: write
+      pull-requests: read # For the list of changes in the release
     uses: DRE2N/Rhea/.github/workflows/erethon-plugin.yml@main
     with:
       project: Aether
