@@ -988,7 +988,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
 
     public void setMobTag(String tag) {
         if (mobTag != null && !mobTag.equals(tag)) {
-            plugin.getCreatureManager().removeTaggedMob(mobTag);
+            plugin.getCreatureManager().removeTaggedMob(mobTag, this);
         }
         this.mobTag = tag;
         plugin.getCreatureManager().addTaggedMob(tag, this);
@@ -1158,6 +1158,10 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
 
     @Override
     public void onRemoval(RemovalReason reason) {
+        // Mobs that despawn or are discarded never die, and their tag would point at a mob that is gone
+        if (mobTag != null && reason.shouldDestroy()) {
+            plugin.getCreatureManager().removeTaggedMob(mobTag, this);
+        }
         CombatPerception.forget(getId());
         if (eventOwner != null) {
             eventOwner.forgetMob(getUUID());

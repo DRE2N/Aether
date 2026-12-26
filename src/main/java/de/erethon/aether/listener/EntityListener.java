@@ -62,6 +62,7 @@ public class EntityListener implements Listener {
             return;
         }
         boolean accepted = aetherMob.getBossBreakbar().apply(event.getPressure());
+        lastAuthoredPressure.values().removeIf(old -> Bukkit.getCurrentTick() - old.tick() > 100); // Only needed for a few ticks
         lastAuthoredPressure.put(mob.getUniqueId(), new AuthoredPressure(event.getActor().getUniqueId(), Bukkit.getCurrentTick()));
         event.setResult(accepted, aetherMob.getBossBreakbar().isBroken());
     }

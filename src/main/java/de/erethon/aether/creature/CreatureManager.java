@@ -67,7 +67,8 @@ public class CreatureManager {
      * @return A set of all mobs with the tag, or an empty set if none exist
      */
     public Set<AetherBaseMob> getTaggedMobs(String tag) {
-        return activeTaggedMobs.getOrDefault(tag, new HashSet<>());
+        // A copy: what is done with the mobs can remove them
+        return new HashSet<>(activeTaggedMobs.getOrDefault(tag, Set.of()));
     }
 
     public void removeTaggedMob(String tag) {

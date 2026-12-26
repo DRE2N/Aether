@@ -37,7 +37,8 @@ public class SpawnerManager extends BukkitRunnable implements Listener {
 
     @Override
     public void run() {
-        for (AESpawner spawner : activeSpawners) {
+        // A copy: looking for a place to spawn can load a chunk that has a spawner of its own
+        for (AESpawner spawner : List.copyOf(activeSpawners)) {
             if (spawner.isTicking()) {
                 spawner.spawn();
             }
