@@ -1,0 +1,144 @@
+package de.erethon.aether.creature.boss;
+
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+
+/**
+ * An attack of a boss: an animation of its model, when that hits, and when the boss likes to use it. The first values
+ * are enough for a simple attack, everything else is optional.
+ */
+public final class BossMove {
+
+    public enum Purpose {
+        ANY,
+        /** Somebody close stands behind it. */
+        BEHIND,
+        /** Several stand around it. */
+        CROWD,
+        /** Somebody drinks, eats or draws a bow. */
+        PUNISH
+    }
+
+    /** @param speed blocks per tick towards the front, from one frame to another */
+    public record Dash(int from, int to, double speed) {
+    }
+
+    private final String animation;
+    private final int ticks;
+    private final double near;
+    private final double far;
+    private final int turnUntil;
+    private final List<Strike> strikes;
+    private double weight = 2;
+    private Purpose purpose = Purpose.ANY;
+    private int chainFrom;
+    private List<String> next = List.of();
+    private @Nullable Dash dash;
+    private int firstPhase;
+    private int lastPhase = Integer.MAX_VALUE;
+
+    private BossMove(String animation, int ticks, double near, double far, int turnUntil, List<Strike> strikes) {
+        this.animation = animation;
+        this.ticks = ticks;
+        this.near = near;
+        this.far = far;
+        this.turnUntil = turnUntil;
+        this.strikes = strikes;
+        this.chainFrom = ticks;
+    }
+
+    /**
+     * @param ticks     length of the animation
+     * @param near      closest distance to the target at which it makes sense, in blocks
+     * @param far       farthest distance
+     * @param turnUntil the boss keeps turning towards its target until this frame. After that whoever moves is safe.
+     */
+    public static BossMove of(String animation, int ticks, double near, double far, int turnUntil, Strike... strikes) {
+        return new BossMove(animation, ticks, near, far, turnUntil, List.of(strikes));
+    }
+
+    /** How often it comes compared with the others. 2 is usual, and 0 leaves it to {@link #then} and the boss itself. */
+    public BossMove often(double weight) {
+        this.weight = weight;
+        return this;
+    }
+
+    /** What it is especially good against. */
+    public BossMove against(Purpose purpose) {
+        this.purpose = purpose;
+        return this;
+    }
+
+    /** One of these moves can follow from that frame on without a pause. */
+    public BossMove then(int from, String... next) {
+        this.chainFrom = from;
+        this.next = List.of(next);
+        return this;
+    }
+
+    public BossMove dash(int from, int to, double speed) {
+        this.dash = new Dash(from, to, speed);
+        return this;
+    }
+
+    /** Only in these phases of the fight, the first of which is 0. */
+    public BossMove phases(int first, int last) {
+        this.firstPhase = first;
+        this.lastPhase = last;
+        return this;
+    }
+
+    public String animation() {
+        return animation;
+    }
+
+    public int ticks() {
+        return ticks;
+    }
+
+    public double near() {
+        return near;
+    }
+
+    public double far() {
+        return far;
+    }
+
+    public int turnUntil() {
+        return turnUntil;
+    }
+
+    public List<Strike> strikes() {
+        return strikes;
+    }
+
+    public double weight() {
+        return weight;
+    }
+
+    public Purpose purpose() {
+        return purpose;
+    }
+
+    public int chainFrom() {
+        return chainFrom;
+    }
+
+    public List<String> next() {
+        return next;
+    }
+
+    public @Nullable Dash dash() {
+        return dash;
+    }
+
+    public boolean isIn(int phase) {
+        return phase >= firstPhase && phase <= lastPhase;
+    }
+
+    /** @return whether its last blow has landed, so that it cannot defend itself */
+    public boolean isOpenAt(int frame) {
+        return !strikes.isEmpty() && frame > strikes.getLast().tick() + 2;
+    }
+}

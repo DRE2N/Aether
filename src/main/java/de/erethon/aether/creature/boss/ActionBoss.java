@@ -1,0 +1,455 @@
+package de.erethon.aether.creature.boss;
+
+import de.erethon.aether.creature.NPCData;
+import de.erethon.aether.qxl.QxlInstanceScope;
+import de.erethon.papyrus.CraftPDamageType;
+import de.erethon.papyrus.PDamageType;
+import de.erethon.spellbook.aoe.telegraph.Telegraph;
+import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.sound.Sound;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.Level;
+import org.bukkit.Color;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Particle;
+import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.craftbukkit.entity.CraftPlayer;
+import org.bukkit.entity.Player;
+import org.bukkit.util.Vector;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Supplier;
+
+/**
+ * A boss that fights with its body. Its attacks are animations of its model, they hit in the frames in which the weapon
+ * passes, and they are chosen by what the players do. Every hit wears down its posture, most of all right after its own
+ * attacks, until it kneels.
+ *
+ * <p>A new boss needs a {@link BossForm} for each of its bodies and {@link #phaseThresholds}. What makes it special goes
+ * into {@link #onFight}, {@link #onPhaseStart} and {@link #onStrike}. {@link #playScene} takes it out of the fight for a
+ * moment, {@link #changeForm} gives it another body, {@link #effects} and {@link #echoes} belong to its fight.
+ *
+ * <p>In the world it fights whoever comes near and starts again when everybody is gone. A dungeon takes it over with
+ * {@link #host}.
+ */
+public abstract class ActionBoss extends AbstractAetherBoss {
+
+    private static final double CLOSE = 5;
+    private static final double REACH_UP = 3;
+    private static final int RETARGET_TICKS = 100;
+    private static final int GIVE_UP_TICKS = 200;
+    /** Ticks before a blow at which its sound begins. */
+    private static final int SWING_AHEAD = 3;
+    /** Hits after its own attack count for more. */
+    private static final double OPENING_FACTOR = 1.6;
+    private static final int POSTURE_HOLDS_TICKS = 60;
+    private static final double POSTURE_BACK = 0.35;
+    private static final int PAUSE_AFTER_STAGGER = 12;
+    /** Rounding must not leave it above the health at which the next part begins. */
+    private static final double JUST_BELOW = 0.9999;
+
+    protected final ScreenEffects effects = new ScreenEffects();
+    protected final Echoes echoes = new Echoes();
+    private final Reflection reflection = new Reflection();
+    /** How far from its home it fights, in blocks. */
+    protected double sight = 32;
+    /** Share of its health that breaks its posture if it all comes at once. */
+    protected double postureShare = 0.09;
+    /** How likely it goes on with another move where one may follow. */
+    protected double chainChance = 0.5;
+    /** Multiplies the pauses between its attacks. */
+    protected double pauseFactor = 1;
+
+    private final MoveChooser chooser = new MoveChooser(ThreadLocalRandom.current());
+    private final BossForm firstForm;
+    private BossForm form;
+    private @Nullable Location home;
+    private @Nullable Supplier<? extends Collection<Player>> hostedPlayers;
+    private double damageFactor = 1;
+    private @Nullable Player prey;
+    private @Nullable BossMove move;
+    private int moveTick;
+    private int pause = 40;
+    private int preyTicks;
+    private int alone;
+    private int sinceHit;
+    private int scene;
+    private boolean hurting;
+
+    protected ActionBoss(EntityType<? extends Mob> type, Level world) {
+        super(type, world);
+        firstForm = null;
+    }
+
+    /** @param form its first body, whose model has to be the modelId of the creature */
+    protected ActionBoss(NPCData data, World world, Integer overrideLevel, BossForm form) {
+        super(data, world, overrideLevel);
+        this.firstForm = form;
+        this.form = form;
+        setBreakbarMax(100);
+        setupBossBar(data.getDisplayName());
+        showDefianceBar();
+    }
+
+    // -- For bosses
+
+    /** Called every tick while somebody fights it, also during a scene and while it kneels. */
+    protected void onFight(@NotNull List<Player> fighters) {
+    }
+
+    /**
+     * A blow passes.
+     *
+     * @param impact middle of the area for circles, otherwise where the boss stands
+     */
+    protected void onStrike(@NotNull BossMove move, @NotNull Strike strike, @NotNull Location impact) {
+    }
+
+    /** Everybody is gone and it is about to start again. */
+    protected void onReset() {
+    }
+
+    public final @NotNull BossForm form() {
+        return form;
+    }
+
+    /** Gives it another body at once and ends what it was doing. */
+    protected final void changeForm(@NotNull BossForm next) {
+        effects.hide(form.sight());
+        effects.show(next.sight());
+        form = next;
+        endMove();
+        swapModel(next.model());
+        prepareModel();
+    }
+
+    /** Lets another body hang below the ground at its feet and go wherever it goes. Only seen where the ground is clear. */
+    protected final void reflect(@NotNull String model) {
+        if (home != null) reflection.show(model, home, size());
+    }
+
+    protected final @NotNull Reflection reflection() {
+        return reflection;
+    }
+
+    /** For these ticks it does nothing but play the animation, and nobody can hurt it. */
+    protected final void playScene(@NotNull String animation, int ticks, int fade) {
+        endMove();
+        recoverFromBreak();
+        getNavigation().stop();
+        getModel().getAnimationComponent().playAnimation(animation, false, fade);
+        scene = ticks;
+    }
+
+    protected final boolean isInScene() {
+        return scene > 0;
+    }
+
+    protected final void endScene() {
+        scene = 0;
+    }
+
+    /** Begins one of the moves of its form, no matter what it is doing. */
+    protected final void begin(@NotNull String animation, int fade) {
+        begin(form.move(animation), fade);
+    }
+
+    protected final void hurt(@NotNull Player player, double share, double push) {
+        var health = player.getAttribute(Attribute.MAX_HEALTH);
+        if (health == null) return;
+        double before = player.getHealth();
+        player.damage(health.getValue() * share * damageFactor, getBukkitLivingEntity(), PDamageType.PURE);
+        // Whoever rolled through it is not thrown away either.
+        if (player.getHealth() >= before) return;
+        Vector away = player.getLocation().toVector().subtract(getBukkitEntity().getLocation().toVector()).setY(0);
+        if (away.lengthSquared() > 0.01) player.setVelocity(away.normalize().multiply(push).setY(0.25));
+        if (form.hit() != null) player.getWorld().playSound(Sound.sound(form.hit(), Sound.Source.HOSTILE, 1.2f, 1), player);
+    }
+
+    protected final void sound(@NotNull Key sound, float volume, float pitch) {
+        getBukkitEntity().getWorld().playSound(Sound.sound(sound, Sound.Source.HOSTILE, volume, pitch), getX(), getY() + 1.5, getZ());
+    }
+
+    protected final Vector facing() {
+        double yaw = Math.toRadians(getYRot());
+        return new Vector(-Math.sin(yaw), 0, Math.cos(yaw));
+    }
+
+    /** All distances of moves are for a model in its normal size, and grow with it. */
+    protected final double size() {
+        return getModel().getScaleModifier();
+    }
+
+    /** @return the distance in blocks if the model had its normal size */
+    protected final double distance(@NotNull Player player) {
+        return Math.hypot(player.getX() - getX(), player.getZ() - getZ()) / size();
+    }
+
+    // -- For whoever runs the fight
+
+    /**
+     * Hands the fight to somebody else, such as a dungeon. They say who takes part, show the health and clean up.
+     *
+     * @param damage multiplies the damage of all of its attacks
+     */
+    public final void host(@NotNull Supplier<? extends Collection<Player>> players, double damage) {
+        hostedPlayers = players;
+        damageFactor = damage;
+        hideBossBar();
+    }
+
+    /** @return whether control skills wear it down right now */
+    public final boolean onControl(double pressure) {
+        if (scene > 0 || isBreakbarBroken() || isDeadOrDying()) return false;
+        sinceHit = 0;
+        damageBreakbar(pressure);
+        return true;
+    }
+
+    // -- The fight
+
+    @Override
+    public void addToWorld() {
+        super.addToWorld();
+        // It decides for itself, and the usual goals would walk it out of its attacks.
+        clearAllAIGoals();
+        home = getBukkitEntity().getLocation();
+        prepareModel();
+        effects.show(form.sight());
+        if (getModel().hasAnimation("rise")) playScene("rise", riseTicks(), 0);
+    }
+
+    /** Length of the animation with which it appears, if it has one called rise. */
+    protected int riseTicks() {
+        return 84;
+    }
+
+    private void prepareModel() {
+        getModel().setTickedByOwner(true);
+        getModel().getSkeleton().setTintStrength(0.65f);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (isDeadOrDying() || isRemoved() || home == null) return;
+        reflection.tick(getBukkitEntity().getLocation(), home.getY());
+        List<Player> fighters = fighters();
+        if (fighters.isEmpty()) {
+            effects.tick(fighters);
+            if (++alone == GIVE_UP_TICKS && hostedPlayers == null) startAgain();
+            return;
+        }
+        alone = 0;
+        if (++sinceHit > POSTURE_HOLDS_TICKS) recoverBreakbar(POSTURE_BACK);
+        onFight(fighters);
+        if (scene > 0) scene--;
+        else if (move != null && !isBreakbarBroken()) tickMove(fighters);
+        else if (!isBreakbarBroken()) hunt(fighters);
+        effects.tick(fighters);
+    }
+
+    private void hunt(List<Player> fighters) {
+        if (prey == null || !fighters.contains(prey) || ++preyTicks > RETARGET_TICKS) choosePrey(fighters);
+        turnTo(prey, form.turning() * 1.5f);
+        double distance = distance(prey);
+        if (distance > form.distance()) getNavigation().moveTo(((CraftPlayer) prey).getHandle(), form.speed());
+        else getNavigation().stop();
+        if (--pause > 0) return;
+        int crowd = 0;
+        boolean behind = false;
+        for (Player fighter : fighters) {
+            if (distance(fighter) > CLOSE) continue;
+            crowd++;
+            behind |= fighter.getLocation().toVector().subtract(getBukkitEntity().getLocation().toVector()).setY(0).dot(facing()) < -0.5;
+        }
+        BossMove chosen = chooser.choose(form.moves(getCurrentPhase()), new MoveChooser.Situation(distance, behind, crowd, prey.hasActiveItem()));
+        if (chosen != null) begin(chosen, 5);
+    }
+
+    /** Mostly whoever is closest, but nobody is safe because somebody else stands in front. */
+    private void choosePrey(List<Player> fighters) {
+        preyTicks = 0;
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        prey = random.nextInt(3) == 0 ? fighters.get(random.nextInt(fighters.size())) : fighters.stream().min(Comparator.comparingDouble(this::distance)).orElseThrow();
+    }
+
+    private void begin(BossMove chosen, int fade) {
+        move = chosen;
+        moveTick = 0;
+        getNavigation().stop();
+        getModel().getAnimationComponent().playAnimation(chosen.animation(), false, fade);
+    }
+
+    private void endMove() {
+        move = null;
+    }
+
+    private void tickMove(List<Player> fighters) {
+        // The model shows frame 0 one tick after the animation has begun, and this counts the frame that it shows now.
+        int frame = moveTick++;
+        BossMove current = move;
+        boolean hasPrey = prey != null && fighters.contains(prey);
+        if (hasPrey && frame < current.turnUntil()) turnTo(prey, form.turning());
+        BossMove.Dash dash = current.dash();
+        if (dash != null && frame >= dash.from() && frame < dash.to()) {
+            Vector way = facing().multiply(dash.speed() * size());
+            setDeltaMovement(way.getX(), getDeltaMovement().y, way.getZ());
+        }
+        for (Strike strike : current.strikes()) {
+            if (frame == strike.tick() - SWING_AHEAD && form.swing() != null) sound(form.swing(), 1.4f, 1);
+            if (frame == strike.tick()) strike(current, strike, fighters);
+        }
+        // A blow can begin another scene or change the body.
+        if (move != current) return;
+        if (frame == current.chainFrom() && !current.next().isEmpty() && hasPrey && ThreadLocalRandom.current().nextDouble() < chainChance) {
+            BossMove next = form.move(current.next().get(ThreadLocalRandom.current().nextInt(current.next().size())));
+            if (next.isIn(getCurrentPhase()) && distance(prey) <= next.far() + 2) {
+                begin(next, 3);
+                return;
+            }
+        }
+        if (frame >= current.ticks()) {
+            endMove();
+            pause = (int) Math.round(form.pause() * pauseFactor);
+        }
+    }
+
+    private void strike(BossMove current, Strike strike, List<Player> fighters) {
+        Vector facing = facing();
+        Location feet = getBukkitEntity().getLocation();
+        Location impact = feet.clone();
+        if (strike.shape() == Strike.Shape.CIRCLE && strike.ahead() > 0) {
+            impact.add(facing.clone().multiply(strike.ahead() * size()));
+            Telegraph.circle(impact, strike.reach() * size()).by(getBukkitLivingEntity()).style(TelegraphStyle.QUAKE).strike(8).show();
+        }
+        onStrike(current, strike, impact);
+        for (Player player : fighters) {
+            Location place = player.getLocation();
+            if (Math.abs(place.getY() - feet.getY()) > REACH_UP) continue;
+            Vector way = place.toVector().subtract(feet.toVector()).setY(0).multiply(1 / size());
+            double aside = way.getX() * facing.getZ() - way.getZ() * facing.getX();
+            if (strike.hits(way.dot(facing), aside)) hurt(player, strike.damage(), strike.push());
+        }
+    }
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount, CraftPDamageType type) {
+        if (scene > 0) return false;
+        float before = getHealth();
+        boolean hurt;
+        hurting = true;
+        try {
+            hurt = super.hurtServer(level, source, amount, type);
+        } finally {
+            hurting = false;
+        }
+        double lost = before - getHealth();
+        if (lost > 0 && !isDeadOrDying()) {
+            sinceHit = 0;
+            boolean open = move != null && move.isOpenAt(moveTick);
+            damageBreakbar(100 * lost / (getMaxHealth() * postureShare) * (open ? OPENING_FACTOR : 1));
+            if (source.getEntity() != null) bleed(source.getEntity());
+        }
+        return hurt;
+    }
+
+    /** One great blow must not skip a part of the fight. This comes after armor, or the last bit of a part could never be taken. */
+    @Override
+    public void setHealth(float health) {
+        if (hurting && getCurrentPhase() < phaseThresholds.length) {
+            health = Math.max(health, (float) (phaseThresholds[getCurrentPhase()] * getMaxHealth() * JUST_BELOW));
+        }
+        super.setHealth(health);
+    }
+
+    /** Sparks on the side from which it was hit. */
+    private void bleed(Entity attacker) {
+        Vector way = new Vector(attacker.getX() - getX(), 0, attacker.getZ() - getZ());
+        if (way.lengthSquared() > 0.01) way.normalize().multiply(0.6 * size());
+        Location wound = getBukkitEntity().getLocation().add(way).add(0, 1.6 * size(), 0);
+        wound.getWorld().spawnParticle(Particle.DUST, wound, 10, 0.18, 0.3, 0.18, 0, new Particle.DustOptions(Color.fromRGB(form.blood()), 1.3f));
+    }
+
+    /** It would show how much is left of all parts of the fight together. */
+    @Override
+    protected boolean hasNameplate() {
+        return false;
+    }
+
+    @Override
+    protected void onBreakbarBroken() {
+        endMove();
+        pause = PAUSE_AFTER_STAGGER;
+        breakbarBrokenDuration = form.staggerTicks();
+        restartBrokenTime();
+        getNavigation().stop();
+        getModel().getAnimationComponent().playAnimation("stagger", false, 2);
+    }
+
+    private List<Player> fighters() {
+        List<Player> result = new ArrayList<>();
+        if (hostedPlayers != null) {
+            for (Player player : hostedPlayers.get()) if (player.isValid() && player.getWorld() == getBukkitEntity().getWorld()) result.add(player);
+            return result;
+        }
+        for (Player player : home.getWorld().getPlayers()) {
+            if (player.isDead() || player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR) continue;
+            if (player.getLocation().distanceSquared(home) <= sight * sight && QxlInstanceScope.canInteract(this, (org.bukkit.entity.Entity) player)) result.add(player);
+        }
+        return result;
+    }
+
+    private void startAgain() {
+        echoes.clear();
+        endMove();
+        scene = 0;
+        prey = null;
+        resetFight();
+        setHealth(getMaxHealth());
+        getNavigation().stop();
+        getBukkitEntity().teleport(home);
+        if (form != firstForm) changeForm(firstForm);
+        onReset();
+    }
+
+    @Override
+    public void die(DamageSource damageSource) {
+        super.die(damageSource);
+        if (isDeadOrDying()) end();
+    }
+
+    @Override
+    public void onRemoval(Entity.RemovalReason reason) {
+        super.onRemoval(reason);
+        end();
+    }
+
+    private void end() {
+        reflection.close();
+        echoes.clear();
+        effects.close();
+    }
+
+    private void turnTo(Player player, float most) {
+        float wanted = (float) Math.toDegrees(Math.atan2(getX() - player.getX(), player.getZ() - getZ()));
+        float yaw = Mth.approachDegrees(getYRot(), wanted, most);
+        setYRot(yaw);
+        yBodyRot = yaw;
+        yHeadRot = yaw;
+    }
+}

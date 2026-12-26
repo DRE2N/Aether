@@ -6,6 +6,7 @@ import de.erethon.aether.Aether;
 import de.erethon.aether.combat.BossBreakbar;
 import de.erethon.aether.combat.BreakbarSettings;
 import de.erethon.aether.creature.AetherBaseMob;
+import de.erethon.aether.creature.boss.ActionBoss;
 import de.erethon.aether.qxl.QxlInstanceScope;
 import de.erethon.papyrus.entities.CraftCustomMob;
 import de.erethon.papyrus.combat.BossControlEvent;
@@ -46,6 +47,11 @@ public class EntityListener implements Listener {
 
     @EventHandler
     public void onBossControl(BossControlEvent event) {
+        if (event.getTarget() instanceof CraftCustomMob mob && mob.getHandle() instanceof ActionBoss boss) {
+            boolean accepted = QxlInstanceScope.canInteract(boss, event.getActor()) && boss.onControl(event.getPressure());
+            event.setResult(accepted, boss.isBreakbarBroken());
+            return;
+        }
         if (!(event.getTarget() instanceof CraftCustomMob mob)
                 || !(mob.getHandle() instanceof AetherBaseMob aetherMob)
                 || aetherMob.getBossBreakbar() == null) return;

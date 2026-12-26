@@ -1,0 +1,101 @@
+{
+ "twins.dread": {
+  "sounds": [
+   {
+    "name": "aether:twins/dread"
+   }
+  ]
+ },
+ "twins.iva.hit": {
+  "sounds": [
+   {
+    "name": "aether:twins/iva/hit_1"
+   },
+   {
+    "name": "aether:twins/iva/hit_2"
+   },
+   {
+    "name": "aether:twins/iva/hit_3"
+   }
+  ]
+ },
+ "twins.iva.swing": {
+  "sounds": [
+   {
+    "name": "aether:twins/iva/swing_1"
+   },
+   {
+    "name": "aether:twins/iva/swing_2"
+   },
+   {
+    "name": "aether:twins/iva/swing_3"
+   }
+  ]
+ },
+ "twins.oren.hit": {
+  "sounds": [
+   {
+    "name": "aether:twins/oren/hit_1"
+   },
+   {
+    "name": "aether:twins/oren/hit_2"
+   },
+   {
+    "name": "aether:twins/oren/hit_3"
+   }
+  ]
+ },
+ "twins.oren.slam": {
+  "sounds": [
+   {
+    "name": "aether:twins/oren/slam_1"
+   },
+   {
+    "name": "aether:twins/oren/slam_2"
+   },
+   {
+    "name": "aether:twins/oren/slam_3"
+   }
+  ]
+ },
+ "twins.oren.swing": {
+  "sounds": [
+   {
+    "name": "aether:twins/oren/swing_1"
+   },
+   {
+    "name": "aether:twins/oren/swing_2"
+   },
+   {
+    "name": "aether:twins/oren/swing_3"
+   }
+  ]
+ },
+ "twins.stagger": {
+  "sounds": [
+   {
+    "name": "aether:twins/stagger_1"
+   },
+   {
+    "name": "aether:twins/stagger_2"
+   }
+  ]
+ },
+ "twins.tear": {
+  "sounds": [
+   {
+    "name": "aether:twins/tear_1"
+   },
+   {
+    "name": "aether:twins/tear_2"
+   }
+  ]
+ },
+ "twins.thread": {
+  "sounds": [
+   {
+    "name": "aether:twins/thread"
+   }
+  ]
+ }
+}

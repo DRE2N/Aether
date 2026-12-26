@@ -75,6 +75,8 @@ public abstract class AbstractAetherBoss extends ModelledMob {
     // ── HP boss bar ───────────────────────────────────────────────────────────
 
     private BossHealthBar bossBar;
+    private Component barName;
+    private Component shownName;
     private final Set<Player> bossBarViewers = new HashSet<>();
     private static final int BOSSBAR_SYNC_INTERVAL = 10; // ticks
 
@@ -199,6 +201,32 @@ public abstract class AbstractAetherBoss extends ModelledMob {
         syncDefianceBar();
     }
 
+    /** Takes back some of the pressure, for bosses that catch themselves when nobody keeps hitting them. */
+    protected void recoverBreakbar(double amount) {
+        if (!breakbarBroken) breakbarDamage = Math.max(0, breakbarDamage - amount);
+    }
+
+    /** Applies a changed {@link #breakbarBrokenDuration} to a boss that has just been broken. */
+    protected void restartBrokenTime() {
+        breakbarBrokenTicksLeft = breakbarBrokenDuration;
+    }
+
+    /** Gets up at once if it is broken. */
+    protected void recoverFromBreak() {
+        if (!breakbarBroken) return;
+        breakbarBroken = false;
+        breakbarDamage = 0;
+        syncDefianceBar();
+    }
+
+    /** Back to the first phase, as if nobody had fought it yet. */
+    protected void resetFight() {
+        currentPhase = 0;
+        breakbarBroken = false;
+        breakbarDamage = 0;
+        syncDefianceBar();
+    }
+
     private void breakBreakbar() {
         breakbarBroken = true;
         breakbarBrokenTicksLeft = breakbarBrokenDuration;
@@ -240,7 +268,24 @@ public abstract class AbstractAetherBoss extends ModelledMob {
     /** Creates and enables the HP boss bar shown to all fight participants. Call this during construction. */
     protected void setupBossBar(Component name) {
         hideBossBar();
+        barName = name;
+        shownName = name;
         bossBar = new BossHealthBar(name);
+    }
+
+    /** What stands above its health. It can change during the fight. */
+    public Component barName() {
+        return barName;
+    }
+
+    /** How full its health looks, from 0 to 1. A boss can have several bars, one after the other. */
+    public double barShare() {
+        return Math.clamp(getHealth() / getMaxHealth(), 0, 1);
+    }
+
+    /** Whether its health can be seen right now. */
+    public boolean isBarShown() {
+        return true;
     }
 
     /** Shows below the health, on the nameplate and at the top of the screen, how far the boss is from being broken. */
@@ -249,8 +294,16 @@ public abstract class AbstractAetherBoss extends ModelledMob {
     }
 
     private void syncBossBars() {
-        if (bossBar != null) {
-            bossBar.update(getHealth() / getMaxHealth(), breakbarBroken, defianceShown ? breakbarShare() : BossHealthBar.NOTHING_TO_BREAK);
+        if (bossBar != null && (!isBarShown() || !barName().equals(shownName))) {
+            bossBarViewers.forEach(bossBar::hide);
+            bossBarViewers.clear();
+            if (!barName().equals(shownName)) {
+                shownName = barName();
+                bossBar = new BossHealthBar(shownName);
+            }
+        }
+        if (bossBar != null && isBarShown()) {
+            bossBar.update(barShare(), breakbarBroken, defianceShown ? breakbarShare() : BossHealthBar.NOTHING_TO_BREAK);
             for (Player player : getDamageParticipants()) {
                 bossBar.show(player);
                 bossBarViewers.add(player);
@@ -259,7 +312,8 @@ public abstract class AbstractAetherBoss extends ModelledMob {
         syncDefianceBar();
     }
 
-    private void hideBossBar() {
+    /** Takes the bar away for good, for bosses whose health somebody else shows. */
+    protected void hideBossBar() {
         if (bossBar == null) return;
         bossBarViewers.forEach(bossBar::hide);
         bossBarViewers.clear();
@@ -267,7 +321,7 @@ public abstract class AbstractAetherBoss extends ModelledMob {
     }
 
     /** How much is left to break, or how long it stays broken. */
-    private double breakbarShare() {
+    public double breakbarShare() {
         return breakbarBroken ? (double) breakbarBrokenTicksLeft / breakbarBrokenDuration : 1 - getBreakbarProgress();
     }
 

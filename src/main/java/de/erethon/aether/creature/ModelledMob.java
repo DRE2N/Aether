@@ -31,8 +31,6 @@ public class ModelledMob extends AetherBaseMob {
     private EntityStatusDisplay display;
     private double hitboxHeight;
 
-    private AnimationStateType currentMovementState = AnimationStateType.IDLE;
-
     public ModelledMob(EntityType<? extends Mob> type, Level world) {
         super(type, world);
     }
@@ -51,12 +49,13 @@ public class ModelledMob extends AetherBaseMob {
         }
         entityData = DataMappings.getSynchedEntityData(displayType);
         this.model = new ModeledEntity(id, getBukkitEntity().getLocation());
+        model.setScaleModifier(data.cfg.getDouble("modelScale", 1));
         if (model == null) {
             Aether.addException("ModelledMob " + data.getID(), "Could not find model with id " + id, "Make sure the model is loaded correctly", null);
             valid = false;
             return;
         }
-        hitboxHeight = model.getSkeletonBlueprint().getHitbox().getHeight();
+        hitboxHeight = model.getSkeletonBlueprint().getHitbox().getHeight() * model.getScaleModifier();
         getBukkitEntity().setVisibleByDefault(false);
         getBukkitEntity().getPersistentDataContainer().set(MARKER_KEY, PersistentDataType.BOOLEAN, true);
         onLoad();
@@ -68,6 +67,7 @@ public class ModelledMob extends AetherBaseMob {
         super.addToWorld();
         model.spawn(getBukkitEntity());
         model.setUnderlyingEntity(getBukkitEntity());
+        if (!hasNameplate()) return;
         Hecate hecate = Hecate.getInstance();
         display = new EntityStatusDisplay(getBukkitLivingEntity());
         display.useModelAnchor(hitboxHeight, () -> {
@@ -83,8 +83,9 @@ public class ModelledMob extends AetherBaseMob {
 
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float amount, CraftPDamageType type) {
-        model.getSkeleton().tint();
-        return super.hurtServer(level, source, amount, type);
+        boolean hurt = super.hurtServer(level, source, amount, type);
+        if (hurt) model.getSkeleton().tint();
+        return hurt;
     }
 
     @Override
@@ -97,6 +98,26 @@ public class ModelledMob extends AetherBaseMob {
         if (model.hasAnimation("attack")) {
             model.playAnimation("attack", false, false);
         }
+    }
+
+    /** Whether its name, health and effects float above it. */
+    protected boolean hasNameplate() {
+        return true;
+    }
+
+    public ModeledEntity getModel() {
+        return model;
+    }
+
+    /** Gives it another body in the same tick. The old one is gone at once. */
+    protected void swapModel(String id) {
+        ModeledEntity old = model;
+        ModeledEntity next = new ModeledEntity(id, getBukkitEntity().getLocation());
+        next.setScaleModifier(old.getScaleModifier());
+        next.spawn(getBukkitEntity());
+        next.getSkeleton().getSkeletonWatchers().refresh();
+        model = next;
+        old.removeModel();
     }
 
     @Override
@@ -112,6 +133,9 @@ public class ModelledMob extends AetherBaseMob {
     @Override
     public void onRemoval(RemovalReason reason) {
         super.onRemoval(reason);
+        // The body is gone after a second, but the model still has to finish dying.
+        model.setTickedByOwner(false);
+        if (reason == RemovalReason.KILLED && model.isDying()) return;
         model.setMarkForRemoval(true);
     }
 
@@ -131,14 +155,14 @@ public class ModelledMob extends AetherBaseMob {
     public void tick() {
         super.tick();
         syncSkeletonWithEntity();
-        model.tick();
-        // Determine movement state based on velocity
+        if (model.isTickedByOwner()) model.tick();
         boolean isMoving = getDeltaMovement().horizontalDistanceSqr() > 0.0001 && !isDeadOrDying();
         AnimationStateType targetState = isMoving ? AnimationStateType.WALK : AnimationStateType.IDLE;
 
-        if (targetState != currentMovementState) {
-            model.getAnimationComponent().playAnimation(targetState.name().toLowerCase(), false, true);
-            currentMovementState = targetState;
+        // Whatever else it is doing, it finishes that first.
+        if (!isDeadOrDying() && !model.getAnimationComponent().isBusy()) {
+            AnimationStateType shown = model.getAnimationComponent().getAnimationManager() == null ? targetState : model.getAnimationComponent().getAnimationManager().getCurrentType();
+            if (shown != targetState && model.hasAnimation(targetState.name().toLowerCase())) model.playAnimation(targetState.name().toLowerCase(), false, true);
         }
         if (display != null) display.moveModelAnchor();
     }

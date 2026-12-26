@@ -33,6 +33,21 @@ dependencies {
     compileOnly("de.erethon.questsxl:QuestsXL:1.0.6-SNAPSHOT")
     compileOnly("de.erethon.hecate:Hecate:1.3-SNAPSHOT")
     compileOnly("de.erethon.factions:Factions:1.0-SNAPSHOT")
+
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+// Screen effects and sounds of bosses. The test server and the deployment install it into Hecate/pack-fragments.
+val bossPackFragment by tasks.registering(Zip::class) {
+    archiveFileName.set("aether-boss-fragment.zip")
+    from("src/main/pack")
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+}
+
+tasks.test {
+    useJUnitPlatform()
 }
 
 tasks {
