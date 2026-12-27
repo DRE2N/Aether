@@ -16,10 +16,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
-import org.bukkit.Color;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
-import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.craftbukkit.entity.CraftPlayer;
@@ -69,6 +67,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private static final double OPENING_FACTOR = 1.6;
     private static final int POSTURE_HOLDS_TICKS = 60;
     private static final double POSTURE_BACK = 0.35;
+    private static final int LASH_TICKS = 6;
     private static final int PAUSE_AFTER_STAGGER = 12;
     /** Rounding must not leave it above the health at which the next part begins. */
     private static final double JUST_BELOW = 0.9999;
@@ -77,6 +76,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     protected final Echoes echoes = new Echoes();
     protected final Omen omen = new Omen();
     protected final Tether tether = new Tether();
+    private final List<Tether> lashes = new ArrayList<>();
     private final Reflection reflection = new Reflection();
     /** How far from its home it fights, in blocks. */
     protected double sight = 32;
@@ -206,6 +206,14 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         onStopped();
     }
 
+    /** A tight thread shoots from one place to another and snaps right away. */
+    protected final void lash(@NotNull Location from, @NotNull Location to) {
+        Tether lash = new Tether();
+        lash.hold(from, to, 0, true);
+        lash.snapAfter(LASH_TICKS);
+        lashes.add(lash);
+    }
+
     /** It does not attack for at least that many ticks, but it moves. */
     protected final void holdBack(int ticks) {
         endMove();
@@ -325,7 +333,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         if (fighters.isEmpty()) {
             effects.tick(fighters);
             omen.tick(fighters);
-            tether.tick();
+            tickThreads();
             if (++alone == GIVE_UP_TICKS && hostedPlayers == null) startAgain();
             return;
         }
@@ -340,7 +348,13 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         else if (!isBreakbarBroken()) hunt(fighters);
         effects.tick(fighters);
         omen.tick(fighters);
+        tickThreads();
+    }
+
+    private void tickThreads() {
         tether.tick();
+        lashes.forEach(Tether::tick);
+        lashes.removeIf(Tether::isGone);
     }
 
     private void hunt(List<Player> fighters) {
@@ -444,7 +458,6 @@ public abstract class ActionBoss extends AbstractAetherBoss {
             boolean open = move != null && move.isOpenAt(moveTick);
             if (stopShare > 0) stop(lost / (getMaxHealth() * stopShare));
             else damageBreakbar(100 * lost / (getMaxHealth() * postureShare) * (open ? OPENING_FACTOR : 1));
-            if (source.getEntity() != null) bleed(source.getEntity());
         }
         return hurt;
     }
@@ -456,14 +469,6 @@ public abstract class ActionBoss extends AbstractAetherBoss {
             health = Math.max(health, (float) (phaseThresholds[getCurrentPhase()] * getMaxHealth() * JUST_BELOW));
         }
         super.setHealth(health);
-    }
-
-    /** Sparks on the side from which it was hit. */
-    private void bleed(Entity attacker) {
-        Vector way = new Vector(attacker.getX() - getX(), 0, attacker.getZ() - getZ());
-        if (way.lengthSquared() > 0.01) way.normalize().multiply(0.6 * size());
-        Location wound = getBukkitEntity().getLocation().add(way).add(0, 1.6 * size(), 0);
-        wound.getWorld().spawnParticle(Particle.DUST, wound, 10, 0.18, 0.3, 0.18, 0, new Particle.DustOptions(Color.fromRGB(form.blood()), 1.3f));
     }
 
     /** It would show how much is left of all parts of the fight together. */
@@ -516,7 +521,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private void startAgain() {
         echoes.clear();
         omen.hide();
-        tether.close();
+        closeThreads();
         toughness = 1;
         endMove();
         endScene();
@@ -546,8 +551,14 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         reflection.close();
         echoes.clear();
         omen.close();
-        tether.close();
+        closeThreads();
         effects.close();
+    }
+
+    private void closeThreads() {
+        tether.close();
+        lashes.forEach(Tether::close);
+        lashes.clear();
     }
 
     private void turnTo(Player player, float most) {

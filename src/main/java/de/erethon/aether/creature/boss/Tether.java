@@ -33,6 +33,8 @@ public final class Tether {
     private double slack;
     private boolean tight;
     private int age;
+    /** Age at which it snaps, or 0 if only somebody else decides that. */
+    private int lasts;
     /** Ticks since it has snapped, or -1. */
     private int snapped = -1;
 
@@ -57,9 +59,19 @@ public final class Tether {
         if (!pieces.isEmpty() && snapped < 0) snapped = 0;
     }
 
+    /** It snaps by itself when it is that old. */
+    void snapAfter(int ticks) {
+        lasts = ticks;
+    }
+
+    boolean isGone() {
+        return pieces.isEmpty();
+    }
+
     void tick() {
         if (pieces.isEmpty()) return;
         age++;
+        if (lasts > 0 && age >= lasts) snap();
         if (snapped >= 0 && ++snapped > SNAP_TICKS) {
             close();
             return;

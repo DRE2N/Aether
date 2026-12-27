@@ -8,7 +8,6 @@ import net.kyori.adventure.text.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
-import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.World;
@@ -36,7 +35,7 @@ public class TwinsBoss extends ActionBoss {
                     BossMove.of("slam", 68, 0, 6.5, 33, Strike.line(37, 6.6, 2.4, 0.7), Strike.circle(38, 2.8, 5, 0.35)),
                     BossMove.of("thrust", 50, 4, 11, 23, Strike.line(25, 6.8, 1.8, 0.5)).dash(22, 27, 0.95).against(PUNISH).often(3),
                     BossMove.of("wheel", 66, 0, 5, 20, Strike.circle(27, 5.4, 0, 0.3), Strike.circle(36, 5.4, 0, 0.3), Strike.circle(44, 5.4, 0, 0.3)).dash(26, 44, 0.12).against(CROWD))
-            .walks(0.9, 2.8, 7).pauses(34).staggers(90).sounds("aether:twins.oren.swing", "aether:twins.oren.hit").sight(Key.key("aether", "twins_waking")).bleeds(0xF0A43A)
+            .walks(0.9, 2.8, 7).pauses(34).staggers(90).sounds("aether:twins.oren.swing", "aether:twins.oren.hit").sight(Key.key("aether", "twins_waking"))
             // The water always shows the world of the other one.
             .reflects(0xBFD2E6);
 
@@ -46,7 +45,7 @@ public class TwinsBoss extends ActionBoss {
                     BossMove.of("dash", 44, 4, 15, 17, Strike.line(21, 3.4, 3, 0.28), Strike.line(23, 3.4, 3, 0.28)).dash(18, 25, 1.35).then(30, "flurry", "whirl").against(PUNISH).often(3),
                     BossMove.of("whirl", 64, 0, 4.5, 16, Strike.circle(20, 4.7, 0, 0.16), Strike.circle(30, 4.7, 0, 0.16), Strike.circle(42, 4.7, 0, 0.16)).dash(20, 44, 0.2).against(CROWD),
                     BossMove.of("needles", 50, 6, 18, 21, Strike.sweep(22, 15, 38, 0.3)))
-            .walks(1.3, 2.5, 11).pauses(16).staggers(80).sounds("aether:twins.iva.swing", "aether:twins.iva.hit").sight(Key.key("aether", "twins_hollow")).reflects(0xE0301F).bleeds(0xD0202C);
+            .walks(1.3, 2.5, 11).pauses(16).staggers(80).sounds("aether:twins.iva.swing", "aether:twins.iva.hit").sight(Key.key("aether", "twins_hollow")).reflects(0xE0301F);
 
     private static final Key TO_WAKING = Key.key("aether", "twins_to_waking");
     private static final Key TO_HOLLOW = Key.key("aether", "twins_to_hollow");
@@ -58,7 +57,6 @@ public class TwinsBoss extends ActionBoss {
     private static final Key STAGGER_SOUND = Key.key("aether", "twins.stagger");
     private static final Key SLAM_SOUND = Key.key("aether", "twins.oren.slam");
     private static final Key IVA_SWING = Key.key("aether", "twins.iva.swing");
-    private static final Particle.DustOptions THREAD = new Particle.DustOptions(Color.fromRGB(0xD0202C), 1.6f);
 
     /** The shaders read the time of the world, and one tear of theirs lasts this long. A flip has to begin on such a tick. */
     private static final int TEAR_PERIOD = 40;
@@ -242,10 +240,14 @@ public class TwinsBoss extends ActionBoss {
         // The one who made them is alive now.
         boolean iva = form() == IVA;
         for (Echoes.Lane lane : lanes) {
+            Location start = lane.from().clone().add(0, 1, 0);
+            if (iva) {
+                lash(start, start.clone().add(lane.direction().clone().multiply(lane.length())));
+                continue;
+            }
             for (double way = 0.5; way < lane.length(); way += 1) {
                 Location point = lane.from().clone().add(lane.direction().clone().multiply(way));
-                if (iva) point.getWorld().spawnParticle(Particle.DUST, point.add(0, 1, 0), 5, 0.1, 0.8, 0.1, 0, THREAD);
-                else point.getWorld().spawnParticle(Particle.SPLASH, point.add(0, 0.2, 0), 10, lane.width() / 4, 0.3, lane.width() / 4, 0.2);
+                point.getWorld().spawnParticle(Particle.SPLASH, point.add(0, 0.2, 0), 10, lane.width() / 4, 0.3, lane.width() / 4, 0.2);
             }
         }
         sound(iva ? IVA_SWING : SLAM_SOUND, 2, 1);

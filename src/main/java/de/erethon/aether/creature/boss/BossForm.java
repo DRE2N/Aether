@@ -26,7 +26,6 @@ public final class BossForm {
     private @Nullable Key hit;
     private @Nullable Key sight;
     private int reflection = -1;
-    private int blood = 0xB01820;
 
     private BossForm(String model) {
         this.model = model;
@@ -89,16 +88,6 @@ public final class BossForm {
     public BossForm reflects(int color) {
         reflection = color;
         return this;
-    }
-
-    /** @param color of what flies off when it is hit */
-    public BossForm bleeds(int color) {
-        blood = color;
-        return this;
-    }
-
-    public int blood() {
-        return blood;
     }
 
     /** @return a colour, or -1 for an ordinary reflection */
