@@ -188,6 +188,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
     private PlayerHit pendingHit;
     private QEvent eventOwner;
     private UUID eventRunId;
+    private @Nullable Component ownName;
     private boolean encounterMob;
 
     private static final class PlayerHit {
@@ -605,6 +606,8 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         if (data == null) {
             return MobCategory.MONSTER;
         }
+        // Only monsters spawn naturally here, also those whose creature does not say so.
+        if (spawnReason == CreatureSpawnEvent.SpawnReason.NATURAL) return MobCategory.MONSTER;
         return data.getMobCategoryOverride();
     }
 
@@ -1403,11 +1406,19 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         setHealth(getMaxHealth());
     }
 
+    /** Gives this one mob a name of its own, for as long as it is loaded. */
+    public void setOwnName(@Nullable Component ownName) {
+        this.ownName = ownName;
+        restoreConfiguredName();
+    }
+
     private void restoreConfiguredName() {
         Component name = Component.empty();
         name = name.append(Component.text("Lv. " + mobLevel + " ", NamedTextColor.GOLD));
         name = name.append(Component.text("| ", NamedTextColor.DARK_GRAY));
-        if (data.getDisplayName() != null) {
+        if (ownName != null) {
+            name = name.append(ownName);
+        } else if (data.getDisplayName() != null) {
             name = name.append(data.getDisplayName().color(NamedTextColor.YELLOW));
         }
         setCustomName(PaperAdventure.asVanilla(name));

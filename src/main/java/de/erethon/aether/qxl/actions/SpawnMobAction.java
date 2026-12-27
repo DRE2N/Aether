@@ -4,6 +4,7 @@ import de.erethon.aether.Aether;
 import de.erethon.aether.creature.AetherBaseMob;
 import de.erethon.aether.creature.CreatureManager;
 import de.erethon.aether.creature.NPCData;
+import de.erethon.aether.qxl.LeaderTraits;
 import de.erethon.aether.qxl.QxlInstanceScope;
 import de.erethon.aether.qxl.QxlMobSpawner;
 import de.erethon.aether.spawning.EncounterSpawnPlacement;
@@ -61,6 +62,22 @@ public class SpawnMobAction extends QBaseAction implements ComponentValidationCo
     @QParamDoc(name = "scale", description = "Event only: scale by the players at the event, with 10 as the baseline and 40 as the cap. none, amount (more adds), health (tougher boss) or both.", def = "none")
     String scale = "none";
 
+    @QParamDoc(name = "name", description = "Event only: a name for this one mob, the same in every language")
+    String name = null;
+    @QParamDoc(name = "health", description = "Event only: multiplies the health", def = "1")
+    double health = 1;
+    @QParamDoc(name = "damage", description = "Event only: multiplies the damage", def = "1")
+    double damage = 1;
+    @QParamDoc(name = "speed", description = "Event only: multiplies the walking speed", def = "1")
+    double speed = 1;
+    @QParamDoc(name = "traits", description = "Event only: calls_archers (calls two helpers once it is hurt) and flees_once (runs away for a moment and heals), separated by commas")
+    List<String> traits = List.of();
+    @QParamDoc(name = "helper", description = "The mob that comes with calls_archers")
+    NPCData helper = null;
+    @QParamDoc(name = "captiveOf", description = "Event only: the mob is held by mobs of this ID. It stands still, and they leave it alone")
+    NPCData captor = null;
+
+    private static final org.bukkit.NamespacedKey OWN_STRENGTH = new org.bukkit.NamespacedKey("aether", "own_strength");
     private static final int SCALE_BASELINE = 10;
     private static final int SCALE_CAP = 40;
     private static final net.minecraft.resources.Identifier SCALE_MODIFIER = net.minecraft.resources.Identifier.fromNamespaceAndPath("aether", "event_participant_scaling");
@@ -129,9 +146,35 @@ public class SpawnMobAction extends QBaseAction implements ComponentValidationCo
             if (homeRange == null) QxlMobSpawner.setDefaultEventHome(mob, event);
             else if (homeRange == -1) mob.clearHome();
             else mob.setHomeTo(mob.blockPosition(), homeRange);
+            personalize(event, mob);
         } catch (RuntimeException exception) {
             mob.discard();
             throw exception;
+        }
+    }
+
+    private void personalize(QEvent event, AetherBaseMob mob) {
+        if (name != null) {
+            mob.setOwnName(net.kyori.adventure.text.Component.text(name, net.kyori.adventure.text.format.NamedTextColor.GOLD));
+            mob.setCustomNameVisible(true);
+        }
+        multiply(mob, org.bukkit.attribute.Attribute.MAX_HEALTH, health);
+        multiply(mob, org.bukkit.attribute.Attribute.MOVEMENT_SPEED, speed);
+        multiply(mob, org.bukkit.attribute.Attribute.ADVANTAGE_PHYSICAL, damage);
+        multiply(mob, org.bukkit.attribute.Attribute.ADVANTAGE_MAGICAL, damage);
+        if (health != 1) mob.setHealth(mob.getMaxHealth());
+        if (captor != null) {
+            mob.clearAllAIGoals();
+            mob.clearHome();
+            mob.setFaction(captor.getFaction());
+        }
+        if (!traits.isEmpty()) LeaderTraits.watch(event.getStageTasks(), event, mob, traits, helper, overrideLevel);
+    }
+
+    private static void multiply(AetherBaseMob mob, org.bukkit.attribute.Attribute attribute, double factor) {
+        var instance = factor == 1 ? null : mob.getBukkitLivingEntity().getAttribute(attribute);
+        if (instance != null) {
+            instance.addTransientModifier(new org.bukkit.attribute.AttributeModifier(OWN_STRENGTH, factor - 1, org.bukkit.attribute.AttributeModifier.Operation.MULTIPLY_SCALAR_1));
         }
     }
 
@@ -189,7 +232,8 @@ public class SpawnMobAction extends QBaseAction implements ComponentValidationCo
     private void placeEventMob(QEvent event, AetherBaseMob mob, Location origin) {
         ServerLevel level = (ServerLevel) mob.level();
         if (event.isIncident()) {
-            if (EncounterSpawnPlacement.placeIncidentMob(level, mob, origin)) return;
+            if (EncounterSpawnPlacement.placeIncidentMob(level, mob, origin,
+                    QuestsXL.get().getEventManager().getIncidentManager().isRegional(event))) return;
         } else {
             Location point = EncounterSpawnPlacement.findEventPosition(level, mob, origin);
             if (point != null) {
@@ -213,11 +257,32 @@ public class SpawnMobAction extends QBaseAction implements ComponentValidationCo
         if (!List.of("none", "amount", "health", "both").contains(scale)) {
             throw new IllegalArgumentException("scale must be none, amount, health or both, not " + scale + ".");
         }
+        name = cfg.getString("name", null);
+        health = factor(cfg, "health");
+        damage = factor(cfg, "damage");
+        speed = factor(cfg, "speed");
+        traits = java.util.Arrays.stream(cfg.getString("traits", "").split(",")).map(String::strip).filter(trait -> !trait.isEmpty()).toList();
+        LeaderTraits.requireKnown(traits);
+        helper = mob(cfg, "helper");
+        captor = mob(cfg, "captiveOf");
         if (npcData == null) { // Legacy support
             npcData = creatureManager.getByID(cfg.getString("id"));
         }
         if (npcData == null) {
             throw new IllegalArgumentException("NPCData with id " + cfg.getString("mob") + " not found.");
         }
+    }
+
+    private static double factor(QConfig cfg, String key) {
+        double value = cfg.getDouble(key, 1);
+        if (value < 0.1 || value > 100) throw new IllegalArgumentException(key + " must be between 0.1 and 100.");
+        return value;
+    }
+
+    private NPCData mob(QConfig cfg, String key) {
+        String mobId = cfg.getString(key, null);
+        NPCData found = mobId == null ? null : creatureManager.getByID(mobId);
+        if (mobId != null && found == null) throw new IllegalArgumentException("Unknown mob " + mobId + " for " + key + ".");
+        return found;
     }
 }

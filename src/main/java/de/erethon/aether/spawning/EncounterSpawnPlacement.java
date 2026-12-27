@@ -22,6 +22,8 @@ import java.util.function.Predicate;
 public final class EncounterSpawnPlacement {
 
     public static final int MAX_NEARBY_HOSTILES = 4;
+    /** Incidents in living regions are meant for groups as well. */
+    public static final int MAX_REGIONAL_HOSTILES = 12;
     public static final int BUDGET_RADIUS = 20;
     private static final int[] EVENT_HEIGHT_OFFSETS = {0, 1, -1, 2, -2, 3, -3};
 
@@ -75,7 +77,7 @@ public final class EncounterSpawnPlacement {
                 && mob.getInstanceScope() == null && isHostile(mob.getData())).size();
     }
 
-    public static boolean placeIncidentMob(ServerLevel level, AetherBaseMob mob, Location origin) {
+    public static boolean placeIncidentMob(ServerLevel level, AetherBaseMob mob, Location origin, boolean regional) {
         boolean hostile = isHostile(mob.getData());
         var regionManager = Bukkit.getPluginManager().isPluginEnabled("Factions")
                 ? Factions.get().getRegionManager() : null;
@@ -84,7 +86,7 @@ public final class EncounterSpawnPlacement {
             return false;
         }
         if (hostile && publicHostiles(level, BlockPos.containing(origin.getX(), origin.getY(), origin.getZ()))
-                >= MAX_NEARBY_HOSTILES) {
+                >= (regional ? MAX_REGIONAL_HOSTILES : MAX_NEARBY_HOSTILES)) {
             return false;
         }
 

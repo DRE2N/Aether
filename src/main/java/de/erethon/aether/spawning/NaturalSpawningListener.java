@@ -9,6 +9,7 @@ import de.erethon.factions.region.PvERegion;
 import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RegionManager;
 import de.erethon.factions.region.RegionMode;
+import de.erethon.factions.region.living.LivingRegions;
 import de.erethon.papyrus.events.MobSpawnFinalizedEvent;
 import de.erethon.papyrus.events.MobSpawnForBiomeEvent;
 import de.erethon.papyrus.events.PreCategorySpawnEvent;
@@ -68,6 +69,8 @@ public class NaturalSpawningListener implements Listener {
             pool = getBiomeNpcData(biome);
             data = selectMatchingMob(pool, event.getMobCategory(), event.getLevel().getRandom());
         }
+        NPCData enemy = selectEnemy(region);
+        if (enemy != null) data = enemy;
         if (data == null) {
             return;
         }
@@ -90,6 +93,14 @@ public class NaturalSpawningListener implements Listener {
         } catch (ReflectiveOperationException e) {
             plugin.getLogger().warning("Failed to spawn custom mob " + data.getID() + ": " + e.getMessage());
         }
+    }
+
+    /** In a region that enemies are taking over, more and more of the monsters are theirs. */
+    private NPCData selectEnemy(Region region) {
+        LivingRegions living = region == null ? null : factions.getLivingRegions();
+        if (living == null || random.nextDouble() >= living.enemyShare(region)) return null;
+        String id = living.enemy(region);
+        return id == null ? null : plugin.getCreatureManager().getByID(id);
     }
 
     static AetherBaseMob createMob(ServerLevel level, NPCData data, int mobLevel)
