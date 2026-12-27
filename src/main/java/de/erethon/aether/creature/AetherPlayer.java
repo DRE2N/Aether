@@ -88,7 +88,7 @@ public class AetherPlayer extends AetherBaseMob {
     @Override
     public @NotNull Packet<ClientGamePacketListener> getAddEntityPacket(@NotNull ServerEntity entity) {
         detectEquipmentUpdates();
-        return NMSUtils.getAddEntityPacketWithType(this, net.minecraft.world.entity.EntityTypes.MANNEQUIN);
+        return NMSUtils.getAddEntityPacketWithType(this, entity, net.minecraft.world.entity.EntityTypes.MANNEQUIN);
     }
 
     @Override

@@ -396,7 +396,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
 
     @Override
     public @NotNull Packet<ClientGamePacketListener> getAddEntityPacket(@NotNull ServerEntity entity) {
-        return NMSUtils.getAddEntityPacketWithType(this, displayType);
+        return NMSUtils.getAddEntityPacketWithType(this, entity, displayType);
     }
 
     @Override
@@ -1554,6 +1554,11 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
                 && (returnHomeGoal == null || !returnHomeGoal.blocksTargeting() && returnHomeGoal.canChaseTo(target.position()));
     }
 
+    /** Such a mob is only shown to single players. Everybody else would see its attackers fight nothing. */
+    private boolean isHiddenFromWorld() {
+        return data != null && data.isInstancable() && instanceScope == null;
+    }
+
     public boolean isValidCombatTarget(LivingEntity target) {
         if (target == null || target == this || !target.isAlive()) {
             return false;
@@ -1566,6 +1571,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         }
         org.bukkit.entity.LivingEntity bukkitTarget;
         if (target instanceof AetherBaseMob mob) {
+            if (mob.isHiddenFromWorld()) return false;
             bukkitTarget = mob.getBukkitLivingEntity();
         } else if (target instanceof Player player) {
             bukkitTarget = player.getBukkitEntity();

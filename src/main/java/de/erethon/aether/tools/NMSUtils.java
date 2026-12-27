@@ -5,6 +5,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.server.level.ServerEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.level.Level;
 import org.bukkit.Location;
@@ -59,8 +61,10 @@ public class NMSUtils {
         world.addFreshEntity(entity, CreatureSpawnEvent.SpawnReason.CUSTOM);
     }
 
-    public static ClientboundAddEntityPacket getAddEntityPacketWithType(Entity entity, EntityType<?> type) {
-        return new ClientboundAddEntityPacket(entity.getId(), entity.getUUID(), entity.getX(), entity.getY(), entity.getZ(), entity.getXRot(), entity.getYRot(), type, 0, entity.getDeltaMovement(), entity.getYHeadRot());
+    /** Uses what the tracker sent last, not the live state, because the next movement packets only contain the difference to it. */
+    public static ClientboundAddEntityPacket getAddEntityPacketWithType(Entity entity, ServerEntity tracker, EntityType<?> type) {
+        Vec3 base = tracker.getPositionBase();
+        return new ClientboundAddEntityPacket(entity.getId(), entity.getUUID(), base.x(), base.y(), base.z(), tracker.getLastSentXRot(), tracker.getLastSentYRot(), type, 0, tracker.getLastSentMovement(), tracker.getLastSentYHeadRot());
     }
 
 }
