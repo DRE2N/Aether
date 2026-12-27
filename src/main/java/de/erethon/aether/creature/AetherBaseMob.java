@@ -1,5 +1,7 @@
 package de.erethon.aether.creature;
 
+import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.core.component.DataComponents;
 import com.magmaguy.freeminecraftmodels.utils.DataMappings;
 import de.erethon.papyrus.combat.CombatContext;
 import de.erethon.papyrus.combat.CombatSource;
@@ -22,6 +24,7 @@ import de.erethon.aether.ai.goals.TowardsHomeGoal;
 import de.erethon.aether.combat.BossBreakbar;
 import de.erethon.aether.combat.MobAttributeRange;
 import de.erethon.aether.combat.MobAttributeCurve;
+import de.erethon.aether.combat.MobExperience;
 import de.erethon.aether.combat.MobLevelInfo;
 import de.erethon.aether.combat.MobLevelLoot;
 import de.erethon.aether.combat.MobLootEntry;
@@ -700,10 +703,10 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
 
             if (levelInfo != null && levelInfo.loot() != null) {
                 distributeLevelBasedLoot(nearbyParticipants, totalDamage);
-                distributeLevelBasedXP(nearbyParticipants, totalDamage);
+                if (levelInfo.loot().xpRange().max() > 0) distributeXP(nearbyParticipants, totalDamage);
             } else {
                 distributeClassicLoot(nearbyParticipants, totalDamage);
-                distributeClassicXP(nearbyParticipants, totalDamage);
+                if (data.getDropXP() > 0) distributeXP(nearbyParticipants, totalDamage);
             }
         } catch (Throwable e) {
             Aether.log("Failed to distribute loot for " + data.getID() + ": " + e.getMessage());
@@ -749,37 +752,33 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         }
     }
 
-    private void distributeLevelBasedXP(Map<Player, Double> participants, double totalDamage) {
-        if (levelInfo.loot().xpRange().min() <= 0 && levelInfo.loot().xpRange().max() <= 0) {
-            return;
-        }
-
-        int baseXP = levelInfo.loot().xpRange().getRandom();
-
+    /**
+     * Ordinary enemies give the usual share of a level, tougher ones more of it. The numbers in the creature only
+     * decide whether it gives experience at all.
+     */
+    private void distributeXP(Map<Player, Double> participants, double totalDamage) {
+        double ordinary = plugin.getMobRanks().multiplier(null, Attributes.MAX_HEALTH) * ordinaryHealth();
+        double share = MobExperience.share(getMaxHealth(), ordinary);
         for (Map.Entry<Player, Double> participant : participants.entrySet()) {
-            Player player = participant.getKey();
-            double damageContribution = participant.getValue() / totalDamage;
-
-            // Scale XP based on damage contribution with a minimum of 10%
-            double xpMultiplier = Math.max(damageContribution, 0.1);
-            int playerXP = (int) (baseXP * xpMultiplier);
-
-            if (playerXP > 0) {
-                org.bukkit.entity.Player bukkitPlayer = (org.bukkit.entity.Player) player.getBukkitEntity();
-                HCharacter character = Hecate.getInstance().getDatabaseManager().getCurrentCharacter(bukkitPlayer);
-                // Scale XP based on level difference between the player and the mob, in both directions
-                CompletableFuture<Integer> playerLevelFuture = LevelUtil.getCharacterLevel(character);
-                playerLevelFuture.thenAcceptAsync(playerLevel -> {
-                    int levelDifference = mobLevel - playerLevel;
-                    double levelFactor = 0.05; // 5% more/less XP per level difference
-                    double levelMultiplier = 1 + (levelDifference * levelFactor);
-                    int finalXP = (int) (playerXP * levelMultiplier);
-                    LevelUtil.giveCharacterXp(character, finalXP);
-                    logDebug("Gave " + finalXP + " XP for " + player.getName().getString() +
-                            " (damage: " + String.format("%.1f", damageContribution * 100) + "%, level diff: " + levelDifference + ")");
-                }, Bukkit.getScheduler().getMainThreadExecutor(Aether.getInstance()));
+            // Everyone who helped gets at least 10%
+            double contribution = Math.max(participant.getValue() / totalDamage, 0.1);
+            HCharacter character = Hecate.getInstance().getDatabaseManager()
+                    .getCurrentCharacter((org.bukkit.entity.Player) participant.getKey().getBukkitEntity());
+            if (character == null) {
+                continue;
             }
+            LevelUtil.getCharacterLevel(character).thenAcceptAsync(level -> {
+                long xp = LevelUtil.characterReward(share * contribution, Math.max(1, mobLevel), level);
+                LevelUtil.giveCharacterXp(character, xp);
+                logDebug("Gave " + xp + " XP for " + participant.getKey().getName().getString()
+                        + " (damage: " + String.format("%.1f", contribution * 100) + "%, level: " + level + ")");
+            }, Bukkit.getScheduler().getMainThreadExecutor(Aether.getInstance()));
         }
+    }
+
+    private double ordinaryHealth() {
+        MobAttributeCurve curve = plugin.getMobAttributeCurves().get(Attributes.MAX_HEALTH);
+        return curve == null ? getMaxHealth() : curve.valueAt(Math.max(1, mobLevel));
     }
 
     private void distributeClassicLoot(Map<Player, Double> participants, double totalDamage) {
@@ -811,31 +810,6 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
                             " (damage: " + String.format("%.1f", damageContribution * 100) + "%, chance: " + String.format("%.1f", scaledChance * 100) + "%)");
                     level().addFreshEntity(itemEntity);
                 }
-            }
-        }
-    }
-
-    private void distributeClassicXP(Map<Player, Double> participants, double totalDamage) {
-        if (data.getDropXP() <= 0) {
-            return;
-        }
-
-        int baseXP = data.getDropXP();
-
-        for (Map.Entry<Player, Double> participant : participants.entrySet()) {
-            Player player = participant.getKey();
-            double damageContribution = participant.getValue() / totalDamage;
-
-            // Scale XP based on damage contribution with a minimum of 10%
-            double xpMultiplier = Math.max(damageContribution, 0.1);
-            int playerXP = (int) (baseXP * xpMultiplier);
-
-            if (playerXP > 0) {
-                org.bukkit.entity.Player bukkitPlayer = (org.bukkit.entity.Player) player.getBukkitEntity();
-                HCharacter character = Hecate.getInstance().getDatabaseManager().getCurrentCharacter(bukkitPlayer);
-                LevelUtil.giveCharacterXp(character, playerXP);
-                logDebug("Gave " + playerXP + " XP for " + player.getName().getString() +
-                        " (damage: " + String.format("%.1f", damageContribution * 100) + "%)");
             }
         }
     }
@@ -1376,6 +1350,13 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         return holder;
     }
 
+    /** Curves and ranks set the strength of a creature, so what it holds and wears must not add to it. */
+    private static ItemStack withoutStats(HItem item) {
+        ItemStack stack = item.rollRandomStack().getVanillaStack();
+        stack.set(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY);
+        return stack;
+    }
+
     protected void onFirstSpawn() {
         getBukkitEntity().getPersistentDataContainer().set(plugin.getKey(), PersistentDataType.BOOLEAN, true);
         restoreConfiguredName();
@@ -1394,22 +1375,22 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
 
         // Love how bukkit and vanilla names don't match here lol
         if (data.getMainHand() != null) {
-            setItemSlot(EquipmentSlot.MAINHAND, data.getMainHand().rollRandomStack().getVanillaStack());
+            setItemSlot(EquipmentSlot.MAINHAND, withoutStats(data.getMainHand()));
         }
         if (data.getOffHand() != null) {
-            setItemSlot(EquipmentSlot.OFFHAND, data.getOffHand().rollRandomStack().getVanillaStack());
+            setItemSlot(EquipmentSlot.OFFHAND, withoutStats(data.getOffHand()));
         }
         if (data.getHelmet() != null) {
-            setItemSlot(EquipmentSlot.HEAD, data.getHelmet().rollRandomStack().getVanillaStack());
+            setItemSlot(EquipmentSlot.HEAD, withoutStats(data.getHelmet()));
         }
         if (data.getChest() != null) {
-            setItemSlot(EquipmentSlot.CHEST, data.getChest().rollRandomStack().getVanillaStack());
+            setItemSlot(EquipmentSlot.CHEST, withoutStats(data.getChest()));
         }
         if (data.getLeggings() != null) {
-            setItemSlot(EquipmentSlot.LEGS, data.getLeggings().rollRandomStack().getVanillaStack());
+            setItemSlot(EquipmentSlot.LEGS, withoutStats(data.getLeggings()));
         }
         if (data.getBoots() != null) {
-            setItemSlot(EquipmentSlot.FEET, data.getBoots().rollRandomStack().getVanillaStack());
+            setItemSlot(EquipmentSlot.FEET, withoutStats(data.getBoots()));
         }
         setHealth(getMaxHealth());
     }

@@ -8,6 +8,7 @@ import de.erethon.aether.ai.goals.AEPathfinderGoal;
 import de.erethon.aether.combat.MobAttributeRange;
 import de.erethon.aether.combat.MobLevelInfo;
 import de.erethon.aether.combat.MobLevelLoot;
+import de.erethon.aether.combat.Weakness;
 import de.erethon.aether.combat.MobLootEntry;
 import de.erethon.aether.combat.MobXPRange;
 import de.erethon.aether.combat.SpellCastEntry;
@@ -181,6 +182,11 @@ public class NPCData {
 
     public String getRank() {
         return cfg == null ? null : cfg.getString("rank", null);
+    }
+
+    /** The element this creature is weak to, or null. */
+    public Weakness getWeakness() {
+        return cfg == null ? null : Weakness.byName(cfg.getString("weakness"));
     }
 
     public boolean hasBossBreakbar() {
@@ -772,6 +778,9 @@ public class NPCData {
     }
 
     private void loadLevelSystem() {
+        if (cfg.contains("weakness") && getWeakness() == null) {
+            Aether.addException(ID, "Unknown weakness " + cfg.getString("weakness"), "Use fire, water, earth or air", null);
+        }
         if (cfg.isInt("level") && cfg.getInt("level") > 0) {
             fixedLevel = cfg.getInt("level");
         } else if (cfg.contains("level")) {

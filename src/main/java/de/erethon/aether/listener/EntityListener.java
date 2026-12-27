@@ -1,5 +1,7 @@
 package de.erethon.aether.listener;
 
+import de.erethon.aether.combat.Weakness;
+import org.bukkit.entity.Projectile;
 import com.destroystokyo.paper.event.entity.EntityKnockbackByEntityEvent;
 import com.destroystokyo.paper.event.entity.ProjectileCollideEvent;
 import de.erethon.aether.Aether;
@@ -43,6 +45,18 @@ public class EntityListener implements Listener {
 
     public EntityListener(Aether plugin) {
         this.plugin = plugin;
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onWeaknessHit(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof CraftCustomMob mob) || !(mob.getHandle() instanceof AetherBaseMob aetherMob)
+                || aetherMob.getData() == null || !(attacker(event.getDamager()) instanceof LivingEntity attacker)) return;
+        Weakness weakness = aetherMob.getData().getWeakness();
+        if (weakness != null) event.setDamage(event.getDamage() * weakness.factor(attacker));
+    }
+
+    private static Entity attacker(Entity damager) {
+        return damager instanceof Projectile projectile && projectile.getShooter() instanceof Entity shooter ? shooter : damager;
     }
 
     @EventHandler

@@ -1,13 +1,13 @@
 # Base combat stats for Aether mobs, evaluated at levels 1–20.
-# HP follows roughly 12 unmitigated Paladin base attacks, adjusted for mob resistance.
-# Attack is 90% of Warrior base attack. Resistance is 80% of Paladin base resistance.
+# HP is about 10 hits of an equal player with matching gear. Ranks change it below.
+# Attack takes about a tenth of the health of such a player. Resistance matches a player without gear.
 # Edited in Hermes → Aether → Mob Curves.
 attributeCurves:
-  max_health: {base: 69.1, growth: 0.045, exponent: 1.15}
-  advantage_physical: {base: 6.39, growth: 0.045, exponent: 1.15}
-  advantage_magical: {base: 6.39, growth: 0.045, exponent: 1.15}
-  resistance_physical: {base: 1.344, growth: 0.030, exponent: 1.15}
-  resistance_magical: {base: 1.344, growth: 0.030, exponent: 1.15}
+  max_health: {base: 500, growth: 0.2, exponent: 1.557}
+  advantage_physical: {base: 48, growth: 0.2, exponent: 1.877}
+  advantage_magical: {base: 48, growth: 0.2, exponent: 1.877}
+  resistance_physical: {base: 37, growth: 0.07, exponent: 2.215}
+  resistance_magical: {base: 37, growth: 0.07, exponent: 2.215}
 # Ranks multiply the curve value (not a mob's own offsets). Mobs choose one with "rank:".
 # Time-to-kill targets, solo at the same level: trash 3-6 s, veteran 15-25 s.
 defaultRank: trash
