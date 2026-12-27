@@ -84,8 +84,12 @@ public final class EncounterSpawnPlacement {
     }
 
     private static int publicHostiles(ServerLevel level, AABB area) {
+        return hostiles(level, area, mob -> true);
+    }
+
+    private static int hostiles(ServerLevel level, AABB area, Predicate<AetherBaseMob> counts) {
         return level.getEntitiesOfClass(AetherBaseMob.class, area, mob -> mob.isAlive()
-                && mob.getInstanceScope() == null && isHostile(mob.getData())).size();
+                && mob.getInstanceScope() == null && isHostile(mob.getData()) && counts.test(mob)).size();
     }
 
     public static boolean placeIncidentMob(ServerLevel level, AetherBaseMob mob, Location origin, boolean regional) {
@@ -96,13 +100,20 @@ public final class EncounterSpawnPlacement {
         if (hostile && region != null && (region.getMode() == RegionMode.SAFE_ZONE || region.getMode() == RegionMode.PVP)) {
             return false;
         }
-        if (hostile && publicHostiles(level, BlockPos.containing(origin.getX(), origin.getY(), origin.getZ()))
-                >= (regional ? MAX_REGIONAL_HOSTILES : MAX_NEARBY_HOSTILES)) {
+        // Monsters that happen to be around must not keep a regional incident from starting.
+        AABB around = new AABB(BlockPos.containing(origin.getX(), origin.getY(), origin.getZ())).inflate(BUDGET_RADIUS, 8, BUDGET_RADIUS);
+        if (hostile && (regional ? hostiles(level, around, other -> other.getEventRunId() != null) >= MAX_REGIONAL_HOSTILES
+                : publicHostiles(level, around) >= MAX_NEARBY_HOSTILES)) {
             return false;
         }
 
-        return placeAtAuthoredPoint(level, mob, origin, location ->
-                regionManager == null || Objects.equals(region, regionManager.getRegionByLocation(location)));
+        Predicate<Location> withinSite = location ->
+                regionManager == null || Objects.equals(region, regionManager.getRegionByLocation(location));
+        // Regional places lie on open ground that nobody prepared, so the height may be a bit off.
+        for (int dy : regional ? EVENT_HEIGHT_OFFSETS : new int[]{0}) {
+            if (placeAtAuthoredPoint(level, mob, origin.clone().add(0, dy, 0), withinSite)) return true;
+        }
+        return false;
     }
 
     public static boolean placeAtAuthoredPoint(ServerLevel level, AetherBaseMob mob, Location origin,

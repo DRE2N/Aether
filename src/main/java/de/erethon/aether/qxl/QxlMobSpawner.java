@@ -67,11 +67,17 @@ public final class QxlMobSpawner {
 
     public static <T> void spawnBatch(RuntimeScope scope, List<T> requests, SpawnAttempt<T> spawn,
                                       Runnable complete, BiConsumer<T, Exception> failed) {
-        spawnRemaining(scope, requests, spawn, complete, failed, 0, 0);
+        spawnBatch(scope, requests, spawn, complete, failed, false);
+    }
+
+    /** @param optional whether to go on without those that find no room */
+    public static <T> void spawnBatch(RuntimeScope scope, List<T> requests, SpawnAttempt<T> spawn,
+                                      Runnable complete, BiConsumer<T, Exception> failed, boolean optional) {
+        spawnRemaining(scope, requests, spawn, complete, failed, optional, 0, 0);
     }
 
     private static <T> void spawnRemaining(RuntimeScope scope, List<T> requests, SpawnAttempt<T> spawn,
-                                            Runnable complete, BiConsumer<T, Exception> failed,
+                                            Runnable complete, BiConsumer<T, Exception> failed, boolean optional,
                                             int start, int retries) {
         for (int index = start; index < requests.size() && !scope.isClosed(); index++) {
             T request = requests.get(index);
@@ -79,12 +85,16 @@ public final class QxlMobSpawner {
                 spawn.attempt(request);
             } catch (PlacementUnavailable unavailable) {
                 if (scope.isClosed()) return;
+                if (retries == PLACEMENT_RETRIES && optional) {
+                    retries = 0;
+                    continue;
+                }
                 if (retries == PLACEMENT_RETRIES) {
                     failed.accept(request, unavailable);
                 } else {
                     int pending = index;
                     int nextRetry = retries + 1;
-                    scope.later(() -> spawnRemaining(scope, requests, spawn, complete, failed, pending, nextRetry),
+                    scope.later(() -> spawnRemaining(scope, requests, spawn, complete, failed, optional, pending, nextRetry),
                             PLACEMENT_RETRY_DELAY);
                 }
                 return;

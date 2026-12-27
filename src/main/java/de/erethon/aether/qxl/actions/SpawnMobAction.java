@@ -67,6 +67,8 @@ public class SpawnMobAction extends QBaseAction implements ComponentValidationCo
     String name = null;
     @QParamDoc(name = "size", description = "Event only: multiplies the size of the body, from 0.5 to 3", def = "1")
     double size = 1;
+    @QParamDoc(name = "optional", description = "Event only: the event goes on without a mob if there is no room for it. Not for mobs that an objective needs", def = "false")
+    boolean optional = false;
     @QParamDoc(name = "health", description = "Event only: multiplies the health", def = "1")
     double health = 1;
     @QParamDoc(name = "damage", description = "Event only: multiplies the damage", def = "1")
@@ -134,7 +136,7 @@ public class SpawnMobAction extends QBaseAction implements ComponentValidationCo
                 ExecutionContext.publishVariables(variables);
                 event.withObjectiveContributors(contributors, () -> onFinish(quester));
             }
-        }, (request, exception) -> failEventSpawn(event, request.point(), exception));
+        }, (request, exception) -> failEventSpawn(event, request.point(), exception), optional);
     }
 
     private void spawnEventMob(QEvent event, SpawnRequest request) throws ReflectiveOperationException {
@@ -267,6 +269,7 @@ public class SpawnMobAction extends QBaseAction implements ComponentValidationCo
             throw new IllegalArgumentException("scale must be none, amount, health or both, not " + scale + ".");
         }
         name = cfg.getString("name", null);
+        optional = cfg.getBoolean("optional", false);
         size = cfg.getDouble("size", 1);
         if (size < 0.5 || size > 3) throw new IllegalArgumentException("size must be between 0.5 and 3.");
         health = factor(cfg, "health");
