@@ -227,7 +227,8 @@ public abstract class AbstractAetherBoss extends ModelledMob {
         syncDefianceBar();
     }
 
-    private void breakBreakbar() {
+    /** Breaks it at once, no matter how much of its bar is left. */
+    protected final void breakBreakbar() {
         breakbarBroken = true;
         breakbarBrokenTicksLeft = breakbarBrokenDuration;
         onBreakbarBroken();
@@ -320,7 +321,7 @@ public abstract class AbstractAetherBoss extends ModelledMob {
         bossBar = null;
     }
 
-    /** How much is left to break, or how long it stays broken. */
+    /** How much is left to break, or how long it stays broken, or below 0 if it cannot be broken right now. */
     public double breakbarShare() {
         return breakbarBroken ? (double) breakbarBrokenTicksLeft / breakbarBrokenDuration : 1 - getBreakbarProgress();
     }
@@ -329,7 +330,9 @@ public abstract class AbstractAetherBoss extends ModelledMob {
         if (!defianceShown) return;
         EntityStatusDisplay nameplate = Hecate.getInstance().getStatusDisplayManager().getStatusDisplay(getBukkitLivingEntity());
         if (nameplate == null) return;
-        nameplate.showBreakbar(breakbarShare(), breakbarBroken);
+        double share = breakbarShare();
+        if (share >= 0) nameplate.showBreakbar(share, breakbarBroken);
+        else nameplate.hideBreakbar();
     }
 
     // ── Arena boundary ────────────────────────────────────────────────────────

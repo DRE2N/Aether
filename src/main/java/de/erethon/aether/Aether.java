@@ -1,5 +1,10 @@
 package de.erethon.aether;
 
+import java.text.MessageFormat;
+import java.util.PropertyResourceBundle;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.translation.GlobalTranslator;
+import net.kyori.adventure.translation.TranslationStore;
 import de.erethon.aether.commands.CommandCache;
 import de.erethon.aether.combat.MobAttributeCurve;
 import de.erethon.aether.combat.MobRanks;
@@ -60,6 +65,8 @@ import java.util.Locale;
 import java.util.Map;
 
 public final class Aether extends EPlugin implements Listener {
+
+    private TranslationStore.StringBased<MessageFormat> translations;
 
     static Aether instance;
 
@@ -179,6 +186,7 @@ public final class Aether extends EPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(playerListener, this);
         Bukkit.getPluginManager().registerEvents(entityListener, this);
 
+        loadTranslations();
         commands = new CommandCache(this);
         setCommandCache(commands);
         commands.register(this);
@@ -202,13 +210,28 @@ public final class Aether extends EPlugin implements Listener {
             questsXL.registerComponent(QRegistries.OBJECTIVES, "deliver_item", DeliverItemObjective::new);
             questsXL.registerComponent(QRegistries.OBJECTIVES, "kill_mob", KillMobObjective::new);
             questsXL.registerComponent(QRegistries.OBJECTIVES, "timed_defense", TimedDefenseObjective::new);
+            questsXL.registerComponent(QRegistries.OBJECTIVES, "escort_mob", de.erethon.aether.qxl.objectives.EscortMobObjective::new);
             questsXL.registerComponent(QRegistries.OBJECTIVES, "interact_mob", InteractMobObjective::new);
         }
     }
 
 
+    private void loadTranslations() {
+        translations = TranslationStore.messageFormat(Key.key("aether", "messages"));
+        translations.defaultLocale(Locale.ENGLISH);
+        for (Locale locale : List.of(Locale.ENGLISH, Locale.GERMAN)) {
+            try (var reader = new InputStreamReader(getResource("lang/" + locale.getLanguage() + ".properties"), StandardCharsets.UTF_8)) {
+                translations.registerAll(locale, new PropertyResourceBundle(reader), true);
+            } catch (IOException e) {
+                throw new IllegalStateException("Could not read the messages for " + locale, e);
+            }
+        }
+        GlobalTranslator.translator().addSource(translations);
+    }
+
     @Override
     public void onDisable() {
+        if (translations != null) GlobalTranslator.translator().removeSource(translations);
         de.erethon.aether.ai.goals.CombatPerception.stop();
         if (naturalSpawningListener != null) {
             for (var world : Bukkit.getWorlds()) {

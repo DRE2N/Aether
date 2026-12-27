@@ -2,6 +2,7 @@ package de.erethon.aether.creature.boss;
 
 import de.erethon.aether.creature.NPCData;
 import de.erethon.aether.qxl.QxlInstanceScope;
+import de.erethon.hecate.ui.BossHealthBar;
 import de.erethon.papyrus.CraftPDamageType;
 import de.erethon.papyrus.PDamageType;
 import de.erethon.spellbook.aoe.telegraph.Telegraph;
@@ -41,7 +42,8 @@ import java.util.function.Supplier;
  *
  * <p>A new boss needs a {@link BossForm} for each of its bodies and {@link #phaseThresholds}. What makes it special goes
  * into {@link #onFight}, {@link #onPhaseStart} and {@link #onStrike}. {@link #playScene} takes it out of the fight for a
- * moment, {@link #changeForm} gives it another body, {@link #effects} and {@link #echoes} belong to its fight.
+ * moment, {@link #changeForm} gives it another body, {@link #effects}, {@link #echoes} and
+ * {@link #omen} belong to its fight.
  *
  * <p>In the world it fights whoever comes near and starts again when everybody is gone. A dungeon takes it over with
  * {@link #host}.
@@ -54,6 +56,8 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private static final int GIVE_UP_TICKS = 200;
     /** Ticks before a blow at which its sound begins. */
     private static final int SWING_AHEAD = 3;
+    /** Points of control skills that stop a scene without any damage. */
+    private static final double STOPPING_CONTROL = 250;
     /** Hits after its own attack count for more. */
     private static final double OPENING_FACTOR = 1.6;
     private static final int POSTURE_HOLDS_TICKS = 60;
@@ -64,6 +68,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
 
     protected final ScreenEffects effects = new ScreenEffects();
     protected final Echoes echoes = new Echoes();
+    protected final Omen omen = new Omen();
     private final Reflection reflection = new Reflection();
     /** How far from its home it fights, in blocks. */
     protected double sight = 32;
@@ -71,6 +76,8 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     protected double postureShare = 0.09;
     /** How likely it goes on with another move where one may follow. */
     protected double chainChance = 0.5;
+    /** Ticks after getting up in which nothing wears down its posture, so that it can always strike back. */
+    protected int steadyTicks = 60;
     /** Multiplies the pauses between its attacks. */
     protected double pauseFactor = 1;
 
@@ -88,6 +95,10 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private int alone;
     private int sinceHit;
     private int scene;
+    private int steady;
+    /** Share of its health that stops what it is doing in a scene, or 0 if nothing can. */
+    private double stopShare;
+    private double stopped;
     private boolean hurting;
 
     protected ActionBoss(EntityType<? extends Mob> type, Level world) {
@@ -148,6 +159,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
 
     /** For these ticks it does nothing but play the animation, and nobody can hurt it. */
     protected final void playScene(@NotNull String animation, int ticks, int fade) {
+        cannotBeStopped();
         endMove();
         recoverFromBreak();
         getNavigation().stop();
@@ -155,11 +167,48 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         scene = ticks;
     }
 
+    /**
+     * A scene in which it can be hurt, with a bar of its own. Whoever empties that in time breaks the boss, even if
+     * it has just got up, and {@link #onStopped} is called.
+     *
+     * @param share how much of its health that takes. Control skills help.
+     */
+    protected final void playStoppableScene(@NotNull String animation, int ticks, int fade, double share) {
+        playScene(animation, ticks, fade);
+        stopShare = share;
+        stopped = 0;
+    }
+
+    /** From now on nothing stops the scene any more, and nobody can hurt it. */
+    protected final void cannotBeStopped() {
+        stopShare = 0;
+    }
+
+    /** Somebody has broken it in a scene made for that. */
+    protected void onStopped() {
+    }
+
+    private void stop(double part) {
+        stopped += part;
+        if (stopped < 1) return;
+        endScene();
+        steady = 0;
+        breakBreakbar();
+        onStopped();
+    }
+
+    /** It does not attack for at least that many ticks, but it moves. */
+    protected final void holdBack(int ticks) {
+        endMove();
+        pause = Math.max(pause, ticks);
+    }
+
     protected final boolean isInScene() {
         return scene > 0;
     }
 
     protected final void endScene() {
+        cannotBeStopped();
         scene = 0;
     }
 
@@ -214,7 +263,12 @@ public abstract class ActionBoss extends AbstractAetherBoss {
 
     /** @return whether control skills wear it down right now */
     public final boolean onControl(double pressure) {
-        if (scene > 0 || isBreakbarBroken() || isDeadOrDying()) return false;
+        if (isBreakbarBroken() || isDeadOrDying()) return false;
+        if (stopShare > 0) {
+            stop(pressure / STOPPING_CONTROL);
+            return true;
+        }
+        if (scene > 0 || steady > 0) return false;
         sinceHit = 0;
         damageBreakbar(pressure);
         return true;
@@ -251,16 +305,21 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         List<Player> fighters = fighters();
         if (fighters.isEmpty()) {
             effects.tick(fighters);
+            omen.tick(fighters);
             if (++alone == GIVE_UP_TICKS && hostedPlayers == null) startAgain();
             return;
         }
         alone = 0;
         if (++sinceHit > POSTURE_HOLDS_TICKS) recoverBreakbar(POSTURE_BACK);
         onFight(fighters);
-        if (scene > 0) scene--;
-        else if (move != null && !isBreakbarBroken()) tickMove(fighters);
+        // A scene does not use up the time it has to strike back.
+        if (steady > 0 && scene == 0) steady--;
+        if (scene > 0) {
+            if (--scene == 0) cannotBeStopped();
+        } else if (move != null && !isBreakbarBroken()) tickMove(fighters);
         else if (!isBreakbarBroken()) hunt(fighters);
         effects.tick(fighters);
+        omen.tick(fighters);
     }
 
     private void hunt(List<Player> fighters) {
@@ -349,7 +408,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
 
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float amount, CraftPDamageType type) {
-        if (scene > 0) return false;
+        if (scene > 0 && stopShare == 0) return false;
         float before = getHealth();
         boolean hurt;
         hurting = true;
@@ -362,7 +421,8 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         if (lost > 0 && !isDeadOrDying()) {
             sinceHit = 0;
             boolean open = move != null && move.isOpenAt(moveTick);
-            damageBreakbar(100 * lost / (getMaxHealth() * postureShare) * (open ? OPENING_FACTOR : 1));
+            if (stopShare > 0) stop(lost / (getMaxHealth() * stopShare));
+            else damageBreakbar(100 * lost / (getMaxHealth() * postureShare) * (open ? OPENING_FACTOR : 1));
             if (source.getEntity() != null) bleed(source.getEntity());
         }
         return hurt;
@@ -401,6 +461,23 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         getModel().getAnimationComponent().playAnimation("stagger", false, 2);
     }
 
+    @Override
+    protected void onBreakbarRecovered() {
+        steady = steadyTicks;
+    }
+
+    @Override
+    public void damageBreakbar(double amount) {
+        if (steady == 0) super.damageBreakbar(amount);
+    }
+
+    /** The bar is gone while it cannot be broken. */
+    @Override
+    public double breakbarShare() {
+        if (stopShare > 0) return Math.clamp(1 - stopped, 0, 1);
+        return steady > 0 ? BossHealthBar.NOTHING_TO_BREAK : super.breakbarShare();
+    }
+
     private List<Player> fighters() {
         List<Player> result = new ArrayList<>();
         if (hostedPlayers != null) {
@@ -416,8 +493,10 @@ public abstract class ActionBoss extends AbstractAetherBoss {
 
     private void startAgain() {
         echoes.clear();
+        omen.hide();
         endMove();
-        scene = 0;
+        endScene();
+        steady = 0;
         prey = null;
         resetFight();
         setHealth(getMaxHealth());
@@ -442,6 +521,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private void end() {
         reflection.close();
         echoes.clear();
+        omen.close();
         effects.close();
     }
 
