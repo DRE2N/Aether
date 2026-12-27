@@ -95,6 +95,12 @@ public class KillMobObjective extends QBaseObjective<CreatureDeathEvent> impleme
     }
 
     @Override
+    public boolean leadsTo(org.bukkit.entity.Entity entity) {
+        return ((org.bukkit.craftbukkit.entity.CraftEntity) entity).getHandle() instanceof de.erethon.aether.creature.AetherBaseMob mob
+                && mobs.contains(mob.getData().getID().toLowerCase(Locale.ROOT));
+    }
+
+    @Override
     protected QTranslatable getDefaultDisplayText(Player player) {
         return QTranslatable.fromString("de=Töte Mob; en=Kill mob");
     }

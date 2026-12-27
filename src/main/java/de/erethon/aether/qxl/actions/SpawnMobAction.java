@@ -15,6 +15,7 @@ import de.erethon.questsxl.common.doc.QParamDoc;
 import de.erethon.questsxl.common.script.ExecutionContext;
 import de.erethon.questsxl.common.script.QConfig;
 import de.erethon.questsxl.common.script.QLocation;
+import de.erethon.questsxl.common.script.QTranslatable;
 import de.erethon.questsxl.component.action.QBaseAction;
 import de.erethon.questsxl.content.ComponentValidationContributor;
 import de.erethon.questsxl.error.FriendlyError;
@@ -62,8 +63,10 @@ public class SpawnMobAction extends QBaseAction implements ComponentValidationCo
     @QParamDoc(name = "scale", description = "Event only: scale by the players at the event, with 10 as the baseline and 40 as the cap. none, amount (more adds), health (tougher boss) or both.", def = "none")
     String scale = "none";
 
-    @QParamDoc(name = "name", description = "Event only: a name for this one mob, the same in every language")
+    @QParamDoc(name = "name", description = "Event only: a name for this one mob, which players also see from further away. Either plain or as en=...; de=...")
     String name = null;
+    @QParamDoc(name = "size", description = "Event only: multiplies the size of the body, from 0.5 to 3", def = "1")
+    double size = 1;
     @QParamDoc(name = "health", description = "Event only: multiplies the health", def = "1")
     double health = 1;
     @QParamDoc(name = "damage", description = "Event only: multiplies the damage", def = "1")
@@ -139,6 +142,7 @@ public class SpawnMobAction extends QBaseAction implements ComponentValidationCo
         try {
             if (mob.isRemoved()) throw new IllegalStateException("The mob rejected its spawn.");
             mob.setInstanceScope(request.instanceScope());
+            appear(mob);
             placeEventMob(event, mob, request.point());
             QxlMobSpawner.addEventMob(mob, event);
             if (tag != null) mob.setMobTag(tag);
@@ -153,11 +157,16 @@ public class SpawnMobAction extends QBaseAction implements ComponentValidationCo
         }
     }
 
+    /** What the nameplate and the search for enough room need to know before the mob is in the world. */
+    private void appear(AetherBaseMob mob) {
+        mob.setSize(size);
+        if (name == null) return;
+        mob.setOwnName(QTranslatable.fromString(name).get().color(net.kyori.adventure.text.format.NamedTextColor.GOLD));
+        mob.setCustomNameVisible(true);
+        mob.showNameFromAfar();
+    }
+
     private void personalize(QEvent event, AetherBaseMob mob) {
-        if (name != null) {
-            mob.setOwnName(net.kyori.adventure.text.Component.text(name, net.kyori.adventure.text.format.NamedTextColor.GOLD));
-            mob.setCustomNameVisible(true);
-        }
         multiply(mob, org.bukkit.attribute.Attribute.MAX_HEALTH, health);
         multiply(mob, org.bukkit.attribute.Attribute.MOVEMENT_SPEED, speed);
         multiply(mob, org.bukkit.attribute.Attribute.ADVANTAGE_PHYSICAL, damage);
@@ -258,6 +267,8 @@ public class SpawnMobAction extends QBaseAction implements ComponentValidationCo
             throw new IllegalArgumentException("scale must be none, amount, health or both, not " + scale + ".");
         }
         name = cfg.getString("name", null);
+        size = cfg.getDouble("size", 1);
+        if (size < 0.5 || size > 3) throw new IllegalArgumentException("size must be between 0.5 and 3.");
         health = factor(cfg, "health");
         damage = factor(cfg, "damage");
         speed = factor(cfg, "speed");

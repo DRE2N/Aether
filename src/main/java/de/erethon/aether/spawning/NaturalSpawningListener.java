@@ -48,6 +48,9 @@ public class NaturalSpawningListener implements Listener {
     private final HashMap<String, WeightedList<MobSpawnSettings.SpawnerData>> regionPlaceholderCache = new HashMap<>();
     private final HashMap<Region, WeightedList<NPCData>> regionNpcDataCache = new HashMap<>();
 
+    /** Only one of this many spawns happens in a living region, so that it takes a while until new monsters come. */
+    private static final int LIVING_SPAWN_RARITY = 8;
+
     private final Random random = new Random();
 
     public NaturalSpawningListener(MobSpawnConfig spawnConfig) {
@@ -126,9 +129,15 @@ public class NaturalSpawningListener implements Listener {
         ServerLevel level = ((CraftWorld) location.getWorld()).getHandle();
         if ((region != null && (region.getMode() == RegionMode.SAFE_ZONE || region.getMode() == RegionMode.PVP))
                 || DeadLandsGuard.preventsSpawn(location)
-                || !encounters.allowsNaturalSpawn(level, pos)) {
+                || !encounters.allowsNaturalSpawn(level, pos)
+                || isLiving(region) && (random.nextInt(LIVING_SPAWN_RARITY) != 0 || EncounterSpawnPlacement.isCrowded(level, pos))) {
             event.setCancelled(true);
         }
+    }
+
+    private boolean isLiving(Region region) {
+        LivingRegions living = factions.getLivingRegions();
+        return living != null && living.isActive(region);
     }
 
     private WeightedList<NPCData> getRegionNpcData(Region region) {

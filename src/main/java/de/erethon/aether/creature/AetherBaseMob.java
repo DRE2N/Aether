@@ -82,6 +82,8 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import de.erethon.aether.ai.goals.IdleStrollBudget;
@@ -188,6 +190,9 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
     private PlayerHit pendingHit;
     private QEvent eventOwner;
     private UUID eventRunId;
+    private static final net.minecraft.resources.Identifier OWN_SIZE = net.minecraft.resources.Identifier.fromNamespaceAndPath("aether", "own_size");
+    /** Read by the nameplates of Hecate. */
+    private static final org.bukkit.NamespacedKey NAME_FROM_AFAR = new org.bukkit.NamespacedKey("hecate", "name_from_afar");
     private @Nullable Component ownName;
     private boolean encounterMob;
 
@@ -493,6 +498,9 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
             return false;
         }
         if (source.getEntity() instanceof LivingEntity livingEntity && !Spellbook.canAttack(livingEntity.getBukkitEntity(), getBukkitLivingEntity())) {
+            return false;
+        }
+        if (source.getEntity() instanceof AetherBaseMob mob && sharesRegionWith(mob)) {
             return false;
         }
         if (source.getEntity() instanceof Player) {
@@ -1412,6 +1420,19 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         restoreConfiguredName();
     }
 
+    /** Makes this one mob bigger or smaller than its kind. Has to happen before it is added to the world. */
+    public void setSize(double factor) {
+        AttributeInstance scale = getAttribute(Attributes.SCALE);
+        if (scale == null || factor == 1) return;
+        scale.addOrReplacePermanentModifier(new AttributeModifier(OWN_SIZE, factor - 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        refreshDimensions();
+    }
+
+    /** Lets players read its name from as far away as that of a boss. */
+    public void showNameFromAfar() {
+        getBukkitEntity().getPersistentDataContainer().set(NAME_FROM_AFAR, org.bukkit.persistence.PersistentDataType.BOOLEAN, true);
+    }
+
     private void restoreConfiguredName() {
         Component name = Component.empty();
         name = name.append(Component.text("Lv. " + mobLevel + " ", NamedTextColor.GOLD));
@@ -1553,7 +1574,19 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         }
 
         org.bukkit.entity.LivingEntity bukkitAttacker = getBukkitLivingEntity();
-        return Spellbook.canAttack(bukkitAttacker, bukkitTarget);
+        return Spellbook.canAttack(bukkitAttacker, bukkitTarget) && !(target instanceof AetherBaseMob mob && sharesRegionWith(mob));
+    }
+
+    /**
+     * Enemies who take over a region do not fight the monsters that live there, whatever their teams are.
+     * Mobs of events still fight each other if their teams say so.
+     */
+    private boolean sharesRegionWith(AetherBaseMob other) {
+        if (instanceScope != null || eventOwner != null && other.eventOwner != null || data == null || other.data == null
+                || !EncounterSpawnPlacement.isHostile(data) || !EncounterSpawnPlacement.isHostile(other.data)) {
+            return false;
+        }
+        return EncounterSpawnPlacement.isLivingRegion(new Location(level().getWorld(), getX(), getY(), getZ()));
     }
 
     public org.bukkit.entity.Player getLastAttackingPlayer() {

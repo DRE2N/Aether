@@ -25,6 +25,9 @@ public final class EncounterSpawnPlacement {
     /** Incidents in living regions are meant for groups as well. */
     public static final int MAX_REGIONAL_HOSTILES = 12;
     public static final int BUDGET_RADIUS = 20;
+    /** Monsters around a new natural one in a living region, where players come for the incidents. */
+    static final int MAX_LIVING_HOSTILES = 8;
+    private static final int LIVING_RADIUS = 48;
     private static final int[] EVENT_HEIGHT_OFFSETS = {0, 1, -1, 2, -2, 3, -3};
 
     private EncounterSpawnPlacement() {
@@ -72,7 +75,15 @@ public final class EncounterSpawnPlacement {
     }
 
     static int publicHostiles(ServerLevel level, BlockPos pos) {
-        AABB area = new AABB(pos).inflate(BUDGET_RADIUS, 8, BUDGET_RADIUS);
+        return publicHostiles(level, new AABB(pos).inflate(BUDGET_RADIUS, 8, BUDGET_RADIUS));
+    }
+
+    /** Whether there are enough monsters in a wider area of a living region. */
+    static boolean isCrowded(ServerLevel level, BlockPos pos) {
+        return publicHostiles(level, new AABB(pos).inflate(LIVING_RADIUS, 24, LIVING_RADIUS)) >= MAX_LIVING_HOSTILES;
+    }
+
+    private static int publicHostiles(ServerLevel level, AABB area) {
         return level.getEntitiesOfClass(AetherBaseMob.class, area, mob -> mob.isAlive()
                 && mob.getInstanceScope() == null && isHostile(mob.getData())).size();
     }
@@ -118,6 +129,13 @@ public final class EncounterSpawnPlacement {
             }
         }
         return false;
+    }
+
+    /** Whether enemies are taking over the region there right now. */
+    public static boolean isLivingRegion(Location location) {
+        if (!Bukkit.getPluginManager().isPluginEnabled("Factions")) return false;
+        var living = Factions.get().getLivingRegions();
+        return living != null && living.isActive(Factions.get().getRegionManager().getRegionByLocation(location));
     }
 
     public static boolean isHostile(NPCData data) {

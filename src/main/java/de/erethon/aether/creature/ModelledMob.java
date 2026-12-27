@@ -63,6 +63,13 @@ public class ModelledMob extends AetherBaseMob {
     }
 
     @Override
+    public void setSize(double factor) {
+        super.setSize(factor);
+        model.setScaleModifier(model.getScaleModifier() * factor);
+        hitboxHeight *= factor;
+    }
+
+    @Override
     public void addToWorld() {
         super.addToWorld();
         model.spawn(getBukkitEntity());
