@@ -67,7 +67,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private static final double OPENING_FACTOR = 1.6;
     private static final int POSTURE_HOLDS_TICKS = 60;
     private static final double POSTURE_BACK = 0.35;
-    private static final int LASH_TICKS = 6;
+    protected static final int LASH_TICKS = 6;
     private static final int PAUSE_AFTER_STAGGER = 12;
     /** Rounding must not leave it above the health at which the next part begins. */
     private static final double JUST_BELOW = 0.9999;
@@ -210,14 +210,30 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     protected final void lash(@NotNull Location from, @NotNull Location to) {
         Tether lash = new Tether();
         lash.hold(from, to, 0, true);
-        lash.snapAfter(LASH_TICKS);
+        lash.pluck(LASH_TICKS);
         lashes.add(lash);
+    }
+
+    /** One more thread, which disappears with the boss. It has to be held in the same tick. */
+    protected final @NotNull Tether thread() {
+        Tether thread = new Tether();
+        lashes.add(thread);
+        return thread;
     }
 
     /** It does not attack for at least that many ticks, but it moves. */
     protected final void holdBack(int ticks) {
         endMove();
         pause = Math.max(pause, ticks);
+    }
+
+    protected final boolean isAttacking() {
+        return move != null;
+    }
+
+    /** Where it stood when the fight began. */
+    protected final @NotNull Location home() {
+        return home.clone();
     }
 
     protected final boolean isInScene() {

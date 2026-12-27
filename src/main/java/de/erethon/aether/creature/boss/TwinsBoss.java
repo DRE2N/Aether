@@ -15,6 +15,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -25,7 +28,7 @@ import static de.erethon.aether.creature.boss.BossMove.Purpose.*;
  * of their own. First Oren fights alone and seems to die, then Iva climbs out of his reflection. After that the one
  * below the water swims under the players and prepares blows that everybody can see. Then the living twin pulls on the
  * thread between them. Whoever breaks it in time ends all that. Otherwise the worlds flip, and the blows strike one
- * after another, in the order in which they were made. Whoever is alive when the thread runs out fights to the end alone.
+ * after another, in the order in which they were made. Whoever is above when the thread runs out falls, and the other one comes for revenge.
  */
 public class TwinsBoss extends ActionBoss {
 
@@ -70,6 +73,8 @@ public class TwinsBoss extends ActionBoss {
     /** Less than the animation, even with the wait for the next tear, or he would stand up again. */
     private static final int FALSE_DEATH_TICKS = 50;
     private static final int RISE_TICKS = 84;
+    /** So much of a death is over when the worlds flip, at most. */
+    private static final int DEATH_SEEN = 45;
     private static final int CRACK_TICKS = 10;
     /** From one flip to the next pull on the thread. */
     private static final int CALM_TICKS = 360;
@@ -85,6 +90,24 @@ public class TwinsBoss extends ActionBoss {
     private static final int THREAD_CUT_TICKS = 50;
     private static final BossMove FROM_IVA = IVA.move("snip");
     private static final BossMove FROM_OREN = OREN.move("slam");
+
+    /** How far the water of their hall reaches from its middle. */
+    private static final double WATER = 24;
+    /** Until the one who is left does it for the first time, and then from one time to the next. */
+    private static final int FIRST_RAGE_TICKS = 60;
+    private static final int RAGE_TICKS = 260;
+    private static final int RAGE_CHAIN = 6;
+    /** Ticks between two threads that she lays, and between two that strike. */
+    private static final int WEAVE_GAP = 9;
+    private static final int WEB_GAP = 7;
+    private static final int WEB_FIRST = 64;
+    private static final double WEB_DAMAGE = 0.18;
+    /** Waves as wide as the gaps between them. The next ones come where the gaps were. */
+    private static final double WAVE_WIDTH = 5;
+    private static final int WAVES = 4;
+    private static final int WAVE_GAP = 26;
+    private static final double WAVE_DAMAGE = 0.3;
+    private static final int FRAYED = 4;
 
     private static final int FALSE_VICTORY = 1;
     private static final int ONE_THREAD = 2;
@@ -104,6 +127,23 @@ public class TwinsBoss extends ActionBoss {
     private int cut;
     /** Ticks after the flip until the last blow has landed. */
     private int blows;
+    /** The first of them has fallen, and the other one is not there yet. */
+    private boolean falling;
+    /** Ticks in which the one who is left rises. */
+    private int grief;
+    /** Ticks until the ability that they only have alone. */
+    private int rage;
+    /** Ticks since she has begun to weave, or -1. */
+    private int weaving = -1;
+    /** Waves that still come, the next one as soon as the last one has passed. */
+    private int waves;
+    private boolean nextWave;
+    private Vector tide = new Vector(1, 0, 0);
+    /** Until the first blow of that ability, as long as breaking them prevents it. */
+    private int warning;
+    private int warningAtFirst = 1;
+    private final Deque<Tether> web = new ArrayDeque<>();
+    private final List<Tether> frayed = new ArrayList<>();
     /** Ticks since the last flip has begun, or -1. */
     private int tearing = -1;
 
@@ -133,7 +173,7 @@ public class TwinsBoss extends ActionBoss {
     public Component barName() {
         return switch (getCurrentPhase()) {
             case 0 -> OREN_NAME;
-            case FALSE_VICTORY -> form() == OREN ? OREN_NAME : IVA_NAME;
+            case FALSE_VICTORY, LAST_ONE -> form() == OREN ? OREN_NAME : IVA_NAME;
             default -> super.barName();
         };
     }
@@ -151,15 +191,16 @@ public class TwinsBoss extends ActionBoss {
     /** While he lies there as if it were over, there is nothing left to show. */
     @Override
     public boolean isBarShown() {
-        return getCurrentPhase() != FALSE_VICTORY || form() == IVA;
+        return !falling && (getCurrentPhase() != FALSE_VICTORY || form() == IVA);
     }
 
     @Override
     protected void onFight(@NotNull List<Player> fighters) {
         if (tearing >= 0 && ++tearing == SWAP_TICKS) swapTwins();
         if (tearing >= TEAR_TICKS) tearing = -1;
-        echoes.tick(fighters, player -> hurt(player, BLOW_DAMAGE, 0.4), this::landed);
+        echoes.tick(fighters, player -> hurt(player, getCurrentPhase() != LAST_ONE ? BLOW_DAMAGE : form() == IVA ? WEB_DAMAGE : WAVE_DAMAGE, 0.4), this::landed);
         if (getCurrentPhase() == ONE_THREAD) tickThread(fighters);
+        if (getCurrentPhase() == LAST_ONE) tickAlone(fighters);
         if (flipAt != 0 && level().getGameTime() >= flipAt) flip();
     }
 
@@ -183,6 +224,119 @@ public class TwinsBoss extends ActionBoss {
         for (int before : BLOWS_BEFORE_PULL) if (calm == before) sendBelow(fighters.get(ThreadLocalRandom.current().nextInt(fighters.size())));
         // The flip has to begin on such a tick at which a tear can begin.
         if (calm <= 0 && !isBreakbarBroken() && Math.floorMod(level().getGameTime() + PULL_TICKS, TEAR_PERIOD) == 0) pull();
+    }
+
+    // -- The one who is left
+
+    private void tickAlone(List<Player> fighters) {
+        boolean oren = form() == OREN;
+        if (falling) {
+            omen.show(Component.translatable("aether.twins.gone", oren ? OREN_NAME : IVA_NAME), OmenBar.Mood.DONE, 1);
+            return;
+        }
+        if (grief > 0) {
+            int half = RISE_TICKS / 2;
+            if (--grief >= half) omen.show(Component.translatable("aether.twins.gone", oren ? IVA_NAME : OREN_NAME), OmenBar.Mood.DONE, 1);
+            else omen.show(Component.translatable("aether.twins.alone", oren ? OREN_NAME : IVA_NAME), OmenBar.Mood.DANGER, (double) grief / half);
+            if (grief > 0) return;
+            omen.hide();
+            effects.show(CRACK, CRACK_TICKS);
+            sound(DREAD_SOUND, 3, 1.3f);
+            rage = FIRST_RAGE_TICKS;
+        }
+        drawFrayed();
+        if (weaving >= 0) weave(fighters);
+        if (nextWave) wave(WAVE_GAP);
+        if (warning > 0 && --warning > 0) {
+            omen.show(Component.translatable(oren ? "aether.twins.flood" : "aether.twins.web", oren ? OREN_NAME : IVA_NAME), OmenBar.Mood.CHANCE, (double) warning / warningAtFirst);
+        } else omen.hide();
+        if (rage > 0) rage--;
+        if (rage > 0 || isAttacking() || isInScene() || isBreakbarBroken() || !echoes.isEmpty()) return;
+        rage = RAGE_TICKS;
+        sound(DREAD_SOUND, 3, 1);
+        if (oren) {
+            // The first waves come from his blade.
+            int blow = FROM_OREN.strikes().getFirst().tick() + 1;
+            playStoppableScene("slam", FROM_OREN.ticks(), 4, THREAD_SHARE);
+            warn(blow);
+            tide = facing();
+            waves = WAVES;
+            wave(blow);
+        } else {
+            playStoppableScene("pull", WEB_FIRST + WEB_GAP * (RAGE_CHAIN - 1), 4, THREAD_SHARE);
+            warn(WEB_FIRST);
+            weaving = 0;
+        }
+    }
+
+    private void warn(int ticks) {
+        warning = ticks;
+        warningAtFirst = ticks;
+    }
+
+    /** She lays loose threads where players stand, and then pulls them tight in the same order. */
+    private void weave(List<Player> fighters) {
+        int laid = weaving / WEAVE_GAP;
+        if (weaving++ % WEAVE_GAP != 0) return;
+        if (laid >= RAGE_CHAIN) {
+            weaving = -1;
+            return;
+        }
+        Location place = fighters.get(ThreadLocalRandom.current().nextInt(fighters.size())).getLocation();
+        Echoes.Lane lane = across(place.toVector(), new Vector(1, 0, 0).rotateAroundY(ThreadLocalRandom.current().nextDouble(Math.PI)), 2.4);
+        echoes.strikeIn(getBukkitLivingEntity(), TelegraphStyle.BLOOD, List.of(lane), WEB_FIRST + laid * WEB_GAP - laid * WEAVE_GAP);
+        Tether thread = thread();
+        thread.hold(lane.from().clone().add(0, 1, 0), lane.end().add(0, 1, 0), 0.5, false);
+        web.add(thread);
+        sound(IVA_SWING, 1.2f, 1.4f);
+    }
+
+    /** Every second time they come where the gaps were, and after both from another side. */
+    private void wave(int ticks) {
+        nextWave = false;
+        int number = WAVES - waves--;
+        if (number > 0 && number % 2 == 0) tide = tide.clone().rotateAroundY(Math.PI / 2);
+        Vector aside = tide.clone().rotateAroundY(Math.PI / 2);
+        List<Echoes.Lane> lanes = new ArrayList<>();
+        for (double way = number % 2 == 0 ? 0 : WAVE_WIDTH; way < WATER; way += 2 * WAVE_WIDTH) {
+            lanes.add(across(home().toVector().add(aside.clone().multiply(way)), tide, WAVE_WIDTH));
+            if (way > 0) lanes.add(across(home().toVector().subtract(aside.clone().multiply(way)), tide, WAVE_WIDTH));
+        }
+        echoes.strikeIn(getBukkitLivingEntity(), TelegraphStyle.STEEL, lanes, ticks);
+    }
+
+    /** A lane through this place from one end of the water to the other. */
+    private Echoes.Lane across(Vector place, Vector way, double width) {
+        Location middle = home();
+        Vector from = place.clone().subtract(middle.toVector()).setY(0);
+        double along = from.dot(way);
+        double half = Math.sqrt(Math.max(4, WATER * WATER - from.lengthSquared() + along * along));
+        return Echoes.Lane.through(middle.add(from.subtract(way.clone().multiply(along))), way, 2 * half, width);
+    }
+
+    private void calmDown() {
+        weaving = -1;
+        waves = 0;
+        nextWave = false;
+        warning = 0;
+        echoes.clear();
+        web.forEach(Tether::snap);
+        web.clear();
+    }
+
+    /** What is left of the thread flutters behind the one who is alone. */
+    private void drawFrayed() {
+        Vector back = facing().multiply(-1);
+        Vector aside = back.clone().rotateAroundY(Math.PI / 2);
+        Location from = getBukkitEntity().getLocation().add(back.clone().multiply(0.35 * size())).add(0, 1.5 * size(), 0);
+        for (int i = 0; i < FRAYED; i++) {
+            if (frayed.size() <= i) frayed.add(thread());
+            double side = i - (FRAYED - 1) / 2.0;
+            Vector way = back.clone().multiply(1.5 + 0.3 * Math.sin(tickCount * 0.11 + i))
+                    .add(aside.clone().multiply(side * 0.5 + 0.35 * Math.sin(tickCount * 0.15 + i * 2)))
+                    .setY(-0.3 - 0.2 * i % 0.5 + 0.35 * Math.sin(tickCount * 0.13 + i * 1.7));
+            frayed.get(i).hold(from, from.clone().add(way.multiply(size())), 0.25, false);
+        }
     }
 
     private void rest(int ticks) {
@@ -216,6 +370,11 @@ public class TwinsBoss extends ActionBoss {
 
     @Override
     protected void onStopped() {
+        if (getCurrentPhase() == LAST_ONE) {
+            calmDown();
+            sound(THREAD_SOUND, 3, 1.2f);
+            return;
+        }
         flipAt = 0;
         cut = THREAD_CUT_TICKS;
         echoes.clear();
@@ -239,6 +398,13 @@ public class TwinsBoss extends ActionBoss {
     private void landed(List<Echoes.Lane> lanes) {
         // The one who made them is alive now.
         boolean iva = form() == IVA;
+        if (getCurrentPhase() == LAST_ONE) {
+            if (iva && !web.isEmpty()) web.poll().pluck(LASH_TICKS);
+            if (!iva) lanes.forEach(lane -> lane.flash(getBukkitLivingEntity(), TelegraphStyle.STEEL));
+            nextWave = waves > 0;
+            sound(iva ? IVA_SWING : SLAM_SOUND, 2, 1);
+            return;
+        }
         for (Echoes.Lane lane : lanes) {
             Location start = lane.from().clone().add(0, 1, 0);
             if (iva) {
@@ -269,10 +435,14 @@ public class TwinsBoss extends ActionBoss {
     private void swapTwins() {
         BossForm gone = form();
         changeForm(gone == OREN ? IVA : OREN);
-        // Without the thread nobody waits below any more.
-        if (getCurrentPhase() == LAST_ONE) reflection().close();
-        else reflect(gone.model());
-        if (getCurrentPhase() == FALSE_VICTORY) {
+        reflect(gone.model());
+        if (getCurrentPhase() == LAST_ONE) {
+            // The fallen one goes on dying below and sinks.
+            falling = false;
+            reflection().die(DEATH_SEEN);
+            grief = RISE_TICKS;
+            playScene("rise", RISE_TICKS, 0);
+        } else if (getCurrentPhase() == FALSE_VICTORY) {
             playScene("rise", RISE_TICKS, 0);
         } else {
             // First the blows from below, then their maker.
@@ -299,16 +469,16 @@ public class TwinsBoss extends ActionBoss {
         } else if (phase == LAST_ONE) {
             echoes.clear();
             effects.hide(DREAD);
-            flipAt = 0;
             blows = 0;
-            omen.hide();
-            endScene();
+            cut = 0;
+            // Whoever is above falls, and the other one comes for revenge.
+            falling = true;
+            planFlip(FALSE_DEATH_TICKS);
+            playScene("death", (int) (flipAt - level().getGameTime()) + SWAP_TICKS + 1, 6);
             chainChance = 0.85;
             pauseFactor = 0.5;
             sound(THREAD_SOUND, 3, 1);
             tether.snap();
-            // The thread is gone, and with it the other one.
-            reflection().die();
         }
     }
 
@@ -332,6 +502,11 @@ public class TwinsBoss extends ActionBoss {
         blows = 0;
         cut = 0;
         tearing = -1;
+        falling = false;
+        grief = 0;
+        rage = 0;
+        calmDown();
+        frayed.clear();
         chainChance = 0.5;
         pauseFactor = 1;
         effects.hide(DREAD);

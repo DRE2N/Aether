@@ -17,12 +17,15 @@ public final class Reflection {
     /** Blocks per tick, faster than anybody runs. */
     private static final double SWIMMING = 0.6;
     private static final double ARRIVED = 1;
+    private static final double SINKING = 0.06;
     /** After that many ticks it attacks wherever it is. */
     static final int LONGEST_HUNT = 40;
 
     private @Nullable ModeledEntity model;
     private @Nullable Location last;
     private boolean leaving;
+    /** Where it dies, a little deeper every tick. */
+    private @Nullable Location grave;
     private @Nullable Errand errand;
     /** On its way back to the feet of the boss. */
     private boolean returning;
@@ -82,6 +85,8 @@ public final class Reflection {
             String wanted = moved > MOVING ? "walk" : "idle";
             var animations = model.getAnimationComponent();
             if (!animations.isBusy() && !animations.getAnimationManager().getCurrentType().name().equalsIgnoreCase(wanted)) animations.playAnimation(wanted, true, FADE_TICKS);
+        } else if (grave != null) {
+            model.setSpawnLocation(grave.subtract(0, SINKING, 0));
         }
         model.tick();
     }
@@ -140,11 +145,17 @@ public final class Reflection {
         if (model != null && !leaving && model.hasAnimation(animation)) model.getAnimationComponent().playAnimation(animation, false, FADE_TICKS);
     }
 
-    /** It dies where it is and does not come back. */
-    public void die() {
+    /**
+     * It dies where it is and does not come back.
+     *
+     * @param begun ticks of its death that have already been seen
+     */
+    public void die(int begun) {
         if (model == null || leaving) return;
         leaving = true;
+        grave = last == null ? null : last.clone();
         model.removeWithDeathAnimation();
+        for (int i = 0; i < begun; i++) model.getAnimationComponent().tick();
     }
 
     public void close() {

@@ -59,9 +59,11 @@ public final class Tether {
         if (!pieces.isEmpty() && snapped < 0) snapped = 0;
     }
 
-    /** It snaps by itself when it is that old. */
-    void snapAfter(int ticks) {
-        lasts = ticks;
+    /** Somebody pulls it tight, and after that many ticks it snaps. */
+    public void pluck(int ticks) {
+        slack = 0;
+        tight = true;
+        lasts = age + ticks;
     }
 
     boolean isGone() {

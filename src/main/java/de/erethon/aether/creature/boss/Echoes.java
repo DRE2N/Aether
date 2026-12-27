@@ -30,6 +30,15 @@ public final class Echoes {
             return new Lane(middle.clone().subtract(way.clone().multiply(length / 2)), way, length, width);
         }
 
+        Location end() {
+            return from.clone().add(direction.clone().multiply(length));
+        }
+
+        /** Lights up as something passes along it. */
+        void flash(LivingEntity caster, TelegraphStyle style) {
+            mark(caster, style).strike(8).show();
+        }
+
         private Telegraph mark(LivingEntity caster, TelegraphStyle style) {
             return Telegraph.lane(from, direction, length, width).by(caster).style(style);
         }
@@ -74,6 +83,13 @@ public final class Echoes {
     /** One blow, which can run along several lanes at once. */
     public void add(LivingEntity caster, TelegraphStyle style, List<Lane> lanes) {
         echoes.add(new Echo(caster, style, lanes));
+    }
+
+    /** A blow that does not wait for the others. */
+    public void strikeIn(LivingEntity caster, TelegraphStyle style, List<Lane> lanes, int ticks) {
+        Echo echo = new Echo(caster, style, lanes);
+        echo.release(ticks);
+        echoes.add(echo);
     }
 
     /** @return ticks until the last one strikes */
