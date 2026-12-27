@@ -1,6 +1,7 @@
 package de.erethon.aether.creature.boss;
 
 import de.erethon.aether.creature.NPCData;
+import de.erethon.hecate.ui.OmenBar;
 import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
@@ -57,7 +58,6 @@ public class TwinsBoss extends ActionBoss {
     private static final Key STAGGER_SOUND = Key.key("aether", "twins.stagger");
     private static final Key SLAM_SOUND = Key.key("aether", "twins.oren.slam");
     private static final Key IVA_SWING = Key.key("aether", "twins.iva.swing");
-    private static final Particle.DustOptions LOOSE_THREAD = new Particle.DustOptions(Color.fromRGB(0x8C1820), 0.7f);
     private static final Particle.DustOptions THREAD = new Particle.DustOptions(Color.fromRGB(0xD0202C), 1.6f);
 
     /** The shaders read the time of the world, and one tear of theirs lasts this long. A flip has to begin on such a tick. */
@@ -74,7 +74,7 @@ public class TwinsBoss extends ActionBoss {
     private static final int RISE_TICKS = 84;
     private static final int CRACK_TICKS = 10;
     /** From one flip to the next pull on the thread. */
-    private static final int CALM_TICKS = 435;
+    private static final int CALM_TICKS = 360;
     /** The first time there is only one blow, so that everybody sees how it works. */
     private static final int FIRST_CALM_TICKS = 150;
     /** Ticks before the pull at which the one below sets out for a blow. Each has to be done before the next. */
@@ -120,7 +120,7 @@ public class TwinsBoss extends ActionBoss {
     public TwinsBoss(NPCData data, World world, Integer overrideLevel) {
         super(data, world, overrideLevel, OREN);
         phaseThresholds = new double[]{OREN_ENDS, IVA_ENDS, THREAD_ENDS};
-        postureShare = 0.0815;
+        postureShare = 0.12;
     }
 
     @Override
@@ -169,22 +169,22 @@ public class TwinsBoss extends ActionBoss {
         drawThread();
         if (cut > 0) cut--;
         if (flipAt != 0) {
-            omen.show(Component.translatable("aether.twins.cut", form() == OREN ? OREN_NAME : IVA_NAME), (double) (flipAt - level().getGameTime()) / PULL_TICKS);
+            omen.show(Component.translatable("aether.twins.cut", form() == OREN ? OREN_NAME : IVA_NAME), OmenBar.Mood.CHANCE, (double) (flipAt - level().getGameTime()) / PULL_TICKS);
             return;
         }
         if (blows > 0) {
             blows--;
-            omen.show(Component.translatable("aether.twins.order"), (double) blows / (FIRST_BLOW + 2 * BLOW_GAP));
+            omen.show(Component.translatable("aether.twins.order"), OmenBar.Mood.DANGER, (double) blows / (FIRST_BLOW + 2 * BLOW_GAP));
             return;
         }
-        if (cut > 0) omen.show(Component.translatable("aether.twins.torn"), 0);
-        else omen.show(Component.translatable("aether.twins.coming", form() == OREN ? IVA_NAME : OREN_NAME), (double) Math.max(0, calm) / calmAtFirst);
-        // While it kneels, the other one waits too.
-        if (isBreakbarBroken() || tearing >= 0) return;
+        if (cut > 0) omen.show(Component.translatable("aether.twins.torn"), OmenBar.Mood.DONE, 1);
+        else omen.show(Component.translatable("aether.twins.coming", form() == OREN ? IVA_NAME : OREN_NAME), OmenBar.Mood.DANGER, (double) Math.max(0, calm) / calmAtFirst);
+        if (tearing >= 0) return;
+        // While one of them kneels, the other one goes on.
         calm--;
         for (int before : BLOWS_BEFORE_PULL) if (calm == before) sendBelow(fighters.get(ThreadLocalRandom.current().nextInt(fighters.size())));
         // The flip has to begin on such a tick at which a tear can begin.
-        if (calm <= 0 && Math.floorMod(level().getGameTime() + PULL_TICKS, TEAR_PERIOD) == 0) pull();
+        if (calm <= 0 && !isBreakbarBroken() && Math.floorMod(level().getGameTime() + PULL_TICKS, TEAR_PERIOD) == 0) pull();
     }
 
     private void rest(int ticks) {
@@ -223,27 +223,19 @@ public class TwinsBoss extends ActionBoss {
         echoes.clear();
         effects.hide(DREAD);
         reflection().play("stagger");
+        tether.snap();
         sound(THREAD_SOUND, 3, 1.2f);
-        Location middle = getBukkitEntity().getLocation();
-        middle.getWorld().spawnParticle(Particle.DUST, middle, 90, 0.6, 1.6, 0.6, 0, THREAD);
         rest(CALM_TICKS);
     }
 
     /** It hangs loose at first, and is tight when one of them pulls on it. */
     private void drawThread() {
         Location below = reflection().place();
-        boolean pulled = flipAt != 0;
-        if (below == null || tickCount % (pulled ? 1 : 3) != 0) return;
+        // While the torn one is still shown, there is no new one yet.
+        if (below == null || cut > 0) return;
         Location from = getBukkitEntity().getLocation().add(facing().multiply(0.7 * size())).add(0, 1.7 * size(), 0);
-        Vector way = below.add(0, -1.7 * size(), 0).toVector().subtract(from.toVector());
-        double slack = pulled ? 0 : 0.2 + 0.8 * Math.clamp((double) calm / calmAtFirst, 0, 1);
-        int points = Math.clamp((int) (way.length() * 2.5), 8, 45);
-        for (int i = 0; i <= points; i++) {
-            double part = (double) i / points;
-            double aside = Math.sin(part * Math.PI) * slack;
-            Location point = from.clone().add(way.clone().multiply(part)).add(aside * Math.cos(tickCount * 0.05), 0, aside * Math.sin(tickCount * 0.05));
-            point.getWorld().spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0, pulled ? THREAD : LOOSE_THREAD);
-        }
+        boolean pulled = flipAt != 0;
+        tether.hold(from, below.add(0, -1.7 * size(), 0), pulled ? 0 : 0.2 + 0.8 * Math.clamp((double) calm / calmAtFirst, 0, 1), pulled);
     }
 
     private void landed(List<Echoes.Lane> lanes) {
@@ -267,9 +259,6 @@ public class TwinsBoss extends ActionBoss {
         effects.hide(form().sight());
         effects.show(form() == OREN ? TO_HOLLOW : TO_WAKING, TEAR_TICKS);
         sound(TEAR_SOUND, 3, 1);
-        // Without shaders the thread still has to be seen.
-        Location middle = getBukkitEntity().getLocation().add(0, 3, 0);
-        middle.getWorld().spawnParticle(Particle.DUST, middle, 120, 0.1, 3, 0.1, 0, THREAD);
         if (getCurrentPhase() != ONE_THREAD) return;
         blows = echoes.release(FIRST_BLOW, BLOW_GAP);
         rest(CALM_TICKS);
@@ -298,6 +287,7 @@ public class TwinsBoss extends ActionBoss {
 
     @Override
     protected void onPhaseStart(int phase) {
+        super.onPhaseStart(phase);
         if (phase == FALSE_VICTORY) {
             // He falls, and everybody believes it.
             planFlip(FALSE_DEATH_TICKS);
@@ -314,6 +304,7 @@ public class TwinsBoss extends ActionBoss {
             chainChance = 0.85;
             pauseFactor = 0.5;
             sound(THREAD_SOUND, 3, 1);
+            tether.snap();
             // The thread is gone, and with it the other one.
             reflection().die();
         }

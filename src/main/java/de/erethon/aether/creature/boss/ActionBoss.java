@@ -56,8 +56,15 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private static final int GIVE_UP_TICKS = 200;
     /** Ticks before a blow at which its sound begins. */
     private static final int SWING_AHEAD = 3;
-    /** Points of control skills that stop a scene without any damage. */
-    private static final double STOPPING_CONTROL = 250;
+    /** Points of control skills that break it without any damage, if one player fights it. Skills have 5 to 60. */
+    private static final double BREAKING_CONTROL = 300;
+    /** The same for a scene that can be stopped. There is less time for it. */
+    private static final double STOPPING_CONTROL = 150;
+    /** Every further player makes both higher by this share, as they bring their own skills. */
+    private static final double CONTROL_PER_PLAYER = 0.5;
+    /** After every break the next one takes so much more, until the next part of the fight. */
+    private static final double TOUGHER = 1.3;
+    private static final double TOUGHEST = 2.5;
     /** Hits after its own attack count for more. */
     private static final double OPENING_FACTOR = 1.6;
     private static final int POSTURE_HOLDS_TICKS = 60;
@@ -69,6 +76,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     protected final ScreenEffects effects = new ScreenEffects();
     protected final Echoes echoes = new Echoes();
     protected final Omen omen = new Omen();
+    protected final Tether tether = new Tether();
     private final Reflection reflection = new Reflection();
     /** How far from its home it fights, in blocks. */
     protected double sight = 32;
@@ -96,6 +104,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private int sinceHit;
     private int scene;
     private int steady;
+    private double toughness = 1;
     /** Share of its health that stops what it is doing in a scene, or 0 if nothing can. */
     private double stopShare;
     private double stopped;
@@ -248,6 +257,12 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         return Math.hypot(player.getX() - getX(), player.getZ() - getZ()) / size();
     }
 
+    /** It can be broken as easily as at first. Overriding it has to call this. */
+    @Override
+    protected void onPhaseStart(int phase) {
+        toughness = 1;
+    }
+
     // -- For whoever runs the fight
 
     /**
@@ -265,13 +280,17 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     public final boolean onControl(double pressure) {
         if (isBreakbarBroken() || isDeadOrDying()) return false;
         if (stopShare > 0) {
-            stop(pressure / STOPPING_CONTROL);
+            stop(pressure / (STOPPING_CONTROL * controlFactor()));
             return true;
         }
         if (scene > 0 || steady > 0) return false;
         sinceHit = 0;
-        damageBreakbar(pressure);
+        damageBreakbar(100 * pressure / (BREAKING_CONTROL * controlFactor()));
         return true;
+    }
+
+    private double controlFactor() {
+        return 1 + CONTROL_PER_PLAYER * Math.max(0, fighters().size() - 1);
     }
 
     // -- The fight
@@ -306,6 +325,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         if (fighters.isEmpty()) {
             effects.tick(fighters);
             omen.tick(fighters);
+            tether.tick();
             if (++alone == GIVE_UP_TICKS && hostedPlayers == null) startAgain();
             return;
         }
@@ -320,6 +340,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         else if (!isBreakbarBroken()) hunt(fighters);
         effects.tick(fighters);
         omen.tick(fighters);
+        tether.tick();
     }
 
     private void hunt(List<Player> fighters) {
@@ -464,11 +485,12 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     @Override
     protected void onBreakbarRecovered() {
         steady = steadyTicks;
+        toughness = Math.min(TOUGHEST, toughness * TOUGHER);
     }
 
     @Override
     public void damageBreakbar(double amount) {
-        if (steady == 0) super.damageBreakbar(amount);
+        if (steady == 0) super.damageBreakbar(amount / toughness);
     }
 
     /** The bar is gone while it cannot be broken. */
@@ -494,6 +516,8 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private void startAgain() {
         echoes.clear();
         omen.hide();
+        tether.close();
+        toughness = 1;
         endMove();
         endScene();
         steady = 0;
@@ -522,6 +546,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         reflection.close();
         echoes.clear();
         omen.close();
+        tether.close();
         effects.close();
     }
 

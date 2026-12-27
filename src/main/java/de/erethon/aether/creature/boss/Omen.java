@@ -1,6 +1,6 @@
 package de.erethon.aether.creature.boss;
 
-import net.kyori.adventure.bossbar.BossBar;
+import de.erethon.hecate.ui.OmenBar;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -14,15 +14,14 @@ import java.util.UUID;
 /** A line with a bar at the top of the screen that says what is about to happen in a fight, and when. */
 public final class Omen {
 
-    private final BossBar bar = BossBar.bossBar(Component.empty(), 1, BossBar.Color.RED, BossBar.Overlay.PROGRESS);
+    private final OmenBar bar = new OmenBar();
     private final Set<UUID> viewers = new HashSet<>();
     private boolean shown;
 
     /** @param share how much time is left, from 0 to 1 */
-    public void show(@NotNull Component text, double share) {
+    public void show(@NotNull Component text, @NotNull OmenBar.Mood mood, double share) {
         shown = true;
-        bar.name(text);
-        bar.progress((float) Math.clamp(share, 0, 1));
+        bar.update(text, mood, share);
     }
 
     public void hide() {
@@ -34,12 +33,13 @@ public final class Omen {
         Set<UUID> present = new HashSet<>();
         if (shown) for (Player player : players) {
             present.add(player.getUniqueId());
-            if (viewers.add(player.getUniqueId())) player.showBossBar(bar);
+            viewers.add(player.getUniqueId());
+            bar.show(player);
         }
         viewers.removeIf(id -> {
             if (present.contains(id)) return false;
             Player player = Bukkit.getPlayer(id);
-            if (player != null) player.hideBossBar(bar);
+            if (player != null) bar.hide(player);
             return true;
         });
     }
