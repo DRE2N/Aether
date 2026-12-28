@@ -421,6 +421,11 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         // Custom drops are distributed by distributeLootAndXP().
     }
 
+    @Override
+    protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean killedByPlayer) {
+        // What a mob wears is only its look. Vanilla would drop each piece now and then.
+    }
+
 
     @Override
     protected void playAttackSound() {
