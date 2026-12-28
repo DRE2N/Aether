@@ -199,7 +199,7 @@ public class SpawnMobAction extends QBaseAction implements ComponentValidationCo
 
     /** Players at the event relative to the baseline, between a quarter and the cap. */
     private static double participantFactor(QEvent event) {
-        int players = Math.max(event.getPlayersInRange().size(), event.getParticipants().size());
+        int players = Math.max(event.getAssumedPlayers(), Math.max(event.getPlayersInRange().size(), event.getParticipants().size()));
         return Math.clamp(players, SCALE_BASELINE / 4, SCALE_CAP) / (double) SCALE_BASELINE;
     }
 
