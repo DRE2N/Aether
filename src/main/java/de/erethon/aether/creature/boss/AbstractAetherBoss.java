@@ -219,6 +219,12 @@ public abstract class AbstractAetherBoss extends ModelledMob {
         syncDefianceBar();
     }
 
+    /** For testing. The part begins at once, without {@link #onPhaseStart}. */
+    protected final void skipToPhase(int phase) {
+        currentPhase = phase;
+        setHealth((float) Math.min(getHealth(), getMaxHealth() * (phase == 0 ? 1 : phaseThresholds[phase - 1])));
+    }
+
     /** Back to the first phase, as if nobody had fought it yet. */
     protected void resetFight() {
         currentPhase = 0;

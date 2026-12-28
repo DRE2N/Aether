@@ -1,5 +1,8 @@
 package de.erethon.aether.creature.boss;
 
+import org.bukkit.Location;
+import org.bukkit.util.Vector;
+
 import java.util.List;
 import java.util.Locale;
 
@@ -32,11 +35,45 @@ final class GildedMoves {
                     BossMove.of("cast", 40, 0, 0, 14).often(0))
             .walks(1, 2.7, 7).pauses(24).staggers(90).sounds("minecraft:item.mace.smash_air", "minecraft:entity.iron_golem.attack");
 
-    static final BossForm SUN = BossForm.of("gilded_sun").staggers(200).sounds(null, "minecraft:entity.iron_golem.attack");
+    /** While he hovers he only knows magic. These are for the time on the ground, where he fights with his huge hands. */
+    static final BossForm SUN = BossForm.of("gilded_sun",
+                    BossMove.of("fist", 72, 2.6, 8, 20, Strike.circle(28, 2.6, 5.5, 0.4), Strike.circle(46, 2.6, 5.5, 0.4)).aims(31, 39).often(3),
+                    BossMove.of("sweep", 66, 0, 7, 24, Strike.sweep(32, 8, 190, 0.35)),
+                    BossMove.of("clap", 76, 1.5, 8, 27, Strike.line(36, 8, 2.8, 0.5)),
+                    BossMove.of("slam", 60, 0, 3.6, 0, Strike.circle(28, 4.4, 0, 0.4)),
+                    // It only takes hold of somebody, see GildedBoss.
+                    BossMove.of("grab", 62, 0, 5, 19, Strike.circle(26, 2, 3.5, 0)).often(0),
+                    BossMove.of("recoil", 50, 0, 0, 0).often(0))
+            .walks(0.95, 2.7, 6.5f).pauses(22).staggers(200).sounds("minecraft:item.mace.smash_air", "minecraft:entity.iron_golem.attack");
+
+    /** What he does in the middle of the hall in his second body. */
+    enum Rite { JUDGEMENT, CONSECRATION, TIDE }
+
+    /** How far the hall reaches from its middle. */
+    static final double HALL = 23;
+    /** The rings of the tide in their order, counted from the middle. */
+    static final List<Integer> TIDE_OUT = List.of(0, 1, 2, 3);
+    static final List<Integer> TIDE_BACK = TIDE_OUT.reversed();
+    static final List<Integer> TIDE_BOTH_WAYS = List.of(0, 1, 2, 3, 2, 1, 0);
+
+    /** For that long one of the great powers has the hall for itself, and then the small ones have it. */
+    static final int GREAT_TICKS = 120;
+    static final int SMALL_TICKS = 120;
 
     /** What a crystal can give him. Each has a creature called Gilded_Crystal_ and its name. */
     enum Power {
-        BROOD, SPEARS, CROSS, SEAL, BURDEN;
+        CROSS(true), TIDE(true), SCALES(true), SPEARS(false), SEAL(false), BURDEN(false);
+
+        private final boolean great;
+
+        Power(boolean great) {
+            this.great = great;
+        }
+
+        /** Whether it goes through the whole hall. */
+        boolean isGreat() {
+            return great;
+        }
 
         String creature() {
             String name = name().toLowerCase(Locale.ROOT);
@@ -44,24 +81,31 @@ final class GildedMoves {
         }
     }
 
-    /**
-     * @param substitute stands in for the brood where nobody lends him enemies
-     * @param together   whether the powers go on at the same time or take turns
-     */
-    record Round(List<Power> powers, Power substitute, boolean together, int ticks) {
-        List<Power> powers(boolean helpers) {
-            return helpers ? powers : powers.stream().map(power -> power == Power.BROOD ? substitute : power).toList();
-        }
-
+    /** Seal and burden never come together, because one sends the group apart and the other calls it together. */
+    record Round(List<Power> powers, int ticks) {
+        /** After the last one it begins again. */
         static Round of(int number) {
-            return ROUNDS.get(Math.min(number, ROUNDS.size() - 1));
+            return ROUNDS.get(number % ROUNDS.size());
         }
     }
 
     static final List<Round> ROUNDS = List.of(
-            new Round(List.of(Power.BROOD, Power.SPEARS, Power.CROSS), Power.SEAL, false, 1200),
-            new Round(List.of(Power.BROOD, Power.SEAL, Power.CROSS), Power.BURDEN, true, 1200),
-            new Round(List.of(Power.BROOD, Power.SPEARS, Power.BURDEN), Power.CROSS, true, 900));
+            new Round(List.of(Power.CROSS, Power.SEAL), 800),
+            new Round(List.of(Power.TIDE, Power.SPEARS), 800),
+            new Round(List.of(Power.SCALES, Power.BURDEN), 800),
+            new Round(List.of(Power.CROSS, Power.TIDE), 800));
+
+    /** The hall is divided into rings of the same width. */
+    static Blasts.Area tideRing(Location middle, int ring) {
+        double width = HALL / TIDE_OUT.size();
+        return ring == 0 ? Blasts.Area.circle(middle, width) : Blasts.Area.ring(middle, ring * width, (ring + 1) * width);
+    }
+
+    /** Everything on one side of a line through the middle. */
+    static Blasts.Area half(Location middle, Vector line) {
+        Vector side = new Vector(-line.getZ(), 0, line.getX()).multiply(HALL / 2);
+        return Blasts.Area.across(middle.clone().add(side), line, 2 * HALL, HALL);
+    }
 
     private GildedMoves() {
     }

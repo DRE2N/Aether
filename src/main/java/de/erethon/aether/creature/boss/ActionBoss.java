@@ -120,7 +120,6 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private @Nullable Location errand;
     private int errandLeft;
     private @Nullable Runnable arrived;
-    private @Nullable BossAid aid;
 
     protected ActionBoss(EntityType<? extends Mob> type, Level world) {
         super(type, world);
@@ -225,11 +224,6 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         this.arrived = arrived;
     }
 
-    /** @return whoever lends it more than players, or null in the world */
-    protected final @Nullable BossAid aid() {
-        return aid;
-    }
-
     /** Whether another entity belongs to its fight, so that hurting it counts like hurting the boss. */
     public boolean owns(@NotNull org.bukkit.entity.Entity entity) {
         return false;
@@ -266,12 +260,17 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     protected void onStopped() {
     }
 
+    /** Whether it also kneels when somebody stops the scene. */
+    protected boolean breaksWhenStopped() {
+        return true;
+    }
+
     private void stop(double part) {
         stopped += part;
         if (stopped < 1) return;
         endScene();
         steady = 0;
-        breakBreakbar();
+        if (breaksWhenStopped()) breakBreakbar();
         onStopped();
     }
 
@@ -317,6 +316,17 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     /** Begins one of the moves of its form, no matter what it is doing. */
     protected final void begin(@NotNull String animation, int fade) {
         begin(form.move(animation), fade);
+    }
+
+    /**
+     * For testing: skips to a part of the fight, or begins one of the moves of the body it has now.
+     *
+     * @return whether it knows that part or move
+     */
+    public boolean rehearse(@NotNull String part) {
+        if (form.moves().stream().noneMatch(known -> known.animation().equals(part))) return false;
+        begin(part, 5);
+        return true;
     }
 
     protected final void hurt(@NotNull Player player, double share, double push) {
@@ -369,11 +379,6 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         hideBossBar();
     }
 
-    /** Lends it more than players, together with {@link #host}. */
-    public final void support(@NotNull BossAid aid) {
-        this.aid = aid;
-    }
-
     /** @return whether control skills wear it down right now */
     public final boolean onControl(double pressure) {
         if (isBreakbarBroken() || isDeadOrDying()) return false;
@@ -381,9 +386,14 @@ public abstract class ActionBoss extends AbstractAetherBoss {
             stop(pressure / (STOPPING_CONTROL * controlFactor()));
             return true;
         }
-        if (scene > 0 || steady > 0) return false;
+        if (scene > 0 || steady > 0 || !canBeBroken()) return false;
         sinceHit = 0;
         damageBreakbar(100 * pressure / (BREAKING_CONTROL * controlFactor()));
+        return true;
+    }
+
+    /** Whether its posture can be worn down at all right now. */
+    protected boolean canBeBroken() {
         return true;
     }
 
@@ -414,6 +424,10 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         getModel().getSkeleton().setTintStrength(0.65f);
     }
 
+    /** Called every tick in which there is nobody to fight, instead of the rest of the fight. */
+    protected void onNobodyLeft() {
+    }
+
     @Override
     public void tick() {
         super.tick();
@@ -421,6 +435,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         reflection.tick(getBukkitEntity().getLocation(), home.getY());
         List<Player> fighters = fighters();
         if (fighters.isEmpty()) {
+            onNobodyLeft();
             effects.tick(fighters);
             omen.tick(fighters);
             tickThreads();
