@@ -2,6 +2,7 @@ package de.erethon.aether.creature.boss;
 
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -17,7 +18,13 @@ public final class BossMove {
         /** Several stand around it. */
         CROWD,
         /** Somebody drinks, eats or draws a bow. */
-        PUNISH
+        PUNISH,
+        /** It stands at a wall. */
+        CORNERED
+    }
+
+    /** Frames in which the boss turns towards its target once more. */
+    private record Aim(int from, int until) {
     }
 
     /** @param speed blocks per tick towards the front, from one frame to another */
@@ -32,6 +39,10 @@ public final class BossMove {
     private final List<Strike> strikes;
     private double weight = 2;
     private Purpose purpose = Purpose.ANY;
+    private boolean onlyThen;
+    private final List<Aim> aims = new ArrayList<>();
+    private int rest;
+    private boolean homewards;
     private int chainFrom;
     private List<String> next = List.of();
     private @Nullable Dash dash;
@@ -53,6 +64,7 @@ public final class BossMove {
      * @param near      closest distance to the target at which it makes sense, in blocks
      * @param far       farthest distance
      * @param turnUntil the boss keeps turning towards its target until this frame. After that whoever moves is safe.
+     *                  See {@link #aims} for moves in which it turns again.
      */
     public static BossMove of(String animation, int ticks, double near, double far, int turnUntil, Strike... strikes) {
         return new BossMove(animation, ticks, near, far, turnUntil, List.of(strikes));
@@ -67,6 +79,31 @@ public final class BossMove {
     /** What it is especially good against. */
     public BossMove against(Purpose purpose) {
         this.purpose = purpose;
+        return this;
+    }
+
+    /** The same, but it never comes without that, and then from any distance. */
+    public BossMove only(Purpose purpose) {
+        this.purpose = purpose;
+        this.onlyThen = true;
+        return this;
+    }
+
+    /** For a move with several blows: it turns towards its target again between these frames. */
+    public BossMove aims(int from, int until) {
+        aims.add(new Aim(from, until));
+        return this;
+    }
+
+    /** At least that many ticks from its beginning until it can come again. */
+    public BossMove rests(int ticks) {
+        this.rest = ticks;
+        return this;
+    }
+
+    /** It turns to where the fight began instead of its target. */
+    public BossMove homewards() {
+        this.homewards = true;
         return this;
     }
 
@@ -105,8 +142,9 @@ public final class BossMove {
         return far;
     }
 
-    public int turnUntil() {
-        return turnUntil;
+    /** @return whether it still follows its target in that frame */
+    public boolean turnsAt(int frame) {
+        return frame < turnUntil || aims.stream().anyMatch(aim -> frame >= aim.from && frame < aim.until);
     }
 
     public List<Strike> strikes() {
@@ -119,6 +157,18 @@ public final class BossMove {
 
     public Purpose purpose() {
         return purpose;
+    }
+
+    public boolean isOnlyThen() {
+        return onlyThen;
+    }
+
+    public int rest() {
+        return rest;
+    }
+
+    public boolean isHomewards() {
+        return homewards;
     }
 
     public int chainFrom() {

@@ -21,8 +21,9 @@ public final class MoveChooser {
      * @param behind    whether somebody close stands behind the boss
      * @param crowd     how many stand close to it
      * @param defenceless whether the target drinks, eats or draws a bow
+     * @param cornered  whether the boss stands at a wall
      */
-    public record Situation(double distance, boolean behind, int crowd, boolean defenceless) {
+    public record Situation(double distance, boolean behind, int crowd, boolean defenceless, boolean cornered) {
     }
 
     private final RandomGenerator random;
@@ -57,7 +58,9 @@ public final class MoveChooser {
             case BEHIND -> situation.behind();
             case CROWD -> situation.crowd() >= 3;
             case PUNISH -> situation.defenceless();
+            case CORNERED -> situation.cornered();
         };
+        if (move.isOnlyThen() && !fits) return 0;
         // Who stands behind it is close, no matter where its target is.
         boolean around = fits && move.purpose() != BossMove.Purpose.PUNISH;
         if (!around && (situation.distance() < move.near() || situation.distance() > move.far())) return 0;

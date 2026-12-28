@@ -16,6 +16,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -29,7 +30,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 
@@ -41,7 +44,7 @@ import java.util.function.Supplier;
  * <p>A new boss needs a {@link BossForm} for each of its bodies and {@link #phaseThresholds}. What makes it special goes
  * into {@link #onFight}, {@link #onPhaseStart} and {@link #onStrike}. {@link #playScene} takes it out of the fight for a
  * moment, {@link #changeForm} gives it another body, {@link #effects}, {@link #echoes} and
- * {@link #omen} belong to its fight.
+ * {@link #omen} belong to its fight. A move that has to come at a certain time is named by {@link #nextMove}.
  *
  * <p>In the world it fights whoever comes near and starts again when everybody is gone. A dungeon takes it over with
  * {@link #host}.
@@ -71,6 +74,9 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private static final int PAUSE_AFTER_STAGGER = 12;
     /** Rounding must not leave it above the health at which the next part begins. */
     private static final double JUST_BELOW = 0.9999;
+    /** A wall this close leaves it no way out. */
+    private static final double WALL = 2.2;
+    private static final double HURRY = 1.6;
 
     protected final ScreenEffects effects = new ScreenEffects();
     protected final Echoes echoes = new Echoes();
@@ -109,6 +115,12 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private double stopShare;
     private double stopped;
     private boolean hurting;
+    /** Tick of its life at which a move can come again. */
+    private final Map<String, Integer> rested = new HashMap<>();
+    private @Nullable Location errand;
+    private int errandLeft;
+    private @Nullable Runnable arrived;
+    private @Nullable BossAid aid;
 
     protected ActionBoss(EntityType<? extends Mob> type, Level world) {
         super(type, world);
@@ -137,6 +149,20 @@ public abstract class ActionBoss extends AbstractAetherBoss {
      * @param impact middle of the area for circles, otherwise where the boss stands
      */
     protected void onStrike(@NotNull BossMove move, @NotNull Strike strike, @NotNull Location impact) {
+    }
+
+    /** Called for every frame of a move, before its blows. 0 is the first one. */
+    protected void onMove(@NotNull BossMove move, int frame) {
+    }
+
+    /**
+     * What it does next, for moves that must not be left to chance.
+     *
+     * @param distance to its target, as if the model had its normal size
+     * @return one of the moves of its form, or null to choose what fits
+     */
+    protected @Nullable String nextMove(double distance) {
+        return null;
     }
 
     /** Everybody is gone and it is about to start again. */
@@ -168,12 +194,55 @@ public abstract class ActionBoss extends AbstractAetherBoss {
 
     /** For these ticks it does nothing but play the animation, and nobody can hurt it. */
     protected final void playScene(@NotNull String animation, int ticks, int fade) {
+        standBy();
+        gesture(animation, fade);
+        scene = ticks;
+    }
+
+    /** From now on it does nothing by itself and nobody can hurt it, until {@link #endScene} or another scene. */
+    protected final void standBy() {
         cannotBeStopped();
         endMove();
         recoverFromBreak();
+        errand = null;
         getNavigation().stop();
+        scene = Integer.MAX_VALUE;
+    }
+
+    /** Only plays an animation, without any effect on the fight. */
+    protected final void gesture(@NotNull String animation, int fade) {
         getModel().getAnimationComponent().playAnimation(animation, false, fade);
-        scene = ticks;
+    }
+
+    /**
+     * It goes there instead of attacking, and can be hurt and broken on its way.
+     *
+     * @param ticks after that it is there, even if something stood in its way
+     */
+    protected final void walkTo(@NotNull Location goal, int ticks, @NotNull Runnable arrived) {
+        errand = goal.clone();
+        errandLeft = ticks;
+        this.arrived = arrived;
+    }
+
+    /** @return whoever lends it more than players, or null in the world */
+    protected final @Nullable BossAid aid() {
+        return aid;
+    }
+
+    /** Whether another entity belongs to its fight, so that hurting it counts like hurting the boss. */
+    public boolean owns(@NotNull org.bukkit.entity.Entity entity) {
+        return false;
+    }
+
+    /** Whether a wall is so close that it cannot get away from whoever stands around it. */
+    protected boolean isCornered() {
+        Location middle = getBukkitEntity().getLocation().add(0, 1.5, 0);
+        for (int side = 0; side < 8; side++) {
+            Vector way = new Vector(1, 0, 0).rotateAroundY(side * Math.PI / 4);
+            if (middle.getWorld().rayTraceBlocks(middle, way, WALL * size(), FluidCollisionMode.NEVER, true) != null) return true;
+        }
+        return false;
     }
 
     /**
@@ -300,6 +369,11 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         hideBossBar();
     }
 
+    /** Lends it more than players, together with {@link #host}. */
+    public final void support(@NotNull BossAid aid) {
+        this.aid = aid;
+    }
+
     /** @return whether control skills wear it down right now */
     public final boolean onControl(double pressure) {
         if (isBreakbarBroken() || isDeadOrDying()) return false;
@@ -374,12 +448,21 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     }
 
     private void hunt(List<Player> fighters) {
+        if (errand != null) {
+            runErrand();
+            return;
+        }
         if (prey == null || !fighters.contains(prey) || ++preyTicks > RETARGET_TICKS) choosePrey(fighters);
         turnTo(prey, form.turning() * 1.5f);
         double distance = distance(prey);
         if (distance > form.distance()) getNavigation().moveTo(((CraftPlayer) prey).getHandle(), form.speed());
         else getNavigation().stop();
         if (--pause > 0) return;
+        String wanted = nextMove(distance);
+        if (wanted != null) {
+            begin(form.move(wanted), 5);
+            return;
+        }
         int crowd = 0;
         boolean behind = false;
         for (Player fighter : fighters) {
@@ -387,8 +470,31 @@ public abstract class ActionBoss extends AbstractAetherBoss {
             crowd++;
             behind |= fighter.getLocation().toVector().subtract(getBukkitEntity().getLocation().toVector()).setY(0).dot(facing()) < -0.5;
         }
-        BossMove chosen = chooser.choose(form.moves(getCurrentPhase()), new MoveChooser.Situation(distance, behind, crowd, prey.hasActiveItem()));
+        List<BossMove> possible = form.moves(getCurrentPhase()).stream().filter(this::isRested).toList();
+        BossMove chosen = chooser.choose(possible, new MoveChooser.Situation(distance, behind, crowd, prey.hasActiveItem(), isCornered()));
         if (chosen != null) begin(chosen, 5);
+    }
+
+    private boolean isRested(BossMove candidate) {
+        return tickCount >= rested.getOrDefault(candidate.animation(), 0);
+    }
+
+    /** @return whether a move of its form may come again */
+    protected final boolean isRested(@NotNull String animation) {
+        return isRested(form.move(animation));
+    }
+
+    private void runErrand() {
+        double away = Math.hypot(errand.getX() - getX(), errand.getZ() - getZ());
+        if (away > 1 && --errandLeft > 0) {
+            turnTo(errand.getX(), errand.getZ(), form.turning() * 1.5f);
+            getNavigation().moveTo(errand.getX(), errand.getY(), errand.getZ(), form.speed() * HURRY);
+            return;
+        }
+        getNavigation().stop();
+        setPos(errand.getX(), errand.getY(), errand.getZ());
+        errand = null;
+        arrived.run();
     }
 
     /** Mostly whoever is closest, but nobody is safe because somebody else stands in front. */
@@ -401,6 +507,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private void begin(BossMove chosen, int fade) {
         move = chosen;
         moveTick = 0;
+        if (chosen.rest() > 0) rested.put(chosen.animation(), tickCount + chosen.rest());
         getNavigation().stop();
         getModel().getAnimationComponent().playAnimation(chosen.animation(), false, fade);
     }
@@ -414,12 +521,17 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         int frame = moveTick++;
         BossMove current = move;
         boolean hasPrey = prey != null && fighters.contains(prey);
-        if (hasPrey && frame < current.turnUntil()) turnTo(prey, form.turning());
+        if (current.turnsAt(frame)) {
+            if (current.isHomewards()) turnTo(home.getX(), home.getZ(), form.turning() * 2);
+            else if (hasPrey) turnTo(prey, form.turning());
+        }
         BossMove.Dash dash = current.dash();
         if (dash != null && frame >= dash.from() && frame < dash.to()) {
             Vector way = facing().multiply(dash.speed() * size());
             setDeltaMovement(way.getX(), getDeltaMovement().y, way.getZ());
         }
+        onMove(current, frame);
+        if (move != current) return;
         for (Strike strike : current.strikes()) {
             if (frame == strike.tick() - SWING_AHEAD && form.swing() != null) sound(form.swing(), 1.4f, 1);
             if (frame == strike.tick()) strike(current, strike, fighters);
@@ -481,10 +593,19 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     /** One great blow must not skip a part of the fight. This comes after armor, or the last bit of a part could never be taken. */
     @Override
     public void setHealth(float health) {
+        if (hurting && health < getHealth()) health = (float) (getHealth() - (getHealth() - health) / vitality());
         if (hurting && getCurrentPhase() < phaseThresholds.length) {
             health = Math.max(health, (float) (phaseThresholds[getCurrentPhase()] * getMaxHealth() * JUST_BELOW));
         }
         super.setHealth(health);
+    }
+
+    /**
+     * How many times its health it can take. The server allows no more than 9999 health, which is too little for a long fight
+     * against a full group. Damage numbers stay as they are.
+     */
+    protected double vitality() {
+        return 1;
     }
 
     /** It would show how much is left of all parts of the fight together. */
@@ -543,6 +664,8 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         endScene();
         steady = 0;
         prey = null;
+        errand = null;
+        rested.clear();
         resetFight();
         setHealth(getMaxHealth());
         getNavigation().stop();
@@ -578,7 +701,11 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     }
 
     private void turnTo(Player player, float most) {
-        float wanted = (float) Math.toDegrees(Math.atan2(getX() - player.getX(), player.getZ() - getZ()));
+        turnTo(player.getX(), player.getZ(), most);
+    }
+
+    private void turnTo(double x, double z, float most) {
+        float wanted = (float) Math.toDegrees(Math.atan2(getX() - x, z - getZ()));
         float yaw = Mth.approachDegrees(getYRot(), wanted, most);
         setYRot(yaw);
         yBodyRot = yaw;

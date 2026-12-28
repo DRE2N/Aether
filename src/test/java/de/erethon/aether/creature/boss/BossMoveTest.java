@@ -28,21 +28,21 @@ class BossMoveTest {
 
     @Test
     void walksWhenNothingReaches() {
-        assertEquals(Map.of("none", 2000), count(new MoveChooser.Situation(14, false, 0, false)));
-        assertEquals(Map.of("thrust", 2000), count(new MoveChooser.Situation(9, false, 0, true)));
+        assertEquals(Map.of("none", 2000), count(new MoveChooser.Situation(14, false, 0, false, false)));
+        assertEquals(Map.of("thrust", 2000), count(new MoveChooser.Situation(9, false, 0, true, false)));
     }
 
     @Test
     void theSituationLoadsTheDice() {
-        Map<String, Integer> usual = count(new MoveChooser.Situation(3, false, 1, false));
-        assertTrue(count(new MoveChooser.Situation(3, false, 1, true)).get("thrust") > usual.get("thrust") * 1.5);
-        assertTrue(count(new MoveChooser.Situation(3, false, 4, false)).get("wheel") > usual.get("wheel") * 1.5);
-        assertTrue(count(new MoveChooser.Situation(3, true, 1, false)).get("backhand") > usual.get("backhand") * 1.5);
+        Map<String, Integer> usual = count(new MoveChooser.Situation(3, false, 1, false, false));
+        assertTrue(count(new MoveChooser.Situation(3, false, 1, true, false)).get("thrust") > usual.get("thrust") * 1.5);
+        assertTrue(count(new MoveChooser.Situation(3, false, 4, false, false)).get("wheel") > usual.get("wheel") * 1.5);
+        assertTrue(count(new MoveChooser.Situation(3, true, 1, false, false)).get("backhand") > usual.get("backhand") * 1.5);
     }
 
     @Test
     void whoeverStandsBehindIsReachedWhileTheTargetIsFarAway() {
-        assertTrue(count(new MoveChooser.Situation(14, true, 1, false)).get("backhand") == 2000);
+        assertTrue(count(new MoveChooser.Situation(14, true, 1, false, false)).get("backhand") == 2000);
     }
 
     @Test
