@@ -60,7 +60,6 @@ public class NPCData {
     ConfigurationSection cfg;
     private Class entityClass;
     private EntityType displayType;
-    private EntityType naturalSpawnType = net.minecraft.world.entity.EntityTypes.ZOMBIE;
     private MobCategory mobCategoryOverride;
     private Component displayName = Component.text("NPC");
     private boolean instancable = false;
@@ -156,10 +155,6 @@ public class NPCData {
 
     public @NotNull EntityType<?> getDisplayType() {
         return displayType;
-    }
-
-    public @NotNull EntityType<?> getNaturalSpawnType() {
-        return naturalSpawnType;
     }
 
     public MobCategory getMobCategoryOverride() {
@@ -429,13 +424,6 @@ public class NPCData {
         if (displayType == net.minecraft.world.entity.EntityTypes.PLAYER) {
             displayType = net.minecraft.world.entity.EntityTypes.MANNEQUIN; // Legacy support
         }
-        String naturalSpawnTypeString = cfg.getString("naturalSpawnType", "zombie");
-        Optional<Holder.Reference<EntityType<?>>> naturalSpawnTypeOptional = BuiltInRegistries.ENTITY_TYPE.get(parseMinecraftEntityType(naturalSpawnTypeString));
-        if (naturalSpawnTypeOptional.isEmpty()) {
-            Aether.addException(ID, "Could not find naturalSpawnType " + naturalSpawnTypeString, "Ensure the naturalSpawnType exists in vanilla", null);
-            return;
-        }
-        naturalSpawnType = naturalSpawnTypeOptional.get().value();
         mobCategoryOverride = MobCategory.valueOf(cfg.getString("mobCategory", "MONSTER").toUpperCase());
         // Localized names
         displayName = Component.translatable("aether.entity." + getID().toLowerCase() + ".name");

@@ -15,13 +15,6 @@ displayType: pig
 # The base Minecraft entity type to use for hitbox and basic behavior
 # Examples: pig, zombie, skeleton, player, villager, etc.
 
-naturalSpawnType: zombie
-# Optional. Vanilla entity type used only for natural spawn placement and spawn-rule checks
-# before Aether replaces it with this NPC.
-# Use this to control conditions such as light level, water, ground, or biome placement.
-# Examples: zombie, skeleton, husk, drowned, pig, wolf
-# Default: zombie
-
 version: 1
 # Configuration version number. Mobs will get updated if their version is below this number.
 ```

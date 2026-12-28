@@ -1,0 +1,381 @@
+package de.erethon.aether.spawning;
+
+import de.erethon.aether.Aether;
+import de.erethon.aether.creature.AetherBaseMob;
+import de.erethon.aether.creature.NPCData;
+import de.erethon.aether.qxl.QxlInstanceScope;
+import de.erethon.factions.Factions;
+import de.erethon.factions.region.PvERegion;
+import de.erethon.factions.region.Region;
+import de.erethon.factions.region.RegionMode;
+import de.erethon.factions.region.living.LivingRegions;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.random.WeightedList;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.craftbukkit.CraftWorld;
+import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Random;
+import java.util.function.Supplier;
+
+/**
+ * Monsters of regions and biomes live in small camps. The world is divided into cells with at most one camp each, always
+ * at the same place. A camp appears when players come closer, stays together, and comes back a while after it was cleared.
+ */
+public final class MobCamps {
+
+    private static final int CELL = 64;
+    /** Camps keep this distance from the border of their cell, so that those of neighbors do not touch. */
+    private static final int CELL_MARGIN = 16;
+    private static final int PLACE_ATTEMPTS = 24;
+    private static final int LOOKUPS_PER_RUN = 2;
+    private static final int LOOKUP_AGAIN_TICKS = 20 * 60 * 10;
+
+    private static final int APPEAR_DISTANCE = 64;
+    private static final int KEEP_DISTANCE = 96;
+    /** Nothing appears right in front of a player. */
+    private static final int MIN_PLAYER_DISTANCE = 24;
+    private static final int MAX_HEIGHT_DIFFERENCE = 32;
+    private static final int RETURN_TICKS = 20 * 120;
+    private static final int EVENT_DISTANCE = 32;
+
+    private static final int MIN_SIZE = 3;
+    private static final int MAX_SIZE = 5;
+    private static final float LARGE_MOB_WIDTH = 1.2f;
+    private static final int CAMP_RADIUS = 5;
+    private static final int HOME_RADIUS = 8;
+
+    private static final int GROUND_RADIUS = 5;
+    private static final int MAX_STEP = 3;
+    private static final int BUILDING_DISTANCE = 24;
+
+    private enum Ground { NATURAL, PLANT, WATER, BUILT }
+
+    private record Cell(ServerLevel level, int x, int z) {
+    }
+
+    private static final class Slot {
+        private final NPCData data;
+        private AetherBaseMob mob;
+
+        private Slot(NPCData data) {
+            this.data = data;
+        }
+    }
+
+    private static final class Camp {
+        /** Null if there is no room for a camp in the cell. */
+        private BlockPos center;
+        private int lookupAt;
+        private int returnAt;
+        private List<Slot> slots = List.of();
+
+        private boolean isEmpty() {
+            return slots.stream().allMatch(slot -> slot.mob == null);
+        }
+    }
+
+    private final Aether plugin;
+    private final Factions factions = Factions.get();
+    private final MobSpawnConfig config;
+    private final Random random = new Random();
+    private final Map<Cell, Camp> camps = new HashMap<>();
+    private final BukkitTask task;
+
+    public MobCamps(Aether plugin, MobSpawnConfig config) {
+        this.plugin = plugin;
+        this.config = config;
+        task = Bukkit.getScheduler().runTaskTimer(plugin, this::run, 20, 20);
+    }
+
+    /** Removes all camps and their monsters. */
+    public void stop() {
+        task.cancel();
+        for (Camp camp : camps.values()) {
+            for (Slot slot : camp.slots) {
+                if (slot.mob != null && !slot.mob.isRemoved()) slot.mob.discard();
+            }
+        }
+        camps.clear();
+    }
+
+    /** The places of all known camps around a location. */
+    public List<Location> campsNear(Location location, double distance) {
+        ServerLevel level = ((CraftWorld) location.getWorld()).getHandle();
+        return camps.entrySet().stream()
+                .filter(entry -> entry.getKey().level() == level && entry.getValue().center != null && !entry.getValue().slots.isEmpty())
+                .map(entry -> toLocation(level, entry.getValue().center))
+                .filter(place -> place.distanceSquared(location) <= distance * distance).toList();
+    }
+
+    private void run() {
+        int now = MinecraftServer.currentTick;
+        int lookups = LOOKUPS_PER_RUN;
+        Map<ServerLevel, List<ServerPlayer>> players = new HashMap<>();
+        for (ServerLevel level : MinecraftServer.getServer().getAllLevels()) {
+            if (!level.isSpawningMonsters() || level.getDifficulty() == Difficulty.PEACEFUL) continue;
+            List<ServerPlayer> present = level.players().stream().filter(player -> player.isAlive() && !player.isSpectator() && !player.isCreative()
+                    && QxlInstanceScope.getPlayerScope(player.getBukkitEntity()) == null).toList();
+            if (!present.isEmpty()) players.put(level, present);
+            for (ServerPlayer player : present) {
+                int minX = Math.floorDiv(player.getBlockX() - APPEAR_DISTANCE, CELL);
+                int maxX = Math.floorDiv(player.getBlockX() + APPEAR_DISTANCE, CELL);
+                int minZ = Math.floorDiv(player.getBlockZ() - APPEAR_DISTANCE, CELL);
+                int maxZ = Math.floorDiv(player.getBlockZ() + APPEAR_DISTANCE, CELL);
+                for (int x = minX; x <= maxX; x++) {
+                    for (int z = minZ; z <= maxZ; z++) {
+                        Cell cell = new Cell(level, x, z);
+                        Camp camp = camps.get(cell);
+                        if (camp != null && (camp.center != null || now < camp.lookupAt)) continue;
+                        if (lookups <= 0 || !isLoaded(cell)) continue;
+                        lookups--;
+                        camp = new Camp();
+                        camp.center = findPlace(cell);
+                        camp.lookupAt = now + LOOKUP_AGAIN_TICKS;
+                        camps.put(cell, camp);
+                    }
+                }
+            }
+        }
+        camps.entrySet().removeIf(entry -> !update(entry.getKey(), entry.getValue(), players.getOrDefault(entry.getKey().level(), List.of()), now));
+    }
+
+    /** @return false if the camp can be forgotten */
+    private boolean update(Cell cell, Camp camp, List<ServerPlayer> players, int now) {
+        if (camp.center == null) return now < camp.lookupAt;
+        double nearest = Double.MAX_VALUE;
+        for (ServerPlayer player : players) {
+            if (Math.abs(player.getY() - camp.center.getY()) > MAX_HEIGHT_DIFFERENCE) continue;
+            double dx = player.getX() - camp.center.getX();
+            double dz = player.getZ() - camp.center.getZ();
+            nearest = Math.min(nearest, Math.sqrt(dx * dx + dz * dz));
+        }
+
+        boolean fighting = false;
+        for (Slot slot : camp.slots) {
+            if (slot.mob == null) continue;
+            if (slot.mob.isAlive() && !slot.mob.isRemoved()) {
+                // They would vanish one by one otherwise, while players are still in sight
+                if (nearest <= KEEP_DISTANCE) slot.mob.setNoActionTime(0);
+                fighting |= slot.mob.getTarget() != null;
+                continue;
+            }
+            if (slot.mob.getHealth() <= 0) camp.returnAt = now + RETURN_TICKS;
+            slot.mob = null;
+        }
+
+        if (now < camp.returnAt) return true;
+        if (nearest > KEEP_DISTANCE && camp.isEmpty()) return false;
+        if (fighting || nearest > APPEAR_DISTANCE || nearest < MIN_PLAYER_DISTANCE) return true;
+        if (!camp.slots.isEmpty() && camp.slots.stream().allMatch(slot -> slot.mob != null)) return true;
+        if (!isLoaded(cell) || !cell.level().isPositionEntityTicking(camp.center) || !isAllowed(cell.level(), camp.center)) return true;
+        if (camp.isEmpty()) {
+            // Someone may have built there in the meantime
+            if (!hasRoom(cell.level(), camp.center.getX(), camp.center.getZ())) return false;
+            camp.slots = chooseMobs(cell, camp.center);
+        }
+        for (Slot slot : camp.slots) {
+            if (slot.mob == null) slot.mob = spawn(cell.level(), camp.center, slot.data);
+        }
+        // Without waiting, a camp that has no monsters or no room for all of them would try again every second
+        if (camp.slots.isEmpty() || camp.slots.stream().anyMatch(slot -> slot.mob == null)) camp.returnAt = now + RETURN_TICKS;
+        return true;
+    }
+
+    private boolean isAllowed(ServerLevel level, BlockPos center) {
+        Location location = toLocation(level, center);
+        Region region = factions.getRegionManager().getRegionByLocation(location);
+        if (region != null && (region.getMode() == RegionMode.SAFE_ZONE || region.getMode() == RegionMode.PVP)) return false;
+        if (DeadLandsGuard.preventsSpawn(location)) return false;
+        AABB around = new AABB(center).inflate(EVENT_DISTANCE, 16, EVENT_DISTANCE);
+        return level.getEntitiesOfClass(AetherBaseMob.class, around, mob -> mob.isAlive() && mob.getEventRunId() != null).isEmpty();
+    }
+
+    // Monsters
+
+    private List<Slot> chooseMobs(Cell cell, BlockPos center) {
+        Region region = factions.getRegionManager().getRegionByLocation(toLocation(cell.level(), center));
+        var biome = cell.level().getBiome(center);
+        // The same camps every time, so that a place keeps its character
+        Random fixed = seeded(cell);
+        double chance = region == null ? 1 : config.getRegionSpawnChance(region.getName());
+        if (chance == 1) chance = config.getBiomeSpawnChance(biome);
+        if (fixed.nextDouble() >= chance) return List.of();
+
+        LivingRegions living = region == null ? null : factions.getLivingRegions();
+        if (living != null && fixed.nextDouble() < living.enemyShare(region)) {
+            List<Slot> enemies = fill(() -> {
+                String id = living.enemy(region);
+                return id == null ? null : plugin.getCreatureManager().getByID(id);
+            });
+            if (!enemies.isEmpty()) return enemies;
+        }
+
+        WeightedList<NPCData> pool = region == null ? WeightedList.of() : monsters(config.getSpawnsForRegion(region.getName()));
+        if (pool.isEmpty()) pool = monsters(config.getSpawnsForBiome(biome));
+        NPCData first = pool.getRandom(cell.level().getRandom()).orElse(null);
+        if (first == null) return List.of();
+        if (isLoner(first)) return List.of(new Slot(first));
+        WeightedList.Builder<NPCData> friends = WeightedList.builder();
+        for (var entry : pool.unwrap()) {
+            if (!isLoner(entry.value()) && Objects.equals(first.getFaction(), entry.value().getFaction())) friends.add(entry.value(), entry.weight());
+        }
+        WeightedList<NPCData> group = friends.build();
+        return fill(() -> group.getRandom(cell.level().getRandom()).orElse(null));
+    }
+
+    private List<Slot> fill(Supplier<NPCData> next) {
+        List<Slot> slots = new ArrayList<>();
+        int size = random.nextInt(MIN_SIZE, MAX_SIZE + 1);
+        while (size > 0) {
+            NPCData data = next.get();
+            if (data == null) break;
+            slots.add(new Slot(data));
+            size -= data.getDisplayType().getWidth() > LARGE_MOB_WIDTH ? 2 : 1;
+        }
+        return slots;
+    }
+
+    private WeightedList<NPCData> monsters(WeightedList<String> configured) {
+        WeightedList.Builder<NPCData> builder = WeightedList.builder();
+        for (var entry : configured.unwrap()) {
+            NPCData data = plugin.getCreatureManager().getByID(entry.value());
+            if (data != null && data.getMobCategoryOverride() == MobCategory.MONSTER) builder.add(data, entry.weight());
+        }
+        return builder.build();
+    }
+
+    private static boolean isLoner(NPCData data) {
+        return data.hasBossBreakbar() || data.isInstancable() || data.isInvulnerable();
+    }
+
+    private AetherBaseMob spawn(ServerLevel level, BlockPos center, NPCData data) {
+        AetherBaseMob mob = null;
+        try {
+            mob = create(level, data, level(factions.getRegionManager().getRegionByLocation(toLocation(level, center))));
+            for (int attempt = 0; attempt < 12 && !mob.isRemoved(); attempt++) {
+                int x = center.getX() + random.nextInt(-CAMP_RADIUS, CAMP_RADIUS + 1);
+                int z = center.getZ() + random.nextInt(-CAMP_RADIUS, CAMP_RADIUS + 1);
+                int y = top(level, x, z);
+                if (Math.abs(y + 1 - center.getY()) > MAX_STEP || ground(level.getBlockState(new BlockPos(x, y, z))) != Ground.NATURAL) continue;
+                mob.snapTo(x + 0.5, y + 1, z + 0.5, random.nextFloat() * 360, 0);
+                if (!EncounterSpawnPlacement.fits(level, mob)) continue;
+                mob.applyRelativeHome();
+                if (!mob.hasHome()) mob.setHomeTo(center, HOME_RADIUS);
+                if (!level.addFreshEntity(mob, CreatureSpawnEvent.SpawnReason.NATURAL)) break;
+                QxlInstanceScope.syncVisibility(mob);
+                return mob;
+            }
+        } catch (ReflectiveOperationException e) {
+            plugin.getLogger().warning("Could not spawn " + data.getID() + " in a camp: " + e.getMessage());
+        }
+        if (mob != null && !mob.isRemoved()) mob.discard();
+        return null;
+    }
+
+    private static AetherBaseMob create(ServerLevel level, NPCData data, int mobLevel) throws ReflectiveOperationException {
+        Class<? extends AetherBaseMob> type = data.getEntityClass();
+        org.bukkit.World world = level.getWorld();
+        AetherBaseMob mob = mobLevel == -1
+                ? type.getConstructor(NPCData.class, org.bukkit.World.class).newInstance(data, world)
+                : type.getConstructor(NPCData.class, org.bukkit.World.class, Integer.class).newInstance(data, world, mobLevel);
+        mob.spawnReason = CreatureSpawnEvent.SpawnReason.NATURAL;
+        return mob;
+    }
+
+    private int level(Region region) {
+        if (!(region instanceof PvERegion pve)) return -1;
+        int lower = pve.getLowerLevelBound();
+        int upper = pve.getUpperLevelBound();
+        return lower == -1 || upper == -1 || upper <= lower ? -1 : random.nextInt(lower, upper + 1);
+    }
+
+    // Places
+
+    private static Random seeded(Cell cell) {
+        return new Random(cell.x() * 341873128712L + cell.z() * 132897987541L);
+    }
+
+    private static boolean isLoaded(Cell cell) {
+        int x = cell.x() * CELL;
+        int z = cell.z() * CELL;
+        int reach = BUILDING_DISTANCE - CELL_MARGIN;
+        return cell.level().hasChunksAt(x - reach, z - reach, x + CELL + reach, z + CELL + reach);
+    }
+
+    private static BlockPos findPlace(Cell cell) {
+        Random fixed = seeded(cell);
+        for (int attempt = 0; attempt < PLACE_ATTEMPTS; attempt++) {
+            int x = cell.x() * CELL + fixed.nextInt(CELL_MARGIN, CELL - CELL_MARGIN);
+            int z = cell.z() * CELL + fixed.nextInt(CELL_MARGIN, CELL - CELL_MARGIN);
+            if (hasRoom(cell.level(), x, z)) return new BlockPos(x, top(cell.level(), x, z) + 1, z);
+        }
+        return null;
+    }
+
+    /** Whether the ground is mostly even and dry, a few trees aside, without buildings close by. */
+    private static boolean hasRoom(ServerLevel level, int x, int z) {
+        int height = top(level, x, z);
+        if (ground(level.getBlockState(new BlockPos(x, height, z))) != Ground.NATURAL) return false;
+        int total = 0;
+        int bad = 0;
+        for (int dx = -GROUND_RADIUS; dx <= GROUND_RADIUS; dx++) {
+            for (int dz = -GROUND_RADIUS; dz <= GROUND_RADIUS; dz++) {
+                if (dx * dx + dz * dz > GROUND_RADIUS * GROUND_RADIUS) continue;
+                int y = top(level, x + dx, z + dz);
+                total++;
+                if (ground(level.getBlockState(new BlockPos(x + dx, y, z + dz))) != Ground.NATURAL || Math.abs(y - height) > MAX_STEP) bad++;
+            }
+        }
+        if (bad * 5 > total) return false;
+        // A single odd block is a rock or a fallen log rather than a house
+        int built = 0;
+        for (int radius = GROUND_RADIUS + 3; radius <= BUILDING_DISTANCE; radius += 4) {
+            for (int direction = 0; direction < 16; direction++) {
+                double angle = Math.PI * direction / 8;
+                int px = x + (int) Math.round(Math.cos(angle) * radius);
+                int pz = z + (int) Math.round(Math.sin(angle) * radius);
+                if (ground(level.getBlockState(new BlockPos(px, top(level, px, pz), pz))) == Ground.BUILT && ++built > 4) return false;
+            }
+        }
+        return true;
+    }
+
+    private static int top(ServerLevel level, int x, int z) {
+        return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+    }
+
+    private static Ground ground(BlockState block) {
+        if (!block.getFluidState().isEmpty() || block.is(BlockTags.ICE)) return Ground.WATER;
+        if (block.is(BlockTags.LOGS) || block.is(BlockTags.LEAVES)) return Ground.PLANT;
+        if (block.is(BlockTags.SUBSTRATE_OVERWORLD) || block.is(BlockTags.SAND) || block.is(BlockTags.BASE_STONE_OVERWORLD) || block.is(BlockTags.TERRACOTTA)
+                || block.is(BlockTags.SNOW) || block.is(Blocks.GRAVEL) || block.is(Blocks.DIRT_PATH) || block.is(Blocks.CLAY)
+                || block.is(Blocks.CALCITE) || block.is(Blocks.SANDSTONE) || block.is(Blocks.RED_SANDSTONE) || block.is(Blocks.COBBLESTONE)
+                || block.is(Blocks.MOSSY_COBBLESTONE) || block.is(Blocks.BASALT) || block.is(Blocks.BLACKSTONE)
+                || block.is(Blocks.SOUL_SAND) || block.is(Blocks.SOUL_SOIL)) {
+            return Ground.NATURAL;
+        }
+        return Ground.BUILT;
+    }
+
+    private static Location toLocation(ServerLevel level, BlockPos pos) {
+        return new Location(level.getWorld(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+    }
+}

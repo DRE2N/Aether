@@ -24,6 +24,7 @@ import de.erethon.aether.qxl.objectives.DeliverItemObjective;
 import de.erethon.aether.qxl.objectives.InteractMobObjective;
 import de.erethon.aether.qxl.objectives.KillMobObjective;
 import de.erethon.aether.qxl.objectives.TimedDefenseObjective;
+import de.erethon.aether.spawning.MobCamps;
 import de.erethon.aether.spawning.MobSpawnConfig;
 import de.erethon.aether.spawning.NaturalSpawningListener;
 import de.erethon.aether.spawning.SpawnerManager;
@@ -86,6 +87,7 @@ public final class Aether extends EPlugin implements Listener {
     NaturalSpawningListener naturalSpawningListener;
     SpawnerManager spawnerManager;
     MobSpawnConfig mobSpawnConfig;
+    private MobCamps mobCamps;
     private Map<Holder<Attribute>, MobAttributeCurve> mobAttributeCurves = Map.of();
     private MobRanks mobRanks = MobRanks.NONE;
     private static final String MOB_ATTRIBUTE_CURVES_FILE = "mob-attribute-curves.yml";
@@ -172,7 +174,8 @@ public final class Aether extends EPlugin implements Listener {
         spawnerManager = new SpawnerManager();
         mobSpawnConfig = new MobSpawnConfig();
         if (Bukkit.getPluginManager().isPluginEnabled("Factions")) {
-            naturalSpawningListener = new NaturalSpawningListener(mobSpawnConfig);
+            naturalSpawningListener = new NaturalSpawningListener();
+            mobCamps = new MobCamps(this, mobSpawnConfig);
             Bukkit.getPluginManager().registerEvents(naturalSpawningListener, this);
             for (var world : Bukkit.getWorlds()) {
                 ((CraftWorld) world).getHandle().setSurfaceSpawning(true);
@@ -365,14 +368,24 @@ public final class Aether extends EPlugin implements Listener {
         return mobSpawnConfig;
     }
 
+    /** @return null without Factions */
+    public MobCamps getMobCamps() {
+        return mobCamps;
+    }
+
     public void reloadMobSpawns() {
         mobSpawnConfig = new MobSpawnConfig();
+        if (mobCamps != null) {
+            mobCamps.stop();
+            mobCamps = null;
+        }
         if (naturalSpawningListener != null) {
             HandlerList.unregisterAll(naturalSpawningListener);
             naturalSpawningListener = null;
         }
         if (Bukkit.getPluginManager().isPluginEnabled("Factions")) {
-            naturalSpawningListener = new NaturalSpawningListener(mobSpawnConfig);
+            naturalSpawningListener = new NaturalSpawningListener();
+            mobCamps = new MobCamps(this, mobSpawnConfig);
             Bukkit.getPluginManager().registerEvents(naturalSpawningListener, this);
             for (var world : Bukkit.getWorlds()) {
                 ((CraftWorld) world).getHandle().setSurfaceSpawning(true);

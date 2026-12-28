@@ -313,7 +313,7 @@ public class NaturalSpawnCommand extends ECommand {
         reloadConfig();
 
         int percentage = (int) (chance * 100);
-        MessageUtil.sendMessage(player, "&aSet spawn chance for " + type + " '&f" + resolvedTarget + "&a' to &f" + percentage + "%&a (&f" + chance + "&a).");
+        MessageUtil.sendMessage(player, "&aSet share of used camp places for " + type + " '&f" + resolvedTarget + "&a' to &f" + percentage + "%&a (&f" + chance + "&a).");
     }
 
     private void handleReload(String[] args, Player player) {
@@ -340,6 +340,15 @@ public class NaturalSpawnCommand extends ECommand {
         MessageUtil.sendMessage(player, "&7Region: &f" + regionName);
         MessageUtil.sendMessage(player, "&7Biome: &f" + biomeName);
 
+        if (plugin.getMobCamps() != null) {
+            List<Location> camps = plugin.getMobCamps().campsNear(loc, 128);
+            MessageUtil.sendMessage(player, "&7Camps within 128 blocks: &f" + camps.size());
+            for (Location camp : camps) {
+                MessageUtil.sendMessage(player, "&7- &f" + camp.getBlockX() + " " + camp.getBlockY() + " " + camp.getBlockZ()
+                        + " &8(" + (int) camp.distance(loc) + " blocks)");
+            }
+        }
+
         // Show configured mobs and spawn chances
         File file = getMobSpawnFile();
         YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
@@ -348,7 +357,7 @@ public class NaturalSpawnCommand extends ECommand {
             // Show region spawn chance
             double regionSpawnChance = config.getDouble("regions." + regionName + ".spawnChance", 1.0);
             int regionPercentage = (int) (regionSpawnChance * 100);
-            MessageUtil.sendMessage(player, "&7Region spawn chance: &f" + regionPercentage + "% &8(" + regionSpawnChance + ")");
+            MessageUtil.sendMessage(player, "&7Used camp places in region: &f" + regionPercentage + "% &8(" + regionSpawnChance + ")");
 
             ConfigurationSection regionSection = config.getConfigurationSection("regions." + regionName + ".mobs");
             if (regionSection != null && !regionSection.getKeys(false).isEmpty()) {
@@ -365,7 +374,7 @@ public class NaturalSpawnCommand extends ECommand {
         // Show biome spawn chance
         double biomeSpawnChance = config.getDouble("biomes." + biomeName + ".spawnChance", 1.0);
         int biomePercentage = (int) (biomeSpawnChance * 100);
-        MessageUtil.sendMessage(player, "&7Biome spawn chance: &f" + biomePercentage + "% &8(" + biomeSpawnChance + ")");
+        MessageUtil.sendMessage(player, "&7Used camp places in biome: &f" + biomePercentage + "% &8(" + biomeSpawnChance + ")");
 
         ConfigurationSection biomeSection = config.getConfigurationSection("biomes." + biomeName + ".mobs");
         if (biomeSection != null && !biomeSection.getKeys(false).isEmpty()) {

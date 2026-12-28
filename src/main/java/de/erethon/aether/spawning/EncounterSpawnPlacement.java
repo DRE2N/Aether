@@ -14,6 +14,7 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.phys.AABB;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.event.entity.CreatureSpawnEvent;
 
 import java.util.Objects;
 import java.util.function.Predicate;
@@ -25,9 +26,6 @@ public final class EncounterSpawnPlacement {
     /** Incidents in living regions are meant for groups as well. */
     public static final int MAX_REGIONAL_HOSTILES = 12;
     public static final int BUDGET_RADIUS = 20;
-    /** Monsters around a new natural one in a living region, where players come for the incidents. */
-    static final int MAX_LIVING_HOSTILES = 8;
-    private static final int LIVING_RADIUS = 48;
     private static final int[] EVENT_HEIGHT_OFFSETS = {0, 1, -1, 2, -2, 3, -3};
 
     private EncounterSpawnPlacement() {
@@ -74,19 +72,6 @@ public final class EncounterSpawnPlacement {
         return null;
     }
 
-    static int publicHostiles(ServerLevel level, BlockPos pos) {
-        return publicHostiles(level, new AABB(pos).inflate(BUDGET_RADIUS, 8, BUDGET_RADIUS));
-    }
-
-    /** Whether there are enough monsters in a wider area of a living region. */
-    static boolean isCrowded(ServerLevel level, BlockPos pos) {
-        return publicHostiles(level, new AABB(pos).inflate(LIVING_RADIUS, 24, LIVING_RADIUS)) >= MAX_LIVING_HOSTILES;
-    }
-
-    private static int publicHostiles(ServerLevel level, AABB area) {
-        return hostiles(level, area, mob -> true);
-    }
-
     private static int hostiles(ServerLevel level, AABB area, Predicate<AetherBaseMob> counts) {
         return level.getEntitiesOfClass(AetherBaseMob.class, area, mob -> mob.isAlive()
                 && mob.getInstanceScope() == null && isHostile(mob.getData()) && counts.test(mob)).size();
@@ -100,10 +85,10 @@ public final class EncounterSpawnPlacement {
         if (hostile && region != null && (region.getMode() == RegionMode.SAFE_ZONE || region.getMode() == RegionMode.PVP)) {
             return false;
         }
-        // Monsters that happen to be around must not keep a regional incident from starting.
+        // Monsters that happen to be around must not keep a regional incident from starting, nor a camp any other.
         AABB around = new AABB(BlockPos.containing(origin.getX(), origin.getY(), origin.getZ())).inflate(BUDGET_RADIUS, 8, BUDGET_RADIUS);
         if (hostile && (regional ? hostiles(level, around, other -> other.getEventRunId() != null) >= MAX_REGIONAL_HOSTILES
-                : publicHostiles(level, around) >= MAX_NEARBY_HOSTILES)) {
+                : hostiles(level, around, other -> other.spawnReason != CreatureSpawnEvent.SpawnReason.NATURAL) >= MAX_NEARBY_HOSTILES)) {
             return false;
         }
 
