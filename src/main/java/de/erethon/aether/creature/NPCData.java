@@ -400,6 +400,19 @@ public class NPCData {
         return qxlSection;
     }
 
+    private Sound loadSound(String name) {
+        String key = cfg.getString("interaction.sounds." + name);
+        if (key == null || key.isBlank()) {
+            return null;
+        }
+        NamespacedKey soundKey = NamespacedKey.fromString(key);
+        Sound sound = soundKey == null ? null : org.bukkit.Registry.SOUND_EVENT.get(soundKey);
+        if (sound == null) {
+            Aether.addException(ID, "Could not find " + name + " sound " + key, "Ensure the sound exists in the server", null);
+        }
+        return sound;
+    }
+
     public void load() {
         bossBreakbarEnabled = cfg.getBoolean("boss.breakbar.enabled", false);
         Aether.getInstance().getLogger().fine("Loading npc " + ID);
@@ -540,33 +553,11 @@ public class NPCData {
             Aether.addException(ID, "Could not find boots item " + cfg.getString("equipment.boots", "minecraft:air"), "Ensure the item exists in the item library", e);
         }
         // Sounds & Messages - We can ignore these
-        if (cfg.contains("interaction.sounds")) {
-            try {
-                attackSound = org.bukkit.Registry.SOUND_EVENT.get(NamespacedKey.fromString(cfg.getString("interaction.sounds.attack")));
-            } catch (Exception e) {
-                Aether.addException(ID, "Could not find attack sound " + cfg.getString("interaction.sounds.attack"), "Ensure the sound exists in the server", e);
-            }
-            try {
-                ambientSound = org.bukkit.Registry.SOUND_EVENT.get(NamespacedKey.fromString(cfg.getString("interaction.sounds.ambient")));
-            } catch (Exception e) {
-                Aether.addException(ID, "Could not find ambient sound " + cfg.getString("interaction.sounds.ambient"), "Ensure the sound exists in the server", e);
-            }
-            try {
-                shootSound = org.bukkit.Registry.SOUND_EVENT.get(NamespacedKey.fromString(cfg.getString("interaction.sounds.shoot")));
-            } catch (Exception e) {
-                Aether.addException(ID, "Could not find shoot sound " + cfg.getString("interaction.sounds.shoot"), "Ensure the sound exists in the server", e);
-            }
-            try {
-                deathSound = org.bukkit.Registry.SOUND_EVENT.get(NamespacedKey.fromString(cfg.getString("interaction.sounds.death")));
-            } catch (Exception e) {
-                Aether.addException(ID, "Could not find death sound " + cfg.getString("interaction.sounds.death"), "Ensure the sound exists in the server", e);
-            }
-            try {
-                hurtSound = org.bukkit.Registry.SOUND_EVENT.get(NamespacedKey.fromString(cfg.getString("interaction.sounds.hurt")));
-            } catch (Exception e) {
-                Aether.addException(ID, "Could not find hurt sound " + cfg.getString("interaction.sounds.hurt"), "Ensure the sound exists in the server", e);
-            }
-        }
+        attackSound = loadSound("attack");
+        ambientSound = loadSound("ambient");
+        shootSound = loadSound("shoot");
+        deathSound = loadSound("death");
+        hurtSound = loadSound("hurt");
         ambientMessages = cfg.getStringList("interaction.messages");
         randomTalker = cfg.getBoolean("interaction.randomTalker", false);
         // Combat

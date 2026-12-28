@@ -40,7 +40,7 @@ public class SpawnCommand extends ECommand {
         }
 
         Location location = null;
-        int amount = 0;
+        int amount = 1;
         if (args.length > 2 && args[2] != null) {
             amount = Integer.parseInt(args[2]);
         }
@@ -68,7 +68,7 @@ public class SpawnCommand extends ECommand {
         } else {
             location.getChunk(); // Loads the chunk, entities cannot be added to an unloaded one
         }
-        for (int i = 0; i <= amount; i++) {
+        for (int i = 0; i < amount; i++) {
             try {
                 Class<? extends AetherBaseMob> toSpawn = npcData.getEntityClass();
                 AetherBaseMob activeNPC = toSpawn.getConstructor(NPCData.class, World.class).newInstance(npcData, location.getWorld());
