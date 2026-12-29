@@ -1,6 +1,8 @@
 package de.erethon.aether.qxl.objectives;
 
+import de.erethon.aether.creature.AetherBaseMob;
 import de.erethon.aether.events.MobDeliverItemEvent;
+import de.erethon.aether.qxl.QxlInstanceScope;
 import de.erethon.hephaestus.items.HItem;
 import de.erethon.questsxl.common.doc.QLoadableDoc;
 import de.erethon.questsxl.common.doc.QParamDoc;
@@ -8,6 +10,7 @@ import de.erethon.questsxl.common.script.QConfig;
 import de.erethon.questsxl.common.script.QTranslatable;
 import de.erethon.questsxl.component.objective.ActiveObjective;
 import de.erethon.questsxl.component.objective.QBaseObjective;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 
 @QLoadableDoc(
@@ -52,6 +55,12 @@ public class DeliverItemObjective extends QBaseObjective<MobDeliverItemEvent> {
             event.setAmount(event.getAmount() - amount);
             checkCompletion(activeObjective, this, player);
         }
+    }
+
+    @Override
+    protected boolean wantsClickOn(Entity entity) {
+        AetherBaseMob clicked = QxlInstanceScope.getAetherMob(entity);
+        return clicked != null && clicked.getData() != null && clicked.getData().getID().equalsIgnoreCase(mobID);
     }
 
     @Override
