@@ -1376,7 +1376,8 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
 
     @Override
     public boolean isPersistenceRequired() {
-        if (eventRunId != null || encounterMob) return true;
+        // Mobs of an instance go with the instance. Despawning ignores spectators, so a cutscene would remove them.
+        if (eventRunId != null || encounterMob || instanceScope != null) return true;
         if (data == null) {
             return false;
         }
