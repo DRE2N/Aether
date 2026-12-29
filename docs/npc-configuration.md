@@ -741,10 +741,10 @@ reads these. The values here are the defaults:
 ```yaml
 boss:
   brood:
-    clutchSeconds: 25           # 5 to 300, time between two clutches
+    clutchSeconds: 7            # 2 to 300, a new egg every so often, two from half health on
     ripenSeconds: 14            # 3 to 120, until an egg hatches
-    eggHealthPercent: 0.6       # 0.01 to 20, share of her own health
-    hatchlingHealthPercent: 0.25
+    eggHealthPercent: 1         # 0.01 to 20, share of her own health
+    hatchlingHealthPercent: 0.4 # the same for a spiderling
     hatchlings: 3               # 1 to 6, spiderlings in an egg
     atMost: 9                   # 1 to 20, further eggs wait
   poison:
@@ -759,7 +759,7 @@ She needs the mobs `Broodmother_Egg` and `Broodmother_Spiderling`, the models
 `Slow`. Her nest is round with a radius of 21 blocks and walls of 19 blocks to
 climb at 90, 210 and 330 degrees (0 is +x, 90 is +z) from where she spawns.
 `/aether debug boss <part>` starts `slam`, `slam2`, `slam3`, `whirl`, `whirl2`,
-`eggs`, `hatch`, `rocks` or one of her moves.
+`eggs`, `hatch`, `rocks`, `stagger` or one of her moves.
 
 The bosses below the cathedral of Rotterswall, Zamuel
 (`class: de.erethon.aether.creature.boss.ZamuelBoss`) and Algatus

@@ -6,6 +6,7 @@ import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Player;
@@ -18,57 +19,68 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Rocks that fall from the ceiling to fixed places and then give cover. They only take the place of air, so that nothing is
- * lost when they break. If a server stopped while they stood, they are taken over.
+ * Rocks of different sizes that fall from the ceiling and then give cover. They only take the place of air and of small
+ * things on the ground, which come back when they break.
  */
 final class Boulders {
 
-    /** Half of the width that hides somebody at the rock itself. The shadow gets wider behind it. */
-    static final double HALF_SHADOW = 2.1;
-    /** Around it, for whoever is below it when it lands. */
-    static final double IMPACT = 2.8;
-    private static final double[] LAYERS = {2.4, 2.4, 1.9, 1.3};
+    enum Size {
+        SMALL(1.5, 1.5, 1.1), MEDIUM(2.4, 2.4, 1.9, 1.3), LARGE(3.2, 3.2, 2.9, 2.3, 1.5);
+
+        private final double[] layers;
+
+        /** @param layers the radius of each layer, from the ground up */
+        Size(double... layers) {
+            this.layers = layers;
+        }
+
+        /** Also half of the width that hides somebody at the rock itself. */
+        double radius() {
+            return layers[0];
+        }
+
+        /** Around it, for whoever is below it when it lands. */
+        double impact() {
+            return layers[0] + 0.5;
+        }
+
+        int height() {
+            return layers.length;
+        }
+    }
+
     private static final Material[] STONES = {Material.TUFF, Material.COBBLED_DEEPSLATE, Material.TUFF, Material.DEEPSLATE, Material.ANDESITE};
     private static final int FALL_TICKS = 12;
     private static final double HEIGHT = 17;
 
     private static final class Boulder {
+        private final Size size;
         private final Location place;
         private final List<BlockDisplay> falling = new ArrayList<>();
+        /** What was there before it, for each of its blocks. */
+        private final Map<Block, BlockData> covered = new LinkedHashMap<>();
         /** Ticks until it lands, or -1. */
-        private int landsIn = -1;
+        private int landsIn;
         private boolean stands;
         private boolean used;
 
-        private Boulder(Location place) {
+        private Boulder(Size size, Location place, int landsIn) {
+            this.size = size;
             this.place = place;
+            this.landsIn = landsIn;
         }
     }
 
     private final List<Boulder> boulders = new ArrayList<>();
 
-    Boulders(@NotNull Location middle) {
-        for (int angle : BroodMoves.ROCKS) {
-            // The middle of a block, or the rock would not be round.
-            Location place = BroodMoves.at(middle, angle, BroodMoves.ROCK_RADIUS);
-            boulders.add(new Boulder(new Location(place.getWorld(), Math.floor(place.getX()) + 0.5, middle.getY(), Math.floor(place.getZ()) + 0.5)));
-        }
-        clear();
-    }
-
-    List<Location> places() {
-        return boulders.stream().map(boulder -> boulder.place.clone()).toList();
-    }
-
     /** @param ticks until it lands */
-    void drop(int number, int ticks) {
-        Boulder boulder = boulders.get(number);
-        remove(boulder);
-        boulder.used = false;
-        boulder.landsIn = ticks;
+    void drop(@NotNull BroodMoves.Rock rock, int ticks) {
+        boulders.add(new Boulder(rock.size(), rock.place().clone(), ticks));
     }
 
     /** To be called every tick. */
@@ -89,6 +101,8 @@ final class Boulders {
         for (int i = 0; i < parts.length; i++) {
             float[] part = parts[i];
             Material stone = STONES[i];
+            // The pieces are made for a rock of the middle size.
+            float scale = (float) (boulder.size.radius() / Size.MEDIUM.radius()), wide = part[3] * scale;
             boulder.falling.add(above.getWorld().spawn(above, BlockDisplay.class, piece -> {
                 piece.setPersistent(false);
                 piece.setBlock(stone.createBlockData());
@@ -96,8 +110,8 @@ final class Boulders {
                 piece.setTeleportDuration(FALL_TICKS - 1);
                 piece.setBrightness(new Display.Brightness(9, 9));
                 Quaternionf turn = new Quaternionf().rotateXYZ(part[4] * 0.3f, part[4], part[4] * 0.2f);
-                Vector3f corner = turn.transform(new Vector3f(-part[3] / 2, -part[3] / 2, -part[3] / 2)).add(part[0], part[1] + 1.7f, part[2]);
-                piece.setTransformation(new Transformation(corner, turn, new Vector3f(part[3], part[3], part[3]), new Quaternionf()));
+                Vector3f corner = turn.transform(new Vector3f(-wide / 2, -wide / 2, -wide / 2)).add(part[0] * scale, (part[1] + 1.7f) * scale, part[2] * scale);
+                piece.setTransformation(new Transformation(corner, turn, new Vector3f(wide, wide, wide), new Quaternionf()));
             }));
         }
         above.getWorld().playSound(above, Sound.BLOCK_POINTED_DRIPSTONE_BREAK, SoundCategory.HOSTILE, 2.5f, 0.5f);
@@ -107,7 +121,11 @@ final class Boulders {
     private void land(Boulder boulder, Collection<Player> players) {
         boulder.falling.forEach(BlockDisplay::remove);
         boulder.falling.clear();
-        for (int y = 0; y < LAYERS.length; y++) for (Block block : blocks(boulder, y)) if (block.isEmpty()) block.setType(material(block), false);
+        for (Block block : blocks(boulder)) {
+            if (!block.isEmpty() && !block.isPassable() && block.getType() != Material.MOSS_CARPET) continue;
+            boulder.covered.put(block, block.getBlockData());
+            block.setType(material(block), false);
+        }
         boulder.stands = true;
         for (Player player : players) moveOut(boulder, player);
         burst(boulder, 90);
@@ -117,10 +135,10 @@ final class Boulders {
     /** Nobody may be stuck in it. */
     private void moveOut(Boulder boulder, Player player) {
         Vector away = player.getLocation().toVector().subtract(boulder.place.toVector());
-        if (away.getY() < -1 || away.getY() > LAYERS.length || Math.hypot(away.getX(), away.getZ()) > LAYERS[0] + 0.8) return;
+        if (away.getY() < -1 || away.getY() > boulder.size.height() || Math.hypot(away.getX(), away.getZ()) > boulder.size.radius() + 0.8) return;
         Vector flat = away.setY(0);
         flat = flat.lengthSquared() < 0.01 ? new Vector(1, 0, 0) : flat.normalize();
-        Location edge = boulder.place.clone().add(flat.multiply(LAYERS[0] + 1.1));
+        Location edge = boulder.place.clone().add(flat.multiply(boulder.size.radius() + 1.1));
         if (!edge.getBlock().isPassable() || !edge.clone().add(0, 1, 0).getBlock().isPassable()) return;
         edge.setDirection(player.getLocation().getDirection());
         player.teleport(edge);
@@ -130,15 +148,18 @@ final class Boulders {
         return STONES[Math.floorMod(block.getX() * 31 + block.getY() * 17 + block.getZ() * 13, STONES.length)];
     }
 
-    private static List<Block> blocks(Boulder boulder, int y) {
+    private static List<Block> blocks(Boulder boulder) {
         List<Block> result = new ArrayList<>();
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) if (Math.hypot(dx, dz) <= LAYERS[y]) result.add(boulder.place.clone().add(dx, y, dz).getBlock());
+        int wide = (int) boulder.size.radius();
+        for (int y = 0; y < boulder.size.height(); y++) {
+            for (int dx = -wide; dx <= wide; dx++) {
+                for (int dz = -wide; dz <= wide; dz++) if (Math.hypot(dx, dz) <= boulder.size.layers[y]) result.add(boulder.place.clone().add(dx, y, dz).getBlock());
+            }
         }
         return result;
     }
 
-    /** @return where they stand, for marking their shadows */
+    /** @return where they stand */
     List<Location> standing() {
         return boulders.stream().filter(boulder -> boulder.stands).map(boulder -> boulder.place.clone()).toList();
     }
@@ -156,7 +177,7 @@ final class Boulders {
 
     private @Nullable Boulder coverOf(Location middle, Player player) {
         Vector place = player.getLocation().toVector().subtract(middle.toVector());
-        return boulders.stream().filter(boulder -> boulder.stands && BroodMoves.hides(boulder.place.toVector().subtract(middle.toVector()), place)).findFirst().orElse(null);
+        return boulders.stream().filter(boulder -> boulder.stands && BroodMoves.hides(boulder.place.toVector().subtract(middle.toVector()), boulder.size.radius(), place)).findFirst().orElse(null);
     }
 
     /** @return how far something flies from the middle until it hits a rock, or that distance if there is none */
@@ -166,18 +187,18 @@ final class Boulders {
             if (!boulder.stands) continue;
             Vector rock = boulder.place.toVector().subtract(middle.toVector());
             double along = rock.getX() * way.getX() + rock.getZ() * way.getZ(), aside = Math.abs(rock.getX() * way.getZ() - rock.getZ() * way.getX());
-            if (along > 0 && aside < LAYERS[0]) free = Math.min(free, along - 1.5);
+            if (along > 0 && aside < boulder.size.radius()) free = Math.min(free, along - 0.6 * boulder.size.radius());
         }
         return free;
     }
 
     /** Those that hid somebody break. */
     void breakUsed() {
-        for (Boulder boulder : boulders) if (boulder.used) shatter(boulder);
+        for (Boulder boulder : List.copyOf(boulders)) if (boulder.used) shatter(boulder);
     }
 
     void breakAll() {
-        boulders.forEach(this::shatter);
+        List.copyOf(boulders).forEach(this::shatter);
     }
 
     private void shatter(Boulder boulder) {
@@ -187,25 +208,29 @@ final class Boulders {
             play(boulder, Sound.ITEM_MACE_SMASH_GROUND, 0.7f);
         }
         remove(boulder);
+        boulders.remove(boulder);
     }
 
     private static void burst(Boulder boulder, int count) {
-        boulder.place.getWorld().spawnParticle(Particle.BLOCK, boulder.place.clone().add(0, 1.6, 0), count, 1.2, 1, 1.2, Material.TUFF.createBlockData());
+        double wide = boulder.size.radius() / 2;
+        boulder.place.getWorld().spawnParticle(Particle.BLOCK, boulder.place.clone().add(0, boulder.size.height() * 0.4, 0), (int) (count * wide), wide, 1, wide, Material.TUFF.createBlockData());
         boulder.place.getWorld().spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, boulder.place.clone().add(0, 0.5, 0), count / 10, 1.6, 0.3, 1.6, 0.02);
     }
 
     /** They are gone without a sound. */
     void clear() {
         boulders.forEach(Boulders::remove);
+        boulders.clear();
     }
 
     private static void remove(Boulder boulder) {
         boulder.falling.forEach(BlockDisplay::remove);
         boulder.falling.clear();
-        for (int y = 0; y < LAYERS.length; y++) for (Block block : blocks(boulder, y)) if (block.getType() == material(block)) block.setType(Material.AIR, false);
+        boulder.covered.forEach((block, before) -> {
+            if (block.getType() == material(block)) block.setBlockData(before, false);
+        });
+        boulder.covered.clear();
         boulder.stands = false;
-        boulder.used = false;
-        boulder.landsIn = -1;
     }
 
     private static void play(Boulder boulder, Sound sound, float pitch) {

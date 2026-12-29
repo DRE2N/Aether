@@ -4,7 +4,13 @@ import org.bukkit.Location;
 import org.bukkit.util.Vector;
 import org.junit.jupiter.api.Test;
 
+import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Random;
+import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -19,37 +25,76 @@ class BroodmotherBossTest {
 
     @Test
     void onlyWhoeverStandsBehindARockIsSafe() {
-        Vector rock = BroodMoves.way(45).multiply(BroodMoves.ROCK_RADIUS);
-        assertTrue(BroodMoves.hides(rock, BroodMoves.way(45).multiply(16)));
-        assertFalse(BroodMoves.hides(rock, BroodMoves.way(45).multiply(9)));
-        assertFalse(BroodMoves.hides(rock, BroodMoves.way(225).multiply(16)));
-        assertFalse(BroodMoves.hides(rock, BroodMoves.way(65).multiply(16)));
-        // The shadow gets wider, like that of anything.
-        Vector aside = BroodMoves.way(135);
-        assertFalse(BroodMoves.hides(rock, BroodMoves.way(45).multiply(13).add(aside.clone().multiply(2.8))));
-        assertTrue(BroodMoves.hides(rock, BroodMoves.way(45).multiply(19).add(aside.clone().multiply(2.8))));
+        double half = Boulders.Size.MEDIUM.radius();
+        Vector rock = BroodMoves.way(45).multiply(12.5);
+        assertTrue(BroodMoves.hides(rock, half, BroodMoves.way(45).multiply(16)));
+        assertFalse(BroodMoves.hides(rock, half, BroodMoves.way(45).multiply(9)));
+        assertFalse(BroodMoves.hides(rock, half, BroodMoves.way(225).multiply(16)));
+        assertFalse(BroodMoves.hides(rock, half, BroodMoves.way(65).multiply(16)));
+        // The shadow gets wider, like that of anything, and a small rock has a small one.
+        Vector aside = BroodMoves.way(135).multiply(3);
+        assertFalse(BroodMoves.hides(rock, half, BroodMoves.way(45).multiply(13).add(aside)));
+        assertTrue(BroodMoves.hides(rock, half, BroodMoves.way(45).multiply(19).add(aside)));
+        assertFalse(BroodMoves.hides(rock, Boulders.Size.SMALL.radius(), BroodMoves.way(45).multiply(19).add(aside)));
     }
 
-    /** Wherever she jumps for the second time, every rock still hides somebody within the nest. */
-    @Test
-    void everyRockHelpsAgainstTheSecondSpikes() {
-        for (int side = 0; side < 360; side += 90) {
-            Vector from = BroodMoves.way(side).multiply(6);
-            for (int angle : BroodMoves.ROCKS) {
-                Vector rock = BroodMoves.way(angle).multiply(BroodMoves.ROCK_RADIUS).subtract(from);
-                Vector place = rock.clone().add(rock.clone().normalize().multiply(3.5));
-                assertTrue(BroodMoves.hides(rock, place));
-                assertTrue(place.add(from).length() < BroodMoves.NEST - 0.5, side + " " + angle);
-            }
+    /** Many nests with rocks, wherever she lies when they fall. */
+    private void everyNest(BiConsumer<Location, List<BroodMoves.Rock>> check) {
+        Random random = new Random(7);
+        for (int i = 0; i < 2000; i++) {
+            Location her = BroodMoves.at(middle, random.nextDouble(360), random.nextDouble(14.5));
+            check.accept(her, BroodMoves.rocks(middle, her, random));
         }
     }
 
     @Test
-    void nothingInTheNestIsInTheWayOfAnythingElse() {
+    void rocksOfAllSizesFallSomewhereElseEveryTime() {
+        Set<Location> places = new HashSet<>();
+        everyNest((her, rocks) -> {
+            assertEquals(5, rocks.size());
+            assertEquals(EnumSet.allOf(Boulders.Size.class), EnumSet.copyOf(rocks.stream().map(BroodMoves.Rock::size).toList()));
+            rocks.forEach(rock -> places.add(rock.place()));
+        });
+        assertTrue(places.size() > 200, "only " + places.size());
+    }
+
+    @Test
+    void rocksAreInTheWayOfNothing() {
+        everyNest((her, rocks) -> {
+            for (BroodMoves.Rock rock : rocks) {
+                assertTrue(away(rock.place(), her) >= rock.size().radius() + 5);
+                for (int clutch : BroodMoves.CLUTCHES) {
+                    for (Location egg : BroodMoves.eggs(BroodMoves.at(middle, clutch, BroodMoves.CLUTCH_RADIUS))) assertTrue(away(egg, rock.place()) > rock.size().impact() + 0.5);
+                }
+                for (BroodMoves.Rock other : rocks) assertTrue(rock == other || away(rock.place(), other.place()) >= rock.size().radius() + other.size().radius() + 4);
+            }
+        });
+    }
+
+    /** Wherever she spins, every rock hides somebody who still stands within the nest. */
+    @Test
+    void everyRockHelpsAgainstAllSpikes() {
+        Random random = new Random(3);
+        everyNest((her, rocks) -> {
+            Location aside = BroodMoves.aside(middle, rocks.stream().map(BroodMoves.Rock::place).toList(), random);
+            for (Location from : List.of(middle, aside)) {
+                for (BroodMoves.Rock rock : rocks) {
+                    assertTrue(away(rock.place(), from) > rock.size().radius() + 2.5, "she spins in a rock");
+                    Vector way = rock.place().toVector().subtract(from.toVector());
+                    Vector place = way.clone().add(way.clone().normalize().multiply(rock.size().radius() + 1));
+                    assertTrue(BroodMoves.hides(way, rock.size().radius(), place));
+                    assertTrue(place.add(from.toVector()).length() < BroodMoves.NEST - 0.5);
+                }
+            }
+        });
+    }
+
+    @Test
+    void eggsLieApartAndAwayFromTheWallsSheClimbs() {
         for (int clutch : BroodMoves.CLUTCHES) {
-            Location nest = BroodMoves.at(middle, clutch, BroodMoves.CLUTCH_RADIUS);
-            for (Location egg : BroodMoves.eggs(nest, 4)) {
-                for (int rock : BroodMoves.ROCKS) assertTrue(away(egg, BroodMoves.at(middle, rock, BroodMoves.ROCK_RADIUS)) > Boulders.IMPACT + 0.5, clutch + " " + rock);
+            List<Location> eggs = BroodMoves.eggs(BroodMoves.at(middle, clutch, BroodMoves.CLUTCH_RADIUS));
+            for (Location egg : eggs) {
+                for (Location other : eggs) assertTrue(egg == other || away(egg, other) > 2);
                 for (int wall : BroodMoves.WALLS) assertTrue(away(egg, BroodMoves.at(middle, wall, BroodMoves.NEST - 5.5)) > 6, clutch + " " + wall);
                 assertTrue(egg.toVector().length() < BroodMoves.NEST - 1);
             }
@@ -57,12 +102,9 @@ class BroodmotherBossTest {
     }
 
     @Test
-    void eggsOfAClutchLieApart() {
-        for (int phase = 0; phase <= 5; phase++) {
-            List<Location> eggs = BroodMoves.eggs(middle, BroodMoves.clutch(phase));
-            for (Location one : eggs) for (Location other : eggs) assertTrue(one == other || away(one, other) > 2, "part " + phase);
-        }
-        assertEquals(List.of(2, 2, 3, 3, 3, 4), java.util.stream.IntStream.rangeClosed(0, 5).map(BroodMoves::clutch).boxed().toList());
+    void sheJumpsMoreOftenAndLaysMoreEggsTowardsTheEnd() {
+        assertEquals(List.of(2, 2, 3, 3, 4), IntStream.rangeClosed(1, 5).map(BroodMoves::jumps).boxed().toList());
+        assertEquals(List.of(1, 1, 1, 2, 2, 2), IntStream.rangeClosed(0, 5).map(BroodMoves::clutch).boxed().toList());
     }
 
     @Test
