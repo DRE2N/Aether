@@ -1,9 +1,6 @@
 package de.erethon.aether.creature.boss;
 
-import de.erethon.aether.Aether;
-import de.erethon.aether.creature.AetherBaseMob;
 import de.erethon.aether.creature.NPCData;
-import de.erethon.aether.qxl.QxlMobSpawner;
 import de.erethon.hecate.ui.BossHealthBar;
 import de.erethon.hecate.ui.OmenBar;
 import de.erethon.spellbook.aoe.telegraph.Telegraph;
@@ -23,7 +20,6 @@ import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
-import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
@@ -698,34 +694,12 @@ public class GildedBoss extends ActionBoss {
         for (int i = 0; i < powers.size(); i++) {
             // Far apart from each other, and elsewhere the next time.
             double angle = CRYSTAL_ANGLE + (i * CRYSTAL_PLACES / powers.size() + turn) * 2 * Math.PI / CRYSTAL_PLACES;
-            GildedCrystal crystal = crystal(powers.get(i), home().add(Math.cos(angle) * CRYSTAL_RADIUS, 0, Math.sin(angle) * CRYSTAL_RADIUS));
+            GildedCrystal crystal = helper(powers.get(i).creature(), GildedCrystal.class, home().add(Math.cos(angle) * CRYSTAL_RADIUS, 0, Math.sin(angle) * CRYSTAL_RADIUS), CRYSTAL_HEALTH);
             if (crystal != null) crystals.put(powers.get(i), crystal);
         }
         turn++;
         beat = 0;
         sound(CRYSTAL_SOUND, 4, 0.7f);
-    }
-
-    private @Nullable GildedCrystal crystal(Power power, Location place) {
-        NPCData data = Aether.getInstance().getCreatureManager().getByID(power.creature());
-        if (data == null) {
-            Aether.log("The Gilded has no crystal " + power.creature() + ", so he fights without it.");
-            return null;
-        }
-        try {
-            AetherBaseMob mob = QxlMobSpawner.create(data, place, mobLevel);
-            if (!(mob instanceof GildedCrystal crystal)) throw new IllegalStateException(power.creature() + " has to be a GildedCrystal");
-            crystal.setEncounterMob(true);
-            crystal.addToWorld();
-            LivingEntity entity = crystal.getBukkitLivingEntity();
-            AttributeInstance health = entity.getAttribute(Attribute.MAX_HEALTH);
-            health.setBaseValue(getMaxHealth() * CRYSTAL_HEALTH);
-            entity.setHealth(health.getValue());
-            return crystal;
-        } catch (ReflectiveOperationException | RuntimeException exception) {
-            Aether.log("Could not place the crystal " + power.creature() + ": " + exception);
-            return null;
-        }
     }
 
     /** They were too slow, and the round goes on with the crystals that are left. */

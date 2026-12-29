@@ -22,6 +22,8 @@ public final class ScreenEffects {
 
     /** What everybody should see, with the ticks that are left, or -1 for as long as nobody hides it. */
     private final Map<Key, Integer> shown = new LinkedHashMap<>();
+    /** What only one of them sees, in the same way. */
+    private final Map<UUID, Map<Key, Integer>> own = new HashMap<>();
     private final Map<UUID, Set<Key>> seen = new HashMap<>();
 
     public void show(@Nullable Key effect) {
@@ -36,6 +38,16 @@ public final class ScreenEffects {
         if (effect != null) shown.remove(effect);
     }
 
+    /** Only this player sees it. */
+    public void show(Player player, @Nullable Key effect, int ticks) {
+        if (effect != null) own.computeIfAbsent(player.getUniqueId(), id -> new LinkedHashMap<>()).put(effect, ticks);
+    }
+
+    public void hide(Player player, @Nullable Key effect) {
+        Map<Key, Integer> effects = own.get(player.getUniqueId());
+        if (effects != null) effects.remove(effect);
+    }
+
     /** To be called once per tick, after everything has been shown and hidden. */
     public void tick(Collection<Player> players) {
         Set<UUID> present = new HashSet<>();
@@ -43,23 +55,32 @@ public final class ScreenEffects {
             present.add(player.getUniqueId());
             Set<Key> before = seen.computeIfAbsent(player.getUniqueId(), id -> new HashSet<>());
             // The new ones come first, or the plain world would flash up in between.
-            for (Key effect : shown.keySet()) if (before.add(effect)) player.postEffects().add(effect);
+            Set<Key> wanted = new LinkedHashSet<>(shown.keySet());
+            wanted.addAll(own.getOrDefault(player.getUniqueId(), Map.of()).keySet());
+            for (Key effect : wanted) if (before.add(effect)) player.postEffects().add(effect);
             before.removeIf(effect -> {
-                if (shown.containsKey(effect)) return false;
+                if (wanted.contains(effect)) return false;
                 player.postEffects().remove(effect);
                 return true;
             });
         }
         for (UUID id : List.copyOf(seen.keySet())) if (!present.contains(id)) forget(id);
-        for (Key effect : new LinkedHashSet<>(shown.keySet())) {
-            int left = shown.get(effect);
-            if (left > 1) shown.put(effect, left - 1);
-            else if (left >= 0) shown.remove(effect);
+        age(shown);
+        own.keySet().retainAll(present);
+        own.values().forEach(ScreenEffects::age);
+    }
+
+    private static void age(Map<Key, Integer> effects) {
+        for (Key effect : List.copyOf(effects.keySet())) {
+            int left = effects.get(effect);
+            if (left > 1) effects.put(effect, left - 1);
+            else if (left >= 0) effects.remove(effect);
         }
     }
 
     public void close() {
         shown.clear();
+        own.clear();
         for (UUID id : List.copyOf(seen.keySet())) forget(id);
     }
 

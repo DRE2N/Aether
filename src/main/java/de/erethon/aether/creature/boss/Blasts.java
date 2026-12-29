@@ -29,6 +29,7 @@ final class Blasts {
     private static final int LIGHT_AHEAD = 8;
     private static final int LIGHT_TICKS = 14;
     private static final int BURN_GAP = 10;
+    private static final int POOL_GAP = 20;
 
     /**
      * @param reach radius, or length of a lane
@@ -91,24 +92,26 @@ final class Blasts {
         private final TelegraphVolume light;
         private final @Nullable Player carrier;
         private final BiConsumer<Location, List<Player>> landed;
-        private final boolean burns;
+        /** Ticks between two times that it hurts, or 0 if it strikes once at the end. */
+        private final int gap;
         private Area area;
         private final Telegraph mark;
         private @Nullable Telegraph shine;
         private int left;
 
-        private Blast(LivingEntity caster, Area area, TelegraphStyle style, TelegraphVolume light, @Nullable Player carrier, int ticks, boolean burns, BiConsumer<Location, List<Player>> landed) {
+        private Blast(LivingEntity caster, Area area, TelegraphStyle style, TelegraphVolume light, @Nullable Player carrier, int ticks, int gap, BiConsumer<Location, List<Player>> landed) {
             this.caster = caster;
             this.area = area;
             this.style = style;
             this.light = light;
             this.carrier = carrier;
-            this.burns = burns;
+            this.gap = gap;
             this.landed = landed;
             left = ticks;
             Telegraph telegraph = area.mark().by(caster).style(style);
-            if (burns) telegraph.volume(light).lasting(ticks);
+            if (gap > 0) telegraph.volume(light).lasting(ticks);
             else telegraph.timer().charge(ticks);
+            if (gap == POOL_GAP) telegraph.aura();
             if (carrier != null) telegraph.follow(carrier);
             mark = telegraph.show();
         }
@@ -124,8 +127,8 @@ final class Blasts {
                 area = area.at(carrier.getLocation());
             }
             left--;
-            if (burns) {
-                if (left % BURN_GAP == 0) landed.accept(area.place(), hit(players));
+            if (gap > 0) {
+                if (left % gap == 0) landed.accept(area.place(), hit(players));
                 return left <= 0;
             }
             if (left == LIGHT_AHEAD && light != TelegraphVolume.NONE) shine();
@@ -154,12 +157,16 @@ final class Blasts {
 
     /** @param landed gets everybody inside at the moment it strikes */
     void strike(@NotNull LivingEntity caster, @NotNull Area area, int ticks, @NotNull TelegraphVolume light, @NotNull Consumer<List<Player>> landed) {
-        blasts.add(new Blast(caster, area, TelegraphStyle.PYRE, light, null, ticks, false, (place, hit) -> landed.accept(hit)));
+        strike(caster, area, TelegraphStyle.PYRE, ticks, light, landed);
+    }
+
+    void strike(@NotNull LivingEntity caster, @NotNull Area area, @NotNull TelegraphStyle style, int ticks, @NotNull TelegraphVolume light, @NotNull Consumer<List<Player>> landed) {
+        blasts.add(new Blast(caster, area, style, light, null, ticks, 0, (place, hit) -> landed.accept(hit)));
     }
 
     /** The same for a circle that nobody survives, with a skull on it. */
     void kill(@NotNull LivingEntity caster, @NotNull Location middle, double radius, int ticks, @NotNull TelegraphVolume light, @NotNull Consumer<List<Player>> landed) {
-        blasts.add(new Blast(caster, Area.circle(middle, radius), TelegraphStyle.DOOM, light, null, ticks, false, (place, hit) -> landed.accept(hit)));
+        blasts.add(new Blast(caster, Area.circle(middle, radius), TelegraphStyle.DOOM, light, null, ticks, 0, (place, hit) -> landed.accept(hit)));
     }
 
     /**
@@ -187,12 +194,21 @@ final class Blasts {
 
     /** A circle that stays with a player until it strikes. It is gone if they fall before. */
     void carry(@NotNull LivingEntity caster, @NotNull Player carrier, double radius, int ticks, @NotNull TelegraphVolume light, @NotNull BiConsumer<Location, List<Player>> landed) {
-        blasts.add(new Blast(caster, Area.circle(carrier.getLocation(), radius), TelegraphStyle.PYRE, light, carrier, ticks, false, landed));
+        blasts.add(new Blast(caster, Area.circle(carrier.getLocation(), radius), TelegraphStyle.PYRE, light, carrier, ticks, 0, landed));
     }
 
     /** @param burning gets everybody inside twice a second */
     void burn(@NotNull LivingEntity caster, @NotNull Area area, int ticks, @NotNull Consumer<List<Player>> burning) {
-        blasts.add(new Blast(caster, area, TelegraphStyle.PYRE, TelegraphVolume.FLAMES, null, ticks, true, (place, hit) -> burning.accept(hit)));
+        blasts.add(new Blast(caster, area, TelegraphStyle.PYRE, TelegraphVolume.FLAMES, null, ticks, BURN_GAP, (place, hit) -> burning.accept(hit)));
+    }
+
+    /**
+     * Something that already lies on the ground, so it has its own colour instead of the one that warns.
+     *
+     * @param inside gets everybody inside once a second
+     */
+    void pool(@NotNull LivingEntity caster, @NotNull Area area, @NotNull TelegraphStyle style, int ticks, @NotNull Consumer<List<Player>> inside) {
+        blasts.add(new Blast(caster, area, style, TelegraphVolume.NONE, null, ticks, POOL_GAP, (place, hit) -> inside.accept(hit)));
     }
 
     /** To be called every tick with everybody who takes part. */

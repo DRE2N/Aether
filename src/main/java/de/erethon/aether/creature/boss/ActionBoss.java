@@ -1,8 +1,11 @@
 package de.erethon.aether.creature.boss;
 
+import de.erethon.aether.Aether;
 import de.erethon.aether.combat.BlowWarnings;
+import de.erethon.aether.creature.AetherBaseMob;
 import de.erethon.aether.creature.NPCData;
 import de.erethon.aether.qxl.QxlInstanceScope;
+import de.erethon.aether.qxl.QxlMobSpawner;
 import de.erethon.hecate.ui.BossHealthBar;
 import de.erethon.papyrus.CraftPDamageType;
 import de.erethon.papyrus.PDamageType;
@@ -22,7 +25,9 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.craftbukkit.entity.CraftPlayer;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
@@ -163,6 +168,10 @@ public abstract class ActionBoss extends AbstractAetherBoss {
 
     /** Called for every frame of a move, before its blows. 0 is the first one. */
     protected void onMove(@NotNull BossMove move, int frame) {
+    }
+
+    /** A blow of a move has hurt somebody, and was not dodged. */
+    protected void onHit(@NotNull BossMove move, @NotNull Player player) {
     }
 
     /**
@@ -306,6 +315,12 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         pause = Math.max(pause, ticks);
     }
 
+    /** From now on it is after this player, until it chooses somebody else. */
+    protected final void chase(@NotNull Player player) {
+        prey = player;
+        preyTicks = 0;
+    }
+
     protected final boolean isAttacking() {
         return move != null;
     }
@@ -340,16 +355,55 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         return true;
     }
 
-    protected final void hurt(@NotNull Player player, double share, double push) {
-        var health = player.getAttribute(Attribute.MAX_HEALTH);
-        if (health == null) return;
-        double before = player.getHealth();
-        player.damage(health.getValue() * share * damageFactor, getBukkitLivingEntity(), PDamageType.PURE);
+    /** @return whether it landed */
+    protected final boolean hurt(@NotNull Player player, double share, double push) {
         // Whoever rolled through it is not thrown away either.
-        if (player.getHealth() >= before) return;
+        if (!nip(player, share)) return false;
         Vector away = player.getLocation().toVector().subtract(getBukkitEntity().getLocation().toVector()).setY(0);
         if (away.lengthSquared() > 0.01) player.setVelocity(away.normalize().multiply(push).setY(0.25));
         if (form.hit() != null) player.getWorld().playSound(Sound.sound(form.hit(), Sound.Source.HOSTILE, 1.2f, 1), player);
+        return true;
+    }
+
+    /**
+     * Damage that neither throws anybody away nor sounds like a blow.
+     *
+     * @return whether it landed
+     */
+    protected final boolean nip(@NotNull Player player, double share) {
+        var health = player.getAttribute(Attribute.MAX_HEALTH);
+        if (health == null) return false;
+        double before = player.getHealth();
+        player.damage(health.getValue() * share * damageFactor, getBukkitLivingEntity(), PDamageType.PURE);
+        return player.getHealth() < before;
+    }
+
+    /**
+     * Places a creature that belongs to its fight. It has to be removed with the boss, and {@link #owns} has to know it.
+     *
+     * @param health what it can take, as a share of the health of the boss without the {@link #vitality}
+     * @return null if there is no such creature, and then it fights without it
+     */
+    protected final <T extends AetherBaseMob> @Nullable T helper(@NotNull String creature, @NotNull Class<T> type, @NotNull Location place, double health) {
+        NPCData data = Aether.getInstance().getCreatureManager().getByID(creature);
+        if (data == null) {
+            Aether.log(getClass().getSimpleName() + " has no " + creature + ", so it fights without it.");
+            return null;
+        }
+        try {
+            AetherBaseMob mob = QxlMobSpawner.create(data, place, mobLevel);
+            if (!type.isInstance(mob)) throw new IllegalStateException(creature + " has to be a " + type.getSimpleName());
+            mob.setEncounterMob(true);
+            mob.addToWorld();
+            LivingEntity entity = mob.getBukkitLivingEntity();
+            AttributeInstance most = entity.getAttribute(Attribute.MAX_HEALTH);
+            most.setBaseValue(getMaxHealth() * health);
+            entity.setHealth(most.getValue());
+            return type.cast(mob);
+        } catch (ReflectiveOperationException | RuntimeException exception) {
+            Aether.log("Could not place " + creature + ": " + exception);
+            return null;
+        }
     }
 
     protected final void sound(@NotNull Key sound, float volume, float pitch) {
@@ -587,7 +641,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         if (next == null) return;
         Strike body = Strike.line(frame, SHOULDER, next.size(), next.damage());
         for (Player player : fighters) {
-            if (!trampled.contains(player.getUniqueId()) && reaches(body, player) && trampled.add(player.getUniqueId())) hurt(player, next.damage(), next.push());
+            if (!trampled.contains(player.getUniqueId()) && reaches(body, player) && trampled.add(player.getUniqueId()) && hurt(player, next.damage(), next.push())) onHit(current, player);
         }
     }
 
@@ -606,7 +660,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         }
         onStrike(current, strike, impact);
         for (Player player : fighters) {
-            if (!trampled.contains(player.getUniqueId()) && reaches(strike, player)) hurt(player, strike.damage(), strike.push());
+            if (!trampled.contains(player.getUniqueId()) && reaches(strike, player) && hurt(player, strike.damage(), strike.push())) onHit(current, player);
         }
         trampled.clear();
     }

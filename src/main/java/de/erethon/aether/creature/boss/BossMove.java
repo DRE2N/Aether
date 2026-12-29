@@ -48,6 +48,7 @@ public final class BossMove {
     private @Nullable Dash dash;
     private boolean tramples;
     private boolean charged;
+    private boolean opening;
     private int firstPhase;
     private int lastPhase = Integer.MAX_VALUE;
 
@@ -133,6 +134,12 @@ public final class BossMove {
         return this;
     }
 
+    /** It cannot defend itself during all of it, for example because it has to get up. */
+    public BossMove opening() {
+        this.opening = true;
+        return this;
+    }
+
     /** Only in these phases of the fight, the first of which is 0. */
     public BossMove phases(int first, int last) {
         this.firstPhase = first;
@@ -211,6 +218,6 @@ public final class BossMove {
 
     /** @return whether its last blow has landed, so that it cannot defend itself */
     public boolean isOpenAt(int frame) {
-        return !strikes.isEmpty() && frame > strikes.getLast().tick() + 2;
+        return opening || !strikes.isEmpty() && frame > strikes.getLast().tick() + 2;
     }
 }

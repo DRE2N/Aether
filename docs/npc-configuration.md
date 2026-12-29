@@ -735,5 +735,31 @@ boss:
 turns with the boss while it aims and stays where it is once the boss has
 committed. Other mobs ignore this setting. Hermes has it on the Boss page.
 
+The Broodmother (`class: de.erethon.aether.creature.boss.BroodmotherBoss`) also
+reads these. The values here are the defaults:
+
+```yaml
+boss:
+  brood:
+    clutchSeconds: 25           # 5 to 300, time between two clutches
+    ripenSeconds: 14            # 3 to 120, until an egg hatches
+    eggHealthPercent: 0.6       # 0.01 to 20, share of her own health
+    hatchlingHealthPercent: 0.25
+    hatchlings: 3               # 1 to 6, spiderlings in an egg
+    atMost: 9                   # 1 to 20, further eggs wait
+  poison:
+    seconds: 6                  # 1 to 30, how long a stack lasts
+  web:
+    seconds: 5                  # 1 to 20, how long a web stays in the face
+    opacity: normal             # light, normal or dense
+```
+
+She needs the mobs `Broodmother_Egg` and `Broodmother_Spiderling`, the models
+`broodmother_spent`, `brood_egg` and `spiderling` and the effects `Venom` and
+`Slow`. Her nest is round with a radius of 21 blocks and walls of 19 blocks to
+climb at 90, 210 and 330 degrees (0 is +x, 90 is +z) from where she spawns.
+`/aether debug boss <part>` starts `slam`, `slam2`, `slam3`, `whirl`, `whirl2`,
+`eggs`, `hatch`, `rocks` or one of her moves.
+
 
 
