@@ -46,6 +46,8 @@ public final class BossMove {
     private int chainFrom;
     private List<String> next = List.of();
     private @Nullable Dash dash;
+    private boolean tramples;
+    private boolean charged;
     private int firstPhase;
     private int lastPhase = Integer.MAX_VALUE;
 
@@ -119,6 +121,18 @@ public final class BossMove {
         return this;
     }
 
+    /** Whoever it runs into during its dash takes the next blow at once, and is not hit again when that lands. */
+    public BossMove tramples() {
+        this.tramples = true;
+        return this;
+    }
+
+    /** All of its blows count as charged, see {@link de.erethon.aether.combat.BlowWarnings}. Heavy ones always do. */
+    public BossMove charged() {
+        this.charged = true;
+        return this;
+    }
+
     /** Only in these phases of the fight, the first of which is 0. */
     public BossMove phases(int first, int last) {
         this.firstPhase = first;
@@ -181,6 +195,14 @@ public final class BossMove {
 
     public @Nullable Dash dash() {
         return dash;
+    }
+
+    public boolean isTrampling() {
+        return tramples;
+    }
+
+    public boolean isCharged() {
+        return charged;
     }
 
     public boolean isIn(int phase) {

@@ -7,7 +7,9 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -15,6 +17,9 @@ import java.util.UUID;
 public final class Omen {
 
     private final OmenBar bar = new OmenBar();
+    /** For players who have to do something else than the others. */
+    private final Map<UUID, OmenBar> own = new HashMap<>();
+    private final Set<UUID> told = new HashSet<>();
     private final Set<UUID> viewers = new HashSet<>();
     private boolean shown;
 
@@ -24,6 +29,12 @@ public final class Omen {
         bar.update(text, mood, share);
     }
 
+    /** One player reads this instead of what the others see. Only lasts for this tick, so it has to be said again. */
+    public void tell(@NotNull Player player, @NotNull Component text, @NotNull OmenBar.Mood mood, double share) {
+        told.add(player.getUniqueId());
+        own.computeIfAbsent(player.getUniqueId(), id -> new OmenBar()).update(text, mood, share);
+    }
+
     public void hide() {
         shown = false;
     }
@@ -31,8 +42,23 @@ public final class Omen {
     /** To be called once per tick with everybody who takes part. */
     void tick(Collection<Player> players) {
         Set<UUID> present = new HashSet<>();
-        if (shown) for (Player player : players) {
-            present.add(player.getUniqueId());
+        for (Player player : players) {
+            UUID id = player.getUniqueId();
+            if (told.contains(id)) {
+                if (viewers.remove(id)) bar.hide(player);
+                own.get(id).show(player);
+            } else if (shown) {
+                present.add(id);
+            }
+        }
+        own.entrySet().removeIf(entry -> {
+            boolean stays = told.contains(entry.getKey()) && players.stream().anyMatch(player -> player.getUniqueId().equals(entry.getKey()));
+            Player player = stays ? null : Bukkit.getPlayer(entry.getKey());
+            if (player != null) entry.getValue().hide(player);
+            return !stays;
+        });
+        for (Player player : players) {
+            if (!present.contains(player.getUniqueId())) continue;
             viewers.add(player.getUniqueId());
             bar.show(player);
         }
@@ -42,6 +68,7 @@ public final class Omen {
             if (player != null) bar.hide(player);
             return true;
         });
+        told.clear();
     }
 
     void close() {

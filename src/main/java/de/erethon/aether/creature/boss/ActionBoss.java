@@ -1,5 +1,6 @@
 package de.erethon.aether.creature.boss;
 
+import de.erethon.aether.combat.BlowWarnings;
 import de.erethon.aether.creature.NPCData;
 import de.erethon.aether.qxl.QxlInstanceScope;
 import de.erethon.hecate.ui.BossHealthBar;
@@ -31,8 +32,11 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 
@@ -77,6 +81,8 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     /** A wall this close leaves it no way out. */
     private static final double WALL = 2.2;
     private static final double HURRY = 1.6;
+    /** How far in front of its middle a dash runs into somebody. */
+    private static final double SHOULDER = 1;
 
     protected final ScreenEffects effects = new ScreenEffects();
     protected final Echoes echoes = new Echoes();
@@ -97,6 +103,9 @@ public abstract class ActionBoss extends AbstractAetherBoss {
 
     private final MoveChooser chooser = new MoveChooser(ThreadLocalRandom.current());
     private final BossForm firstForm;
+    private final BlowMarks marks;
+    /** Whoever the dash of this move has run into. */
+    private final Set<UUID> trampled = new HashSet<>();
     private BossForm form;
     private @Nullable Location home;
     private @Nullable Supplier<? extends Collection<Player>> hostedPlayers;
@@ -124,12 +133,14 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     protected ActionBoss(EntityType<? extends Mob> type, Level world) {
         super(type, world);
         firstForm = null;
+        marks = new BlowMarks(BlowWarnings.NONE);
     }
 
     /** @param form its first body, whose model has to be the modelId of the creature */
     protected ActionBoss(NPCData data, World world, Integer overrideLevel, BossForm form) {
         super(data, world, overrideLevel);
         this.firstForm = form;
+        marks = new BlowMarks(BlowWarnings.of(data.getCfg()));
         this.form = form;
         setBreakbarMax(100);
         setupBossBar(data.getDisplayName());
@@ -520,6 +531,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     }
 
     private void begin(BossMove chosen, int fade) {
+        endMove();
         move = chosen;
         moveTick = 0;
         if (chosen.rest() > 0) rested.put(chosen.animation(), tickCount + chosen.rest());
@@ -529,6 +541,8 @@ public abstract class ActionBoss extends AbstractAetherBoss {
 
     private void endMove() {
         move = null;
+        marks.clear();
+        trampled.clear();
     }
 
     private void tickMove(List<Player> fighters) {
@@ -544,7 +558,9 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         if (dash != null && frame >= dash.from() && frame < dash.to()) {
             Vector way = facing().multiply(dash.speed() * size());
             setDeltaMovement(way.getX(), getDeltaMovement().y, way.getZ());
+            if (current.isTrampling()) trample(current, frame, fighters);
         }
+        marks.tick(getBukkitLivingEntity(), current, frame, getBukkitEntity().getLocation(), facing(), size());
         onMove(current, frame);
         if (move != current) return;
         for (Strike strike : current.strikes()) {
@@ -566,22 +582,33 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         }
     }
 
+    private void trample(BossMove current, int frame, List<Player> fighters) {
+        Strike next = current.strikes().stream().filter(strike -> strike.tick() > frame).findFirst().orElse(null);
+        if (next == null) return;
+        Strike body = Strike.line(frame, SHOULDER, next.size(), next.damage());
+        for (Player player : fighters) {
+            if (!trampled.contains(player.getUniqueId()) && reaches(body, player) && trampled.add(player.getUniqueId())) hurt(player, next.damage(), next.push());
+        }
+    }
+
+    private boolean reaches(Strike strike, Player player) {
+        Location place = player.getLocation();
+        if (Math.abs(place.getY() - getY()) > REACH_UP) return false;
+        Vector facing = facing(), way = place.toVector().subtract(getBukkitEntity().getLocation().toVector()).setY(0).multiply(1 / size());
+        return strike.hits(way.dot(facing), way.getX() * facing.getZ() - way.getZ() * facing.getX());
+    }
+
     private void strike(BossMove current, Strike strike, List<Player> fighters) {
-        Vector facing = facing();
-        Location feet = getBukkitEntity().getLocation();
-        Location impact = feet.clone();
+        Location impact = getBukkitEntity().getLocation();
         if (strike.shape() == Strike.Shape.CIRCLE && strike.ahead() > 0) {
-            impact.add(facing.clone().multiply(strike.ahead() * size()));
+            impact.add(facing().multiply(strike.ahead() * size()));
             Telegraph.circle(impact, strike.reach() * size()).by(getBukkitLivingEntity()).style(TelegraphStyle.QUAKE).strike(8).show();
         }
         onStrike(current, strike, impact);
         for (Player player : fighters) {
-            Location place = player.getLocation();
-            if (Math.abs(place.getY() - feet.getY()) > REACH_UP) continue;
-            Vector way = place.toVector().subtract(feet.toVector()).setY(0).multiply(1 / size());
-            double aside = way.getX() * facing.getZ() - way.getZ() * facing.getX();
-            if (strike.hits(way.dot(facing), aside)) hurt(player, strike.damage(), strike.push());
+            if (!trampled.contains(player.getUniqueId()) && reaches(strike, player)) hurt(player, strike.damage(), strike.push());
         }
+        trampled.clear();
     }
 
     @Override
@@ -702,6 +729,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     }
 
     private void end() {
+        marks.clear();
         reflection.close();
         echoes.clear();
         omen.close();

@@ -13,25 +13,25 @@ final class GildedMoves {
 
     // Distances are for a model of the normal size. It is drawn 1.3 times as large, so 5.4 are 7 blocks.
     static final BossForm STATUE = BossForm.of("gilded_statue",
-                    BossMove.of("wide", 60, 0, 5.4, 28, Strike.sweep(34, 5.4, 200, 0.4)).often(3),
+                    BossMove.of("wide", 60, 0, 5.4, 28, Strike.sweep(34, 5.4, 170, 0.4)).often(3),
                     BossMove.of("cleave", 84, 0, 6, 32, Strike.line(42, 6.9, 2.3, 0.65)),
-                    BossMove.of("backhand", 42, 0, 4.2, 0, Strike.behind(16, 4.2, 210, 0.3)).only(BEHIND),
+                    BossMove.of("backhand", 42, 0, 4.2, 0, Strike.behind(16, 4.2, 160, 0.3)).only(BEHIND),
                     BossMove.of("stomp", 54, 0, 4.2, 0, Strike.circle(28, 4.2, 0, 0.4)).only(CROWD),
-                    BossMove.of("thrust", 56, 4.6, 10.8, 20, Strike.lunge(26, 3.8, 6.2, 1.9, 0.45)).dash(21, 27, 0.75).against(PUNISH).often(3),
+                    BossMove.of("thrust", 56, 4.6, 10.8, 20, Strike.line(26, 6.2, 1.9, 0.45)).dash(21, 27, 0.75).tramples().against(PUNISH).often(3),
                     BossMove.of("turn", 48, 0, 0, 18).dash(18, 29, 0.8).homewards().only(CORNERED).often(4).rests(240),
-                    BossMove.of("four", 176, 0, 5.4, 28, Strike.sweep(34, 5.4, 200, 0.4), Strike.sweep(54, 5.4, 200, 0.4), Strike.circle(80, 5.4, 0, 0.4), Strike.line(126, 6.9, 2.3, 0.65))
-                            .aims(37, 49).aims(84, 115).often(1).rests(500))
+                    BossMove.of("four", 176, 0, 5.4, 28, Strike.sweep(34, 5.4, 170, 0.4), Strike.sweep(54, 5.4, 170, 0.4), Strike.circle(80, 5.4, 0, 0.4), Strike.line(126, 6.9, 2.3, 0.65))
+                            .aims(37, 49).aims(84, 115).charged().often(1).rests(500))
             .walks(0.85, 2.7, 6).pauses(30).staggers(90).sounds("minecraft:item.mace.smash_air", "minecraft:entity.iron_golem.attack");
 
     static final BossForm RIFT = BossForm.of("gilded_rift",
-                    BossMove.of("wide", 52, 0, 5.4, 24, Strike.sweep(29, 5.4, 200, 0.4)).often(3),
+                    BossMove.of("wide", 52, 0, 5.4, 24, Strike.sweep(29, 5.4, 170, 0.4)).often(3),
                     BossMove.of("cleave", 76, 0, 6, 30, Strike.line(40, 6.9, 2.3, 0.65)),
-                    BossMove.of("backhand", 38, 0, 4.2, 0, Strike.behind(16, 4.2, 210, 0.3)).only(BEHIND),
+                    BossMove.of("backhand", 38, 0, 4.2, 0, Strike.behind(16, 4.2, 160, 0.3)).only(BEHIND),
                     BossMove.of("stomp", 50, 0, 4.2, 0, Strike.circle(28, 4.2, 0, 0.4)).only(CROWD),
-                    BossMove.of("thrust", 50, 4.6, 10.8, 18, Strike.lunge(24, 3.8, 6.2, 1.9, 0.45)).dash(19, 25, 0.75).against(PUNISH).often(3),
+                    BossMove.of("thrust", 50, 4.6, 10.8, 18, Strike.line(24, 6.2, 1.9, 0.45)).dash(19, 25, 0.75).tramples().against(PUNISH).often(3),
                     BossMove.of("turn", 46, 0, 0, 18).dash(18, 29, 0.8).homewards().only(CORNERED).often(4).rests(140),
-                    BossMove.of("four", 160, 0, 5.4, 24, Strike.sweep(29, 5.4, 200, 0.4), Strike.sweep(46, 5.4, 200, 0.4), Strike.circle(70, 5.4, 0, 0.4), Strike.line(110, 6.9, 2.3, 0.65))
-                            .aims(32, 42).aims(74, 100).often(1).rests(500),
+                    BossMove.of("four", 160, 0, 5.4, 24, Strike.sweep(29, 5.4, 170, 0.4), Strike.sweep(46, 5.4, 170, 0.4), Strike.circle(70, 5.4, 0, 0.4), Strike.line(110, 6.9, 2.3, 0.65))
+                            .aims(32, 42).aims(74, 100).charged().often(1).rests(500),
                     BossMove.of("cast", 40, 0, 0, 14).often(0))
             .walks(1, 2.7, 7).pauses(24).staggers(90).sounds("minecraft:item.mace.smash_air", "minecraft:entity.iron_golem.attack");
 
@@ -81,7 +81,7 @@ final class GildedMoves {
         }
     }
 
-    /** Seal and burden never come together, because one sends the group apart and the other calls it together. */
+    /** Seal and burden never come together, because both send the players away from where they stand. */
     record Round(List<Power> powers, int ticks) {
         /** After the last one it begins again. */
         static Round of(int number) {

@@ -1,5 +1,6 @@
 package de.erethon.aether.creature.boss;
 
+import de.erethon.aether.combat.BlowWarnings;
 import org.bukkit.Location;
 import org.bukkit.util.Vector;
 import org.junit.jupiter.api.Test;
@@ -18,17 +19,63 @@ class GildedBossTest {
     void theBackhandOnlyReachesWhoeverStandsBehind() {
         Strike backhand = GildedMoves.STATUE.move("backhand").strikes().getFirst();
         assertTrue(backhand.hits(-3, 0));
-        assertTrue(backhand.hits(-0.5, 3));
+        assertTrue(backhand.hits(-0.6, 3));
+        assertFalse(backhand.hits(-0.3, 3));
         assertFalse(backhand.hits(3, 0));
         assertFalse(backhand.hits(-5, 0));
     }
 
     @Test
-    void theThrustTakesAlongWhoeverItPasses() {
+    void noChargedBlowReachesBehindHim() {
+        for (BossForm form : List.of(GildedMoves.STATUE, GildedMoves.RIFT)) for (BossMove move : form.moves()) for (Strike strike : move.strikes()) {
+            if (strike.shape() == Strike.Shape.SWEEP || strike.shape() == Strike.Shape.LINE) assertFalse(strike.hits(-1.2, 0) || strike.hits(-0.5, 2), move.animation());
+        }
         Strike thrust = GildedMoves.STATUE.move("thrust").strikes().getFirst();
-        assertTrue(thrust.hits(-3, 0));
         assertTrue(thrust.hits(6, 0.9));
         assertFalse(thrust.hits(3, 1.5));
+    }
+
+    /** The mark of a dash lies where the blade ends up, and none appears before the last blow has landed. */
+    @Test
+    void marksFitTheirBlows() {
+        BossMove thrust = GildedMoves.STATUE.move("thrust");
+        Strike blade = thrust.strikes().getFirst();
+        assertEquals(0.75 * 5, BlowMarks.way(thrust, blade, 0), 1e-9);
+        assertEquals(0, BlowMarks.way(thrust, blade, blade.tick()), 1e-9);
+        BossMove four = GildedMoves.STATUE.move("four");
+        assertEquals(List.of(8, 34, 54, 100), four.strikes().stream().map(strike -> BlowMarks.appears(four, strike)).toList());
+        for (Strike strike : four.strikes()) assertTrue(BlowMarks.isMarked(BlowWarnings.CHARGED, four, strike));
+        BossMove cleave = GildedMoves.STATUE.move("cleave"), wide = GildedMoves.STATUE.move("wide");
+        assertTrue(BlowMarks.isMarked(BlowWarnings.CHARGED, cleave, cleave.strikes().getFirst()));
+        assertFalse(BlowMarks.isMarked(BlowWarnings.CHARGED, wide, wide.strikes().getFirst()));
+        assertTrue(BlowMarks.isMarked(BlowWarnings.ALL, wide, wide.strikes().getFirst()));
+        assertFalse(BlowMarks.isMarked(BlowWarnings.NONE, four, four.strikes().getFirst()));
+    }
+
+    /** They start below the players, and there is always room between the skulls. */
+    @Test
+    void theSkullsNeverOverlap() {
+        List<Location> players = List.of(new Location(null, 5, 1, 0), new Location(null, 6, 0, 1), new Location(null, -8, 0, 3));
+        for (int seed = 0; seed < 50; seed++) {
+            List<Location> places = Blasts.apart(players, middle, 16, 3.5, 5, new Random(seed));
+            assertEquals(5, places.size());
+            for (Location player : players) {
+                assertTrue(places.stream().anyMatch(place -> Blasts.Area.circle(place, 3.5).hits(player.getX() - place.getX(), player.getZ() - place.getZ())));
+            }
+            for (Location place : places) {
+                assertEquals(0, place.getY());
+                for (Location other : places) assertTrue(place == other || Math.hypot(place.getX() - other.getX(), place.getZ() - other.getZ()) >= 7);
+            }
+        }
+    }
+
+    @Test
+    void theRingClosesBeforeTheBlow() {
+        assertTrue(DodgeCue.radius(DodgeCue.TICKS) > 5);
+        assertEquals(DodgeCue.radius(0), DodgeCue.radius(6));
+        // The last beat is the first moment at which a roll lasts long enough.
+        assertEquals(0, DodgeCue.NOW % DodgeCue.BEAT);
+        assertTrue(DodgeCue.isNow(DodgeCue.NOW) && !DodgeCue.isNow(DodgeCue.NOW + 1));
     }
 
     @Test
@@ -119,7 +166,7 @@ class GildedBossTest {
             List<GildedMoves.Power> powers = round.powers();
             assertEquals(2, powers.stream().distinct().count());
             assertTrue(powers.stream().anyMatch(GildedMoves.Power::isGreat));
-            // One sends the group apart while the other calls it together.
+            // Both send the players away from where they stand.
             assertFalse(powers.contains(GildedMoves.Power.SEAL) && powers.contains(GildedMoves.Power.BURDEN));
         }
         assertEquals(GildedMoves.ROUNDS.size(), GildedMoves.ROUNDS.stream().map(GildedMoves.Round::powers).distinct().count());

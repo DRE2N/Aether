@@ -9,6 +9,7 @@ import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -114,16 +115,23 @@ final class Pillars {
         List<Player> hidden = new ArrayList<>();
         List<Pillar> used = new ArrayList<>();
         for (Player player : players) {
-            double x = player.getLocation().getX() - middle.getX(), z = player.getLocation().getZ() - middle.getZ();
-            for (Pillar pillar : pillars) {
-                if (!pillar.stands() || !hides(pillar.x, pillar.z, x, z)) continue;
-                hidden.add(player);
-                if (!used.contains(pillar)) used.add(pillar);
-                break;
-            }
+            Pillar pillar = coverOf(player);
+            if (pillar == null) continue;
+            hidden.add(player);
+            if (!used.contains(pillar)) used.add(pillar);
         }
         used.forEach(this::shatter);
         return hidden;
+    }
+
+    /** @return whether that player would be hidden if the light came now */
+    boolean covers(@NotNull Player player) {
+        return coverOf(player) != null;
+    }
+
+    private @Nullable Pillar coverOf(Player player) {
+        double x = player.getLocation().getX() - middle.getX(), z = player.getLocation().getZ() - middle.getZ();
+        return pillars.stream().filter(pillar -> pillar.stands() && hides(pillar.x, pillar.z, x, z)).findFirst().orElse(null);
     }
 
     /** @return whether a pillar keeps light from the middle away from a place, both seen from the middle */

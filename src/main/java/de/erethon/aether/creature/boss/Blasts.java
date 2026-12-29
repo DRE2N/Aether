@@ -15,10 +15,12 @@ import java.util.Collection;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.random.RandomGenerator;
 
 /**
  * Magic of a boss on the ground: areas that fill and then strike, that hang on a player, or that burn for a while. The
- * area warns in the colour that every player has chosen for danger. The light above it is always golden.
+ * area warns in the colour that every player has chosen for danger, unless nobody survives it. The light above it is
+ * golden.
  */
 final class Blasts {
 
@@ -85,6 +87,7 @@ final class Blasts {
     private static final class Blast {
 
         private final LivingEntity caster;
+        private final TelegraphStyle style;
         private final TelegraphVolume light;
         private final @Nullable Player carrier;
         private final BiConsumer<Location, List<Player>> landed;
@@ -94,15 +97,16 @@ final class Blasts {
         private @Nullable Telegraph shine;
         private int left;
 
-        private Blast(LivingEntity caster, Area area, TelegraphVolume light, @Nullable Player carrier, int ticks, boolean burns, BiConsumer<Location, List<Player>> landed) {
+        private Blast(LivingEntity caster, Area area, TelegraphStyle style, TelegraphVolume light, @Nullable Player carrier, int ticks, boolean burns, BiConsumer<Location, List<Player>> landed) {
             this.caster = caster;
             this.area = area;
+            this.style = style;
             this.light = light;
             this.carrier = carrier;
             this.burns = burns;
             this.landed = landed;
             left = ticks;
-            Telegraph telegraph = area.mark().by(caster).style(TelegraphStyle.PYRE);
+            Telegraph telegraph = area.mark().by(caster).style(style);
             if (burns) telegraph.volume(light).lasting(ticks);
             else telegraph.timer().charge(ticks);
             if (carrier != null) telegraph.follow(carrier);
@@ -131,7 +135,7 @@ final class Blasts {
         }
 
         private void shine() {
-            shine = area.mark().by(caster).aura().style(TelegraphStyle.PYRE).volume(light).charge(LIGHT_AHEAD).lasting(LIGHT_TICKS);
+            shine = area.mark().by(caster).aura().style(style).volume(light).charge(LIGHT_AHEAD).lasting(LIGHT_TICKS);
             if (carrier != null) shine.follow(carrier);
             shine.show();
         }
@@ -150,17 +154,45 @@ final class Blasts {
 
     /** @param landed gets everybody inside at the moment it strikes */
     void strike(@NotNull LivingEntity caster, @NotNull Area area, int ticks, @NotNull TelegraphVolume light, @NotNull Consumer<List<Player>> landed) {
-        blasts.add(new Blast(caster, area, light, null, ticks, false, (place, hit) -> landed.accept(hit)));
+        blasts.add(new Blast(caster, area, TelegraphStyle.PYRE, light, null, ticks, false, (place, hit) -> landed.accept(hit)));
+    }
+
+    /** The same for a circle that nobody survives, with a skull on it. */
+    void kill(@NotNull LivingEntity caster, @NotNull Location middle, double radius, int ticks, @NotNull TelegraphVolume light, @NotNull Consumer<List<Player>> landed) {
+        blasts.add(new Blast(caster, Area.circle(middle, radius), TelegraphStyle.DOOM, light, null, ticks, false, (place, hit) -> landed.accept(hit)));
+    }
+
+    /**
+     * Places for circles that never overlap, so that there is always a way out between them: below the players first, then
+     * anywhere around the middle until there are enough.
+     */
+    static @NotNull List<Location> apart(@NotNull List<Location> players, @NotNull Location middle, double reach, double radius, int count, @NotNull RandomGenerator random) {
+        List<Location> places = new ArrayList<>();
+        for (Location player : players) {
+            Location place = player.clone();
+            place.setY(middle.getY());
+            if (isFree(place, places, 2 * radius)) places.add(place);
+        }
+        for (int tries = 0; places.size() < count && tries < 200; tries++) {
+            Vector way = new Vector(1, 0, 0).rotateAroundY(random.nextDouble(2 * Math.PI));
+            Location place = middle.clone().add(way.multiply(reach * Math.sqrt(random.nextDouble())));
+            if (isFree(place, places, 2 * radius)) places.add(place);
+        }
+        return places;
+    }
+
+    private static boolean isFree(Location place, List<Location> places, double distance) {
+        return places.stream().allMatch(other -> Math.hypot(place.getX() - other.getX(), place.getZ() - other.getZ()) >= distance);
     }
 
     /** A circle that stays with a player until it strikes. It is gone if they fall before. */
     void carry(@NotNull LivingEntity caster, @NotNull Player carrier, double radius, int ticks, @NotNull TelegraphVolume light, @NotNull BiConsumer<Location, List<Player>> landed) {
-        blasts.add(new Blast(caster, Area.circle(carrier.getLocation(), radius), light, carrier, ticks, false, landed));
+        blasts.add(new Blast(caster, Area.circle(carrier.getLocation(), radius), TelegraphStyle.PYRE, light, carrier, ticks, false, landed));
     }
 
     /** @param burning gets everybody inside twice a second */
     void burn(@NotNull LivingEntity caster, @NotNull Area area, int ticks, @NotNull Consumer<List<Player>> burning) {
-        blasts.add(new Blast(caster, area, TelegraphVolume.FLAMES, null, ticks, true, (place, hit) -> burning.accept(hit)));
+        blasts.add(new Blast(caster, area, TelegraphStyle.PYRE, TelegraphVolume.FLAMES, null, ticks, true, (place, hit) -> burning.accept(hit)));
     }
 
     /** To be called every tick with everybody who takes part. */

@@ -25,11 +25,6 @@ public record Strike(int tick, Shape shape, double reach, double size, double ah
         return new Strike(tick, Shape.BEHIND, reach, degrees, 0, damage, 0.5);
     }
 
-    /** A line that begins behind it, for a lunge that takes along whoever it passes. */
-    public static Strike lunge(int tick, double behind, double reach, double width, double damage) {
-        return new Strike(tick, Shape.LINE, reach, width, -behind, damage, 0.7);
-    }
-
     public static Strike line(int tick, double reach, double width, double damage) {
         return new Strike(tick, Shape.LINE, reach, width, 0, damage, 0.7);
     }

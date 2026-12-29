@@ -723,5 +723,17 @@ up to four participants. The bar is visible to nearby players who can see and
 interact with that encounter instance. A solo boss can use a shorter window or
 lower bar budget; group encounters can demand coordinated control.
 
+Bosses whose class is an `ActionBoss`, such as the Gilded, fight with moves of
+their model. `boss.blowWarnings` marks where a blow is about to land:
+
+```yaml
+boss:
+  blowWarnings: charged # none (default), charged or all
+```
+
+`charged` only marks heavy blows and moves that the boss charges up. The mark
+turns with the boss while it aims and stays where it is once the boss has
+committed. Other mobs ignore this setting. Hermes has it on the Boss page.
+
 
 
