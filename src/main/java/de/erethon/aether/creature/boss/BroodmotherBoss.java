@@ -12,8 +12,10 @@ import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.Level;
 import org.bukkit.Bukkit;
 import org.bukkit.FluidCollisionMode;
@@ -40,7 +42,7 @@ import static de.erethon.aether.creature.boss.BroodMoves.*;
 /**
  * The Broodmother, a huge spider that fights in her nest, and the nest fights with her: eggs ripen, poison takes away the
  * ground and webs the sight. Her abdomen tells what she is about to do. She climbs a wall three times and throws herself
- * on somebody, which nobody can prevent. That breaks rocks out of the ceiling, and these are the only cover when she spins
+ * on one after the other, which nobody can prevent. That breaks rocks out of the ceiling, and these are the only cover when she spins
  * and shoots spikes in all directions. She has one body and one bar, but every part of the fight is denser than the last.
  */
 public class BroodmotherBoss extends ActionBoss {
@@ -83,7 +85,6 @@ public class BroodmotherBoss extends ActionBoss {
     private static final int FIELD_TICKS = 280;
     private static final double FIELD_RADIUS = 3;
     private static final int FIELD_COUNT = 3;
-    private static final int LAYS_AT = 20;
     private static final int FIRST_CLUTCH = 160;
     /** Somebody this close to her middle stands below her. */
     private static final double BELOW = 1.9;
@@ -96,17 +97,16 @@ public class BroodmotherBoss extends ActionBoss {
     private static final double HANG = 11;
     private static final double SLAM_RADIUS = 7;
     private static final double SLAM_DAMAGE = 0.8;
-    private static final double SHOCK_RADIUS = 11;
-    private static final double SHOCK_DAMAGE = 0.15;
     /** Her feet must not end up in a wall. */
     private static final double SLAM_REACH = 14.5;
     /** The circle follows somebody, and then it stays where it is. */
-    private static final int SLAM_FOLLOWS = 44;
-    private static final int SLAM_STAYS = 40;
-    private static final int SECOND_FOLLOWS = 32;
-    private static final int SECOND_STAYS = 30;
-    private static final int HUNTS_FROM = 36;
-    private static final int HUNTS_AGAIN_FROM = 6;
+    private static final int SLAM_FOLLOWS = 16;
+    private static final int SLAM_STAYS = 30;
+    private static final int NEXT_FOLLOWS = 14;
+    private static final int NEXT_STAYS = 28;
+    /** Chosen so that she jumps as soon as she is on the wall. */
+    private static final int HUNTS_FROM = CLIMB - (SLAM_FOLLOWS + SLAM_STAYS - LEAP);
+    private static final int HUNTS_AGAIN_FROM = BOUND - (NEXT_FOLLOWS + NEXT_STAYS - LEAP);
     private static final double LEAP_ARCH = 3;
     private static final double BOUND_ARCH = 2;
     private static final int PUDDLE_TICKS = 160;
@@ -120,7 +120,8 @@ public class BroodmotherBoss extends ActionBoss {
     private static final int SPIKES_PER_WAVE = 22;
     /** Blocks per tick. */
     private static final double SPIKE_SPEED = 2.4;
-    private static final double ASIDE = 6;
+    /** What spells and arrows can hit. Her body is that high above the ground, and between her legs players may stand. */
+    private static final EntityDimensions BODY = EntityDimensions.scalable(3.6f, 5.2f);
 
     private record Later(int at, Runnable what) {
     }
@@ -135,7 +136,7 @@ public class BroodmotherBoss extends ActionBoss {
         abstract void close();
     }
 
-    private enum Kind { SLAM, SLAM_TWICE, SLAM_AND_BURST, WHIRL, WHIRL_TWICE }
+    private enum Kind { SLAM, SLAM_LONGER, SLAM_AND_BURST, WHIRL, WHIRL_TWICE }
 
     private final BroodSettings settings;
     private final Blasts blasts = new Blasts();
@@ -176,7 +177,7 @@ public class BroodmotherBoss extends ActionBoss {
     @Override
     public void addToWorld() {
         super.addToWorld();
-        boulders = new Boulders(home());
+        boulders = new Boulders();
         webs = new Webs(getBukkitLivingEntity(), effects, settings);
         brood = new Brood(this, settings);
         later(RISE_TICKS / 2, () -> sound(ROAR, 3, 0.6f));
@@ -185,6 +186,11 @@ public class BroodmotherBoss extends ActionBoss {
     @Override
     protected int riseTicks() {
         return RISE_TICKS;
+    }
+
+    @Override
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        return BODY;
     }
 
     @Override
@@ -234,7 +240,11 @@ public class BroodmotherBoss extends ActionBoss {
         } else if (!isInScene() && !isBreakbarBroken()) {
             webIn--;
             fieldsIn--;
-            clutchIn--;
+        }
+        // New ones come all the time, whatever she does.
+        if (--clutchIn <= 0) {
+            clutchIn = settings.clutchTicks();
+            brood.lay(clutch(getCurrentPhase()));
         }
         showOmen();
     }
@@ -245,7 +255,6 @@ public class BroodmotherBoss extends ActionBoss {
     protected @Nullable String nextMove(double distance) {
         if (!waiting.isEmpty()) return null;
         if (isRested("stomp") && players.stream().anyMatch(this::isBelow)) return "stomp";
-        if (clutchIn <= 0 && brood.hasRoom()) return "call";
         if (webIn <= 0) return "web";
         return fieldsIn <= 0 && getCurrentPhase() >= FIELDS ? "venom" : null;
     }
@@ -272,12 +281,6 @@ public class BroodmotherBoss extends ActionBoss {
             }
             case "venom" -> {
                 if (frame == 0) spray();
-            }
-            case "call" -> {
-                if (frame == 8) sound(HISS, 3, 0.7f);
-                if (frame != LAYS_AT) return;
-                clutchIn = settings.clutchTicks();
-                brood.lay(clutch(getCurrentPhase()));
             }
             default -> { }
         }
@@ -388,9 +391,9 @@ public class BroodmotherBoss extends ActionBoss {
         standBy();
         current = kind;
         great = switch (kind) {
-            case SLAM -> new Slam(false, false);
-            case SLAM_TWICE -> new Slam(true, false);
-            case SLAM_AND_BURST -> new Slam(false, true);
+            case SLAM -> new Slam(jumps(1), false);
+            case SLAM_LONGER -> new Slam(jumps(3), false);
+            case SLAM_AND_BURST -> new Slam(jumps(FRENZY), true);
             case WHIRL -> new Whirl(false);
             case WHIRL_TWICE -> new Whirl(true);
         };
@@ -472,14 +475,14 @@ public class BroodmotherBoss extends ActionBoss {
     }
 
     /**
-     * She climbs a wall, chooses somebody and throws herself on them. The circle can be led: whoever it follows can bring it
-     * to a clutch of eggs.
+     * She climbs a wall, chooses somebody and throws herself on them, and then the same from the next wall. The circle can be
+     * led: whoever it follows can bring it to a clutch of eggs.
      */
     private final class Slam extends Great {
 
         private enum Stage { RUN, CLIMB, HANG, LEAP, BOUND }
 
-        private final boolean twice;
+        private final int jumps;
         private final boolean bursts;
         private final Run run;
         private Stage stage = Stage.RUN;
@@ -499,8 +502,8 @@ public class BroodmotherBoss extends ActionBoss {
         private int total;
         private int landings;
 
-        private Slam(boolean twice, boolean bursts) {
-            this.twice = twice;
+        private Slam(int jumps, boolean bursts) {
+            this.jumps = jumps;
             this.bursts = bursts;
             // The way to the walls has to be free.
             boulders.breakAll();
@@ -565,15 +568,22 @@ public class BroodmotherBoss extends ActionBoss {
             place(place);
             if (tick % 5 == 0) sound(STEPS, 2.5f, 0.4f);
             if (tick == HUNTS_FROM) choose(SLAM_FOLLOWS, SLAM_STAYS);
-            if (tick >= CLIMB) enter(Stage.HANG, "hang", 3);
+            if (tick >= CLIMB && landsIn != LEAP) enter(Stage.HANG, "hang", 3);
         }
 
         private void choose(int follows, int stays) {
             this.stays = stays;
             total = landsIn = follows + stays;
-            victim = players.get(ThreadLocalRandom.current().nextInt(players.size()));
+            victim = anybody(victim);
             target = reachable(victim);
             mark = Telegraph.circle(target, SLAM_RADIUS).by(getBukkitLivingEntity()).style(TelegraphStyle.QUAKE).volume(TelegraphVolume.ROCKS).timer().charge(total).show();
+        }
+
+        /** Somebody else than the last time, if there is anybody else. */
+        private Player anybody(@Nullable Player last) {
+            List<Player> others = players.stream().filter(player -> player != last).toList();
+            List<Player> possible = others.isEmpty() ? players : others;
+            return possible.get(ThreadLocalRandom.current().nextInt(possible.size()));
         }
 
         /** Where she would land if she wanted to hit that player. */
@@ -586,13 +596,12 @@ public class BroodmotherBoss extends ActionBoss {
         private void hunt() {
             landsIn--;
             if (landsIn >= stays) {
-                if (!players.contains(victim)) victim = players.get(ThreadLocalRandom.current().nextInt(players.size()));
+                if (!players.contains(victim)) victim = anybody(victim);
                 target = reachable(victim);
                 mark.move(target);
             }
             if (landsIn == stays) sound(ROAR, 3, 1.1f);
-            boolean last = !twice || landings == 1;
-            if (last && !bursts && landsIn == ROCK_WARNING / 2) dropRocks(ROCK_WARNING / 2);
+            if (landings == jumps - 1 && !bursts && landsIn == ROCK_WARNING / 2) dropRocks(ROCK_WARNING / 2, target);
         }
 
         private void leap() {
@@ -619,7 +628,7 @@ public class BroodmotherBoss extends ActionBoss {
             place(target);
             mark = null;
             impact();
-            if (twice && landings == 1) {
+            if (landings < jumps) {
                 int next = wall;
                 for (int i = 0; i < WALLS.size(); i++) {
                     if (i != wall && (next == wall || at(home(), WALLS.get(i), NEST).distanceSquared(target) < at(home(), WALLS.get(next), NEST).distanceSquared(target))) next = i;
@@ -639,27 +648,28 @@ public class BroodmotherBoss extends ActionBoss {
             sound(EXPLOSION, 3, 0.6f);
             dust(target, 260, 4);
             target.getWorld().spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, target.clone().add(0, 0.4, 0), 40, 4, 0.2, 4, 0.03);
-            Telegraph.circle(target, SHOCK_RADIUS).by(getBukkitLivingEntity()).aura().style(TelegraphStyle.QUAKE).volume(TelegraphVolume.WAVE).strike(12).show();
+            Telegraph.circle(target, SLAM_RADIUS).by(getBukkitLivingEntity()).aura().style(TelegraphStyle.QUAKE).volume(TelegraphVolume.WAVE).strike(12).show();
             for (Player player : players) {
                 Location place = player.getLocation();
-                double away = Math.hypot(place.getX() - target.getX(), place.getZ() - target.getZ());
-                // Everybody feels it.
-                player.sendHurtAnimation(ThreadLocalRandom.current().nextInt(360));
-                if (Math.abs(place.getY() - target.getY()) > 3 || away > SHOCK_RADIUS) continue;
-                hurt(player, away <= SLAM_RADIUS + 0.3 ? SLAM_DAMAGE : SHOCK_DAMAGE, away <= SLAM_RADIUS + 0.3 ? 1 : 0.5);
+                // Exactly as far as the circle, so that nobody is hit who stands outside of it.
+                boolean inside = Math.hypot(place.getX() - target.getX(), place.getZ() - target.getZ()) <= SLAM_RADIUS;
+                if (inside && Math.abs(place.getY() - target.getY()) <= 3) hurt(player, SLAM_DAMAGE, 1);
             }
             for (Location egg : brood.crush(target, SLAM_RADIUS)) puddle(Blasts.Area.circle(egg, PUDDLE_RADIUS), PUDDLE_TICKS);
         }
 
-        /** Back up to the next wall. */
+        /** Backwards up to the next wall, so that she arrives with her head down and can jump at once. */
         private void bound() {
-            if (tick <= BOUND_OFF) face(turned(yaw, wallYaw, (double) tick / BOUND_OFF));
+            if (tick <= BOUND_OFF) face(turned(yaw, wallYaw + 180, (double) tick / BOUND_OFF));
             else {
                 if (tick == BOUND_OFF + 1) sound(JUMP, 3, 0.7f);
-                place(between(from, hang, Math.min(1, (double) (tick - BOUND_OFF) / BOUND_FLIGHT), BOUND_ARCH));
+                double part = Math.min(1, (double) (tick - BOUND_OFF) / BOUND_FLIGHT);
+                // The animation takes this back as well.
+                face((float) (wallYaw + 180 * (1 - part)));
+                place(between(from, hang, part, BOUND_ARCH));
             }
-            if (tick == HUNTS_AGAIN_FROM) choose(SECOND_FOLLOWS, SECOND_STAYS);
-            if (tick >= BOUND) enter(Stage.HANG, "hang", 3);
+            if (tick == HUNTS_AGAIN_FROM) choose(NEXT_FOLLOWS, NEXT_STAYS);
+            if (tick >= BOUND && landsIn != LEAP) enter(Stage.HANG, "hang", 3);
         }
 
         private void burst() {
@@ -682,26 +692,26 @@ public class BroodmotherBoss extends ActionBoss {
         }
     }
 
-    /** Four rocks, each with a mark of its own. */
-    private void dropRocks(int warning) {
-        List<Location> places = boulders.places();
-        for (int i = 0; i < places.size(); i++) {
-            int ticks = warning + (i + 1) * ROCK_GAP;
-            boulders.drop(i, ticks);
-            blasts.strike(getBukkitLivingEntity(), Blasts.Area.circle(places.get(i), Boulders.IMPACT), TelegraphStyle.QUAKE, ticks, TelegraphVolume.NONE, hit -> hit.forEach(player -> hurt(player, ROCK_DAMAGE, 0.6)));
+    /** Rocks of all sizes anywhere in the nest, each with a mark of its own. */
+    private void dropRocks(int warning, Location her) {
+        int ticks = warning;
+        for (Rock rock : rocks(home(), her, ThreadLocalRandom.current())) {
+            ticks += ROCK_GAP;
+            boulders.drop(rock, ticks);
+            blasts.strike(getBukkitLivingEntity(), Blasts.Area.circle(rock.place(), rock.size().impact()), TelegraphStyle.QUAKE, ticks, TelegraphVolume.NONE, hit -> hit.forEach(player -> hurt(player, ROCK_DAMAGE, 0.6)));
         }
     }
 
     /**
      * She spins in the middle and shoots spikes in all directions. Only rocks help, and those that helped break afterwards.
-     * The second time she jumps aside after the first spikes, so that everybody has to find another side.
+     * The second time she jumps aside after the first spikes, so that everybody has to find another side. Nothing on the
+     * ground tells where it is safe, because everybody should watch her.
      */
     private final class Whirl extends Great {
 
         private enum Stage { ROCKS, RUN, SPIN, HOP }
 
         private final boolean twice;
-        private final List<Telegraph> marks = new ArrayList<>();
         private Stage stage;
         private @Nullable Run run;
         private int tick;
@@ -718,7 +728,7 @@ public class BroodmotherBoss extends ActionBoss {
             if (boulders.standing().isEmpty()) {
                 // They are missing if somebody tests this part, and without them nobody could survive.
                 stage = Stage.ROCKS;
-                dropRocks(ROCK_WARNING);
+                dropRocks(ROCK_WARNING, getBukkitEntity().getLocation());
                 gesture("call", 4);
             } else go();
         }
@@ -727,33 +737,7 @@ public class BroodmotherBoss extends ActionBoss {
             stage = Stage.RUN;
             run = new Run(home());
             tick = 0;
-            mark(run.ticks + WHIRL_WIND);
-        }
-
-        private void mark(int ticks) {
-            closeMarks();
-            wait = ready = ticks;
-            int lasting = WAVES * WAVE_GAP;
-            marks.add(Telegraph.circle(middle, NEST + (middle.distance(home()))).by(getBukkitLivingEntity()).style(TelegraphStyle.NATURE).timer().charge(ticks).lasting(lasting).show());
-            for (Location rock : boulders.standing()) {
-                Vector way = rock.toVector().subtract(middle.toVector()).setY(0);
-                Vector flat = way.clone().normalize();
-                double length = length(rock, flat) - 2.2;
-                marks.add(Telegraph.lane(rock.clone().add(flat.multiply(2.2)), way, length, 2 * Boulders.HALF_SHADOW + 0.8)
-                        .by(getBukkitLivingEntity()).aura().style(TelegraphStyle.BULWARK).charge(ticks).lasting(lasting).show());
-            }
-        }
-
-        /** How far it is from a rock to the edge of the nest. */
-        private double length(Location rock, Vector way) {
-            Vector place = rock.toVector().subtract(home().toVector()).setY(0);
-            double along = place.dot(way);
-            return Math.sqrt(Math.max(0, along * along - place.lengthSquared() + NEST * NEST)) - along;
-        }
-
-        private void closeMarks() {
-            marks.forEach(Telegraph::close);
-            marks.clear();
+            wait = ready = run.ticks + WHIRL_WIND;
         }
 
         @Override
@@ -762,7 +746,7 @@ public class BroodmotherBoss extends ActionBoss {
             if (wait > 0) wait--;
             switch (stage) {
                 case ROCKS -> {
-                    if (tick >= ROCK_WARNING + 5 * ROCK_GAP) go();
+                    if (tick >= ROCK_WARNING + 6 * ROCK_GAP) go();
                 }
                 case RUN -> {
                     if (run.tick()) spin("whirl", WHIRL_WIND, 4);
@@ -795,16 +779,14 @@ public class BroodmotherBoss extends ActionBoss {
             int since = tick - wind;
             if (since >= 0 && since % WAVE_GAP == 0 && since / WAVE_GAP < WAVES) wave(since / WAVE_GAP);
             if (since < WAVES * WAVE_GAP) return false;
-            closeMarks();
             if (twice && spins++ == 0) {
                 stage = Stage.HOP;
                 tick = 0;
                 from = getBukkitEntity().getLocation();
-                // Between two rocks, so that all of them stay useful.
-                middle = at(home(), 90 * ThreadLocalRandom.current().nextInt(4), ASIDE);
+                middle = aside(home(), boulders.standing(), ThreadLocalRandom.current());
                 gesture("hop", 3);
                 sound(JUMP, 2.5f, 0.9f);
-                mark(HOP + WHIRL_AGAIN_WIND);
+                wait = ready = HOP + WHIRL_AGAIN_WIND;
                 return false;
             }
             boulders.breakUsed();
@@ -832,7 +814,6 @@ public class BroodmotherBoss extends ActionBoss {
 
         @Override
         void close() {
-            closeMarks();
             hover(false);
         }
     }
@@ -902,14 +883,14 @@ public class BroodmotherBoss extends ActionBoss {
     }
 
     /**
-     * Knows "slam", "slam2" with two jumps, "slam3" after which her brood bursts, "whirl", "whirl2" with two salvos, "eggs",
-     * "hatch" and "rocks" besides her moves.
+     * Knows "slam", "slam2" with one more jump, "slam3" with the most of them, after which her brood bursts, "whirl",
+     * "whirl2" with two salvos, "eggs", "hatch" and "rocks" besides her moves.
      */
     @Override
     public boolean rehearse(@NotNull String part) {
         Kind kind = switch (part) {
             case "slam" -> Kind.SLAM;
-            case "slam2" -> Kind.SLAM_TWICE;
+            case "slam2" -> Kind.SLAM_LONGER;
             case "slam3" -> Kind.SLAM_AND_BURST;
             case "whirl" -> Kind.WHIRL;
             case "whirl2" -> Kind.WHIRL_TWICE;
@@ -920,7 +901,10 @@ public class BroodmotherBoss extends ActionBoss {
         if (helps) {
             if (part.equals("eggs")) brood.lay(clutch(getCurrentPhase()));
             else if (part.equals("hatch")) brood.hatch(home(), settings.hatchlings());
-            else dropRocks(ROCK_WARNING);
+            else {
+                boulders.breakAll();
+                dropRocks(ROCK_WARNING, getBukkitEntity().getLocation());
+            }
             return true;
         }
         stopEverything();
@@ -929,7 +913,7 @@ public class BroodmotherBoss extends ActionBoss {
         skipToPhase(switch (kind) {
             case SLAM -> 1;
             case WHIRL -> 2;
-            case SLAM_TWICE -> 3;
+            case SLAM_LONGER -> 3;
             case WHIRL_TWICE -> 4;
             case SLAM_AND_BURST -> FRENZY;
         });

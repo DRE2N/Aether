@@ -36,10 +36,10 @@ public record BroodSettings(int clutchTicks, int ripenTicks, double eggHealth, d
     private static final Map<String, Range> RANGES = new LinkedHashMap<>();
 
     static {
-        RANGES.put("boss.brood.clutchSeconds", new Range(25, 5, 300, false));
+        RANGES.put("boss.brood.clutchSeconds", new Range(7, 2, 300, false));
         RANGES.put("boss.brood.ripenSeconds", new Range(14, 3, 120, false));
-        RANGES.put("boss.brood.eggHealthPercent", new Range(0.6, 0.01, 20, false));
-        RANGES.put("boss.brood.hatchlingHealthPercent", new Range(0.25, 0.01, 20, false));
+        RANGES.put("boss.brood.eggHealthPercent", new Range(1, 0.01, 20, false));
+        RANGES.put("boss.brood.hatchlingHealthPercent", new Range(0.4, 0.01, 20, false));
         RANGES.put("boss.brood.hatchlings", new Range(3, 1, 6, true));
         RANGES.put("boss.brood.atMost", new Range(9, 1, 20, true));
         RANGES.put("boss.poison.seconds", new Range(6, 1, 30, false));

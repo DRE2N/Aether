@@ -5,6 +5,7 @@ import net.minecraft.world.entity.Entity;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -21,8 +22,11 @@ final class Brood {
 
     private final ActionBoss mother;
     private final BroodSettings settings;
-    /** With the number of the nest in which each of them lies. */
-    private final Map<BroodEgg, Integer> eggs = new LinkedHashMap<>();
+    /** A place for an egg in one of the nests. */
+    private record Spot(int nest, int number) {
+    }
+
+    private final Map<BroodEgg, Spot> eggs = new LinkedHashMap<>();
     private final List<Spiderling> hatched = new ArrayList<>();
 
     Brood(@NotNull ActionBoss mother, @NotNull BroodSettings settings) {
@@ -30,24 +34,29 @@ final class Brood {
         this.settings = settings;
     }
 
-    private List<Integer> freeNests() {
-        List<Integer> free = new ArrayList<>();
-        for (int nest = 0; nest < BroodMoves.CLUTCHES.size(); nest++) if (!eggs.containsValue(nest)) free.add(nest);
-        return free;
-    }
-
-    boolean hasRoom() {
-        return !freeNests().isEmpty();
+    /** A free place in the nest with the fewest eggs, or null if all of them are full. */
+    private @Nullable Spot free() {
+        List<Spot> free = new ArrayList<>();
+        int fewest = BroodMoves.EGGS_PER_CLUTCH;
+        for (int nest = 0; nest < BroodMoves.CLUTCHES.size(); nest++) {
+            int here = nest, count = (int) eggs.values().stream().filter(spot -> spot.nest == here).count();
+            if (count > fewest || count == BroodMoves.EGGS_PER_CLUTCH) continue;
+            if (count < fewest) free.clear();
+            fewest = count;
+            for (int number = 0; number < BroodMoves.EGGS_PER_CLUTCH; number++) if (!eggs.containsValue(new Spot(nest, number))) free.add(new Spot(nest, number));
+        }
+        return free.isEmpty() ? null : free.get(ThreadLocalRandom.current().nextInt(free.size()));
     }
 
     void lay(int count) {
-        List<Integer> free = freeNests();
-        if (free.isEmpty()) return;
-        int nest = free.get(ThreadLocalRandom.current().nextInt(free.size()));
-        Location middle = BroodMoves.at(mother.home(), BroodMoves.CLUTCHES.get(nest), BroodMoves.CLUTCH_RADIUS);
-        for (Location place : BroodMoves.eggs(middle, count)) {
+        for (int i = 0; i < count; i++) {
+            Spot spot = free();
+            if (spot == null) return;
+            Location place = BroodMoves.eggs(BroodMoves.at(mother.home(), BroodMoves.CLUTCHES.get(spot.nest), BroodMoves.CLUTCH_RADIUS)).get(spot.number);
             BroodEgg egg = mother.helper(EGG, BroodEgg.class, place, settings.eggHealth());
-            if (egg != null) eggs.put(egg, nest);
+            if (egg == null) return;
+            eggs.put(egg, spot);
+            egg.appear();
         }
     }
 

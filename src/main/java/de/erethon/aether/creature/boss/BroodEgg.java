@@ -31,6 +31,13 @@ public class BroodEgg extends FixedMob {
         super(data, world, overrideLevel);
     }
 
+    /** So that whoever looks elsewhere hears that there is a new one. */
+    void appear() {
+        Location place = getBukkitEntity().getLocation();
+        play(Sound.ENTITY_SLIME_SQUISH, 0.5f);
+        place.getWorld().spawnParticle(Particle.ITEM_SLIME, place.add(0, 0.5, 0), 20, 0.5, 0.3, 0.5, 0.1);
+    }
+
     /**
      * To be called every tick in which it ripens.
      *

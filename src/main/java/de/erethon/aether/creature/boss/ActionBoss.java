@@ -347,11 +347,16 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     }
 
     /**
-     * For testing: skips to a part of the fight, or begins one of the moves of the body it has now.
+     * For testing: skips to a part of the fight, begins one of the moves of the body it has now, or breaks its posture with
+     * "stagger".
      *
      * @return whether it knows that part or move
      */
     public boolean rehearse(@NotNull String part) {
+        if (part.equals("stagger")) {
+            breakBreakbar();
+            return true;
+        }
         if (form.moves().stream().noneMatch(known -> known.animation().equals(part))) return false;
         begin(part, 5);
         return true;
