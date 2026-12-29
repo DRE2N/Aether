@@ -1,13 +1,16 @@
 package de.erethon.aether.qxl.objectives;
 
+import de.erethon.aether.creature.AetherBaseMob;
 import de.erethon.aether.creature.NPCData;
 import de.erethon.aether.events.CreatureInteractEvent;
+import de.erethon.aether.qxl.QxlInstanceScope;
 import de.erethon.questsxl.common.doc.QLoadableDoc;
 import de.erethon.questsxl.common.doc.QParamDoc;
 import de.erethon.questsxl.common.script.QConfig;
 import de.erethon.questsxl.common.script.QTranslatable;
 import de.erethon.questsxl.component.objective.ActiveObjective;
 import de.erethon.questsxl.component.objective.QBaseObjective;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 
 @QLoadableDoc(
@@ -38,6 +41,13 @@ public class InteractMobObjective extends QBaseObjective<CreatureInteractEvent> 
         }
         var player = getRelevantPlayer(active, event.getPlayer());
         if (player != null && conditions(active.getHolder(), player)) checkCompletion(active, this, player);
+    }
+
+    @Override
+    protected boolean wantsClickOn(Entity entity) {
+        AetherBaseMob clicked = QxlInstanceScope.getAetherMob(entity);
+        return clicked != null && clicked.getData() != null && clicked.getData().getID().equalsIgnoreCase(mob)
+                && (tag == null || tag.equalsIgnoreCase(clicked.getMobTag()));
     }
 
     @Override

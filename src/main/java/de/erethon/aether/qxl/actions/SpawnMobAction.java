@@ -63,9 +63,9 @@ public class SpawnMobAction extends QBaseAction implements ComponentValidationCo
     @QParamDoc(name = "scale", description = "Event only: scale by the players at the event, with 10 as the baseline and 40 as the cap. none, amount (more adds), health (tougher boss) or both.", def = "none")
     String scale = "none";
 
-    @QParamDoc(name = "name", description = "Event only: a name for this one mob, which players also see from further away. Either plain or as en=...; de=...")
+    @QParamDoc(name = "name", description = "A name for this one mob, which players also see from further away. Either plain or as en=...; de=...")
     String name = null;
-    @QParamDoc(name = "size", description = "Event only: multiplies the size of the body, from 0.5 to 3", def = "1")
+    @QParamDoc(name = "size", description = "Multiplies the size of the body, from 0.5 to 3", def = "1")
     double size = 1;
     @QParamDoc(name = "optional", description = "Event only: the event goes on without a mob if there is no room for it. Not for mobs that an objective needs", def = "false")
     boolean optional = false;
@@ -215,6 +215,7 @@ public class SpawnMobAction extends QBaseAction implements ComponentValidationCo
         try {
             AetherBaseMob mob = QxlMobSpawner.create(npcData, point, overrideLevel);
             mob.setInstanceScope(instanceScope);
+            appear(mob);
             mob.addToWorld();
             if (mob.isRemoved()) return;
             if (tag != null) mob.setMobTag(tag);
