@@ -311,6 +311,7 @@ public abstract class AbstractAetherBoss extends ModelledMob {
         }
         if (bossBar != null && isBarShown()) {
             bossBar.update(barShare(), breakbarBroken, defianceShown ? breakbarShare() : BossHealthBar.NOTHING_TO_BREAK);
+            bossBar.effects(getBukkitLivingEntity().getEffects());
             for (Player player : getDamageParticipants()) {
                 bossBar.show(player);
                 bossBarViewers.add(player);
