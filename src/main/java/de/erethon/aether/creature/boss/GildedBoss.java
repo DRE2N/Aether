@@ -1,5 +1,6 @@
 package de.erethon.aether.creature.boss;
 
+import de.erethon.aether.combat.GildedSettings;
 import de.erethon.aether.creature.NPCData;
 import de.erethon.hecate.ui.BossHealthBar;
 import de.erethon.hecate.ui.OmenBar;
@@ -121,7 +122,6 @@ public class GildedBoss extends ActionBoss {
     private static final double SEAL_OWN_DAMAGE = 0.15;
     private static final double SEAL_BURN_RADIUS = 4.5;
     private static final int SEAL_BURN_TICKS = 400;
-    private static final int BURDEN_TICKS = 80;
     private static final double BURDEN_RADIUS = 3.5;
     /** At least that many, even if fewer players fight. */
     private static final int BURDENS = 5;
@@ -183,6 +183,7 @@ public class GildedBoss extends ActionBoss {
     private record Later(int at, Runnable what) {
     }
 
+    private final GildedSettings settings;
     private final Blasts blasts = new Blasts();
     private final List<Later> plans = new ArrayList<>();
     private final Map<Power, GildedCrystal> crystals = new EnumMap<>(Power.class);
@@ -230,6 +231,7 @@ public class GildedBoss extends ActionBoss {
 
     protected GildedBoss(EntityType<? extends Mob> type, Level world) {
         super(type, world);
+        settings = GildedSettings.of(null);
     }
 
     public GildedBoss(NPCData data, World world) {
@@ -238,6 +240,7 @@ public class GildedBoss extends ActionBoss {
 
     public GildedBoss(NPCData data, World world, Integer overrideLevel) {
         super(data, world, overrideLevel, STATUE);
+        settings = GildedSettings.of(data.getCfg());
         phaseThresholds = new double[]{FIRST_ENDS, SECOND_ENDS};
         postureShare = POSTURE / VITALITY;
     }
@@ -457,12 +460,12 @@ public class GildedBoss extends ActionBoss {
 
     /** Skulls that kill whoever stands on them, below the players and elsewhere in the hall. */
     private void burden() {
-        burden = BURDEN_TICKS;
+        burden = settings.skullTicks();
         List<Location> places = Blasts.apart(players.stream().map(Player::getLocation).toList(), home(), HALL - 2 * BURDEN_RADIUS, BURDEN_RADIUS, BURDENS, ThreadLocalRandom.current());
         for (Location place : places) {
-            blasts.kill(getBukkitLivingEntity(), place, BURDEN_RADIUS, BURDEN_TICKS, TelegraphVolume.PILLAR, hit -> hit.forEach(player -> hurt(player, BURDEN_DAMAGE, 0, PDamageType.PURE)));
+            blasts.kill(getBukkitLivingEntity(), place, BURDEN_RADIUS, settings.skullTicks(), TelegraphVolume.PILLAR, hit -> hit.forEach(player -> hurt(player, BURDEN_DAMAGE, 0, PDamageType.PURE)));
         }
-        later(BURDEN_TICKS, () -> sound(FALL_SOUND, 2.5f, 0.6f));
+        later(settings.skullTicks(), () -> sound(FALL_SOUND, 2.5f, 0.6f));
     }
 
     /** Always in the same order. Each of them wants something else: cover, strength or the right step. */
@@ -901,7 +904,7 @@ public class GildedBoss extends ActionBoss {
     private void showOmen() {
         for (Player player : players) tellOwn(player);
         if (rite != null) omen.show(Component.translatable("aether.gilded." + rite.name().toLowerCase(Locale.ROOT)), mood(rite), (double) riteLeft / ticks(rite));
-        else if (burden > 0) omen.show(Component.translatable("aether.gilded.burden"), OmenBar.Mood.DEADLY, (double) burden / BURDEN_TICKS);
+        else if (burden > 0) omen.show(Component.translatable("aether.gilded.burden"), OmenBar.Mood.DEADLY, (double) burden / settings.skullTicks());
         else if (held != null) omen.show(Component.translatable("aether.gilded.grip", held.name()), OmenBar.Mood.DANGER, (double) gripLeft / GRIP_TICKS);
         else if (grounded) omen.show(Component.translatable("aether.gilded.grounded"), OmenBar.Mood.CHANCE, (double) groundLeft / GROUND_TICKS);
         else if (lying > 0) omen.show(Component.translatable("aether.gilded.fallen"), OmenBar.Mood.CHANCE, (double) lying / SUN.staggerTicks());

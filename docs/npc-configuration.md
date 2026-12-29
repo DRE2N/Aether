@@ -735,6 +735,15 @@ boss:
 turns with the boss while it aims and stays where it is once the boss has
 committed. Other mobs ignore this setting. Hermes has it on the Boss page.
 
+The Gilded (`class: de.erethon.aether.creature.boss.GildedBoss`) also reads this.
+The value here is the default:
+
+```yaml
+boss:
+  skulls:
+    seconds: 4                  # 1 to 20, until the skulls on the ground kill
+```
+
 The Broodmother (`class: de.erethon.aether.creature.boss.BroodmotherBoss`) also
 reads these. The values here are the defaults:
 
