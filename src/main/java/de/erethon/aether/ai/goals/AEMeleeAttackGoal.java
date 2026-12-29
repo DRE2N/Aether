@@ -1,5 +1,7 @@
 package de.erethon.aether.ai.goals;
 
+import de.erethon.aether.ai.tactics.Cues;
+import de.erethon.aether.ai.tactics.MobTactics;
 import de.erethon.aether.creature.AetherBaseMob;
 import de.erethon.aether.creature.ModelledMob;
 import de.erethon.aether.creature.PlayerCombatTracker;
@@ -13,7 +15,6 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.phys.Vec3;
-import org.bukkit.Particle;
 import org.bukkit.Sound;
 
 import java.util.EnumSet;
@@ -48,6 +49,7 @@ public class AEMeleeAttackGoal extends Goal {
     public boolean canUse() {
         LivingEntity target = mob.getTarget();
         return target != null && target.isAlive() && mob.canAttack(target)
+                && (!(mob instanceof AetherBaseMob waiting) || !waiting.getTactics().isOutOfReach() && !waiting.getTactics().isManeuvering())
                 && (!(mob instanceof AetherBaseMob base) || !base.shouldSuppressCombatGoalsFromBehavior())
                 && (followsUnseenTarget() || mob.getSensing().hasLineOfSight(target));
     }
@@ -122,7 +124,8 @@ public class AEMeleeAttackGoal extends Goal {
 
     /** The mobs of an encounter always know where their opponents are. */
     private boolean followsUnseenTarget() {
-        return followingTargetEvenIfNotSeen || isEncounterMob();
+        return followingTargetEvenIfNotSeen || isEncounterMob() || mob instanceof AetherBaseMob base && base.getSquad() != null
+                && base.getTarget() != null && base.getSquad().hasSeenRecently(base.getTarget());
     }
 
     private boolean isEncounterMob() {
@@ -143,13 +146,15 @@ public class AEMeleeAttackGoal extends Goal {
         mob.lookAt(target, 180.0F, 180.0F);
         var entity = mob.getBukkitEntity();
         var cueLocation = entity.getLocation().add(0, mob.getEyeHeight() + 0.25, 0);
+        boolean seen = false;
         for (var viewer : entity.getTrackedBy()) {
             if (viewer.canSee(entity) && viewer.getLocation().distanceSquared(cueLocation) <= 24 * 24
                     && (!(mob instanceof AetherBaseMob base) || QxlInstanceScope.canInteract(base, viewer))) {
                 viewer.playSound(entity, Sound.ENTITY_PLAYER_ATTACK_NODAMAGE, 0.75F, 0.65F);
-                viewer.spawnParticle(Particle.CRIT, cueLocation, 4, 0.15, 0.1, 0.15, 0);
+                seen = true;
             }
         }
+        if (seen && mob instanceof AetherBaseMob base) Cues.flash(base);
         return true;
     }
 
@@ -162,6 +167,7 @@ public class AEMeleeAttackGoal extends Goal {
         if (inArc && mob.isWithinMeleeAttackRange(target) && mob.getSensing().hasLineOfSight(target)
                 && (!(mob instanceof AetherBaseMob base) || base.isValidCombatTarget(target))) {
             mob.doHurtTarget((ServerLevel) mob.level(), target);
+            if (mob instanceof AetherBaseMob base) base.getTactics().onStrike();
         } else if (mob instanceof ModelledMob modelledMob) {
             modelledMob.playAttackAnimation();
         }
@@ -181,6 +187,7 @@ public class AEMeleeAttackGoal extends Goal {
         var navigation = mob.getNavigation();
         Vec3 targetPosition = target.position();
         if (mob.tickCount < nextPathAttempt || (target == lastChaseTarget && !navigation.isDone()
+                && !(mob instanceof AetherBaseMob zigzagging && zigzagging.getTactics().isZigzagging())
                 && lastPathTarget != null && lastPathTarget.distanceToSqr(targetPosition) < 2.25)) {
             return;
         }
@@ -188,8 +195,15 @@ public class AEMeleeAttackGoal extends Goal {
         Vec3 direction = horizontalDirectionTo(target);
         double stopAt = Math.max(0.1, MeleeReachUtil.approximateMeleeReach(mob, target) - MeleeReachUtil.CHASE_INSET_BLOCKS);
         Vec3 approach = targetPosition.subtract(direction.scale(stopAt));
+        MobTactics tactics = mob instanceof AetherBaseMob base && base.usesTactics() ? base.getTactics() : null;
+        // The point in front of the target can be on the wrong side of a wall
+        if (tactics != null && tactics.isBlocked()) approach = targetPosition;
+        Vec3 detour = tactics == null ? null : tactics.detour(target);
+        if (detour != null) approach = detour;
         var path = navigation.createPath(approach.x, approach.y, approach.z, 0);
-        boolean accepted = path != null && navigation.moveTo(path, speedModifier);
+        // A detour says nothing about whether there is a way to the target
+        if (tactics != null && detour == null) tactics.watch(path, target);
+        boolean accepted = path != null && navigation.moveTo(path, tactics == null ? speedModifier : speedModifier * tactics.attackSpeed());
         if (accepted) {
             lastChaseTarget = target;
             lastPathTarget = targetPosition;

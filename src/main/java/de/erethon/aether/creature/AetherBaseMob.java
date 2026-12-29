@@ -21,6 +21,12 @@ import de.erethon.aether.ai.goals.RangedBowAttackGoal;
 import de.erethon.aether.ai.goals.RangedCrossbowAttackGoal;
 import de.erethon.aether.ai.goals.SharedNearestAttackableTargetGoal;
 import de.erethon.aether.ai.goals.TowardsHomeGoal;
+import de.erethon.aether.ai.tactics.FiringSpotGoal;
+import de.erethon.aether.ai.tactics.ManeuverGoal;
+import de.erethon.aether.ai.tactics.MobTactics;
+import de.erethon.aether.ai.tactics.OutOfReachGoal;
+import de.erethon.aether.ai.tactics.Squad;
+import de.erethon.aether.ai.tactics.TechniqueGoal;
 import de.erethon.aether.combat.BossBreakbar;
 import de.erethon.aether.combat.MobAttributeRange;
 import de.erethon.aether.combat.MobAttributeCurve;
@@ -174,6 +180,9 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
     private boolean isTalking = false;
     private boolean isChargingCrossbow = false;
     private ReturnHomeGoal returnHomeGoal;
+    private OutOfReachGoal outOfReachGoal;
+    private final MobTactics tactics = new MobTactics(this);
+    private @Nullable Squad squad;
     private boolean defaultEventHome;
     private @Nullable Vec3 eventCenter;
     private double eventRange;
@@ -226,6 +235,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         })) return false;
         eventOwner = event;
         eventRunId = event.getRunId();
+        Squad.ofEvent(eventRunId).add(this);
         return true;
     }
 
@@ -240,6 +250,42 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
 
     public boolean isEncounterMob() {
         return encounterMob;
+    }
+
+    /** The mobs this one fights together with, if any. */
+    public @Nullable Squad getSquad() {
+        return squad;
+    }
+
+    /** Use {@link Squad#add} instead. */
+    public void setSquad(@Nullable Squad squad) {
+        this.squad = squad;
+    }
+
+    public MobTactics getTactics() {
+        return tactics;
+    }
+
+    /** Bosses and the mobs of encounters fight as their encounter was made for. */
+    public boolean usesTactics() {
+        return !encounterMob && data != null && !data.hasBossBreakbar() && !(this instanceof AbstractAetherBoss)
+                && EncounterSpawnPlacement.isHostile(data);
+    }
+
+    /** Whether the mob turns against others on its own, unlike a peaceful one. */
+    public boolean looksForEnemies() {
+        return !targetSelector.getAvailableGoals().isEmpty();
+    }
+
+    /** Whether a place is in the area the mob fights in. */
+    public boolean mayGoTo(Vec3 position) {
+        if (shunsLightAt(position)) return false;
+        if (squad != null && squad.isAnchored() && hasHome()) return Squad.distanceToHome(this, position) <= Squad.maxChaseRange(this);
+        return returnHomeGoal == null || returnHomeGoal.canChaseTo(position);
+    }
+
+    public String describeOutOfReach() {
+        return outOfReachGoal == null ? "" : outOfReachGoal.describe();
     }
 
     public UUID getEventRunId() {
@@ -351,6 +397,8 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         if (getTarget() != null && !QxlInstanceScope.canInteract(this, getTarget())) {
             setCombatTarget(null, EntityTargetEvent.TargetReason.FORGOT_TARGET);
         }
+        if (squad != null) squad.tick();
+        tactics.tick();
         if (behaviorController != null && (bossBreakbar == null || !bossBreakbar.isBroken())) {
             behaviorController.tickBeforeGoals();
         }
@@ -550,6 +598,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
             }
         }
         float exposedAmount = bossBreakbar == null ? amount : amount * (float) bossBreakbar.damageMultiplier();
+        exposedAmount = tactics.guard(source, exposedAmount);
         PlayerHit previousHit = pendingHit;
         recordAppliedDamage(previousHit);
         pendingHit = source.getEntity() instanceof Player player ? new PlayerHit(player, characterId, getHealth()) : null;
@@ -560,6 +609,10 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         } finally {
             pendingHit = previousHit;
             if (previousHit != null) previousHit.health = getHealth();
+        }
+        if (hurt && exposedAmount > 0 && isAlive() && squad != null && source.getEntity() instanceof LivingEntity attacker
+                && !(attacker instanceof Player player && (player.isCreative() || player.isSpectator()))) {
+            squad.onHurt(this, attacker);
         }
         if (hurt && exposedAmount > 0 && isAlive() && source.getEntity() instanceof ServerPlayer player
                 && canAttack(player) && !player.isCreative() && !player.isSpectator()) {
@@ -841,7 +894,10 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         try {
             if (entityliving != null && (!isValidCombatTarget(entityliving)
                     || (returnHomeGoal != null && (returnHomeGoal.blocksTargeting()
-                    || !returnHomeGoal.canChaseTo(entityliving.position()))))) {
+                    || !returnHomeGoal.canChaseTo(entityliving.position())))
+                    || (squad != null && !squad.mayFight(this, entityliving, wasJustProvokedBy(entityliving)
+                    || reason == EntityTargetEvent.TargetReason.TARGET_ATTACKED_ENTITY
+                    || reason == EntityTargetEvent.TargetReason.TARGET_ATTACKED_NEARBY_ENTITY)))) {
                 return false;
             }
 
@@ -852,8 +908,13 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
                 return false;
             }
 
+            LivingEntity previousTarget = getTarget();
             boolean applied = super.setTarget(entityliving, reason);
             LivingEntity actualTarget = getTarget();
+            if (actualTarget != null && actualTarget != previousTarget) {
+                Squad.gather(this);
+                if (squad != null) squad.onTarget(this, actualTarget);
+            }
             tracker.updateTarget(this, actualTarget instanceof Player player ? player.getUUID() : null);
             if (applied && actualTarget != null && !skipPostTargetSideEffects) {
                 schedulePostTargetSideEffects(actualTarget);
@@ -1102,6 +1163,11 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         goalSelector.addGoal(-1, returnHomeGoal);
         goalSelector.addGoal(16, new TowardsHomeGoal(this, 1.2f));
         goalSelector.addGoal(-2, new LeaveBrazierLightGoal(this));
+        outOfReachGoal = new OutOfReachGoal(this);
+        goalSelector.addGoal(0, outOfReachGoal);
+        goalSelector.addGoal(0, new FiringSpotGoal(this));
+        goalSelector.addGoal(0, new ManeuverGoal(this));
+        goalSelector.addGoal(-1, new TechniqueGoal(this));
     }
 
     /** Hostile mobs in the open world shun burning braziers. Bosses and mobs of an event stay where they were placed. */
@@ -1153,6 +1219,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
             plugin.getCreatureManager().removeTaggedMob(mobTag, this);
         }
         CombatPerception.forget(getId());
+        if (squad != null) squad.remove(this);
         if (eventOwner != null) {
             eventOwner.forgetMob(getUUID());
             if (reason == RemovalReason.UNLOADED_TO_CHUNK && !dead) eventOwner.interruptRun(eventRunId);
@@ -1537,6 +1604,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
     /** Whether {@link #setTarget} would accept the target. A search that ignored this would never try the next one. */
     public boolean testSpellbookTeam(LivingEntity target, ServerLevel level) {
         return isValidCombatTarget(target) && hasRoomToEngage(target)
+                && (squad == null || squad.mayFight(this, target, wasJustProvokedBy(target)))
                 && (returnHomeGoal == null || !returnHomeGoal.blocksTargeting() && returnHomeGoal.canChaseTo(target.position()));
     }
 

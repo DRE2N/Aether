@@ -5,6 +5,7 @@ import de.erethon.aether.ai.behavior.BehaviorDefinition;
 import de.erethon.aether.ai.behavior.BehaviorLoader;
 import de.erethon.aether.ai.GoalLoader;
 import de.erethon.aether.ai.goals.AEPathfinderGoal;
+import de.erethon.aether.ai.tactics.FightingStyle;
 import de.erethon.aether.combat.MobAttributeRange;
 import de.erethon.aether.combat.MobLevelInfo;
 import de.erethon.aether.combat.MobLevelLoot;
@@ -50,6 +51,9 @@ import java.util.Random;
 import java.util.Set;
 
 public class NPCData {
+
+    public static final int MIN_CHASE_DISTANCE = 8;
+    public static final int MAX_CHASE_DISTANCE = 64;
 
     private static final Aether plugin = Aether.getInstance();
 
@@ -174,9 +178,21 @@ public class NPCData {
     }
 
     private boolean bossBreakbarEnabled;
+    private FightingStyle fightingStyle;
+    private Integer chaseDistance;
 
     public String getRank() {
         return cfg == null ? null : cfg.getString("rank", null);
+    }
+
+    /** How it fights together with others, or null if that follows from what it looks like. */
+    public FightingStyle getFightingStyle() {
+        return fightingStyle;
+    }
+
+    /** How far from its home it fights without conditions, or null for the usual distance. */
+    public Integer getChaseDistance() {
+        return chaseDistance;
     }
 
     /** The element this creature is weak to, or null. */
@@ -415,6 +431,11 @@ public class NPCData {
 
     public void load() {
         bossBreakbarEnabled = cfg.getBoolean("boss.breakbar.enabled", false);
+        fightingStyle = FightingStyle.byName(cfg.getString("fightingStyle"));
+        if (cfg.contains("fightingStyle") && fightingStyle == null) {
+            Aether.addException(ID, "Unknown fighting style " + cfg.getString("fightingStyle"), "Use beast, raider, soldier or mindless", null);
+        }
+        chaseDistance = cfg.isInt("chaseDistance") ? (Integer) Math.clamp(cfg.getInt("chaseDistance"), MIN_CHASE_DISTANCE, MAX_CHASE_DISTANCE) : null;
         Aether.getInstance().getLogger().fine("Loading npc " + ID);
         // Loading
         String classString = cfg.getString("class", "de.erethon.aether.creature.AetherBaseMob");

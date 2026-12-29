@@ -48,23 +48,28 @@ public final class LeaderTraits {
         boolean calls = traits.contains(CALLS_ARCHERS) && helper != null;
         boolean flees = traits.contains(FLEES_ONCE);
         if (!calls && !flees) return;
+        scope.repeating(watch(mob, flees, calls ? () -> call(event, mob, helper, level) : null), CHECK_TICKS, CHECK_TICKS);
+    }
+
+    /** @return what has to run regularly to notice that the mob is hurt */
+    public static Runnable watch(AetherBaseMob mob, boolean flees, @Nullable Runnable call) {
         FleeOnce flee = new FleeOnce(mob);
         if (flees) mob.getGoalSelector().addGoal(-4, flee);
-        boolean[] called = {!calls};
-        scope.repeating(() -> {
+        boolean[] called = {call == null};
+        return () -> {
             if (!mob.isAlive()) return;
             float health = mob.getHealth() / mob.getMaxHealth();
             if (!called[0] && health <= CALL_BELOW) {
                 called[0] = true;
-                call(event, mob, helper, level);
+                mob.level().getWorld().playSound(mob.getBukkitEntity().getLocation(), Sound.EVENT_RAID_HORN, 32, 1);
+                call.run();
             }
             if (flees && !flee.used && health <= FLEE_BELOW) flee.begin();
-        }, CHECK_TICKS, CHECK_TICKS);
+        };
     }
 
     private static void call(QEvent event, AetherBaseMob mob, NPCData helper, int level) {
         Location center = mob.getBukkitEntity().getLocation();
-        center.getWorld().playSound(center, Sound.EVENT_RAID_HORN, 32, 1);
         for (int i = 0; i < HELPERS; i++) {
             double angle = Math.random() * Math.PI * 2;
             Location point = center.clone().add(Math.cos(angle) * 6, 0, Math.sin(angle) * 6);

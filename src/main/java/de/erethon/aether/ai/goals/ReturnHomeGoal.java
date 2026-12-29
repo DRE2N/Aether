@@ -46,6 +46,7 @@ public final class ReturnHomeGoal extends Goal {
             return mob.getTarget() == null && mob.tickCount - lastTargetTick >= EVENT_IDLE_TICKS
                     && mob.distanceToSqr(home()) > (double) idleRadius * idleRadius;
         }
+        if (isSquadHome()) return mob.getSquad().isReturning(mob);
         int radius = Math.max(MIN_LEASH_RADIUS, mob.getHomeRadius() + CHASE_BUFFER);
         return mob.distanceToSqr(home()) > (double) radius * radius && !mob.isHomeLit();
     }
@@ -58,6 +59,7 @@ public final class ReturnHomeGoal extends Goal {
             int arrivalRadius = Math.clamp(mob.getHomeRadius() / 2, 1, 4);
             return mob.distanceToSqr(home()) > (double) arrivalRadius * arrivalRadius;
         }
+        if (isSquadHome()) return mob.getSquad().isReturning(mob);
         return !mob.isWithinHome() && mob.distanceToSqr(home()) > 4;
     }
 
@@ -120,7 +122,12 @@ public final class ReturnHomeGoal extends Goal {
             return !canChaseTo(mob.position()) || returning && leashed
                     && mob.distanceToSqr(home()) > (double) mob.getHomeRadius() * mob.getHomeRadius();
         }
-        return returning || canUse();
+        return isSquadHome() ? mob.getSquad().isReturning(mob) : returning || canUse();
+    }
+
+    /** The squad then decides when its members go home. */
+    private boolean isSquadHome() {
+        return mob.getSquad() != null && mob.getSquad().isAnchored();
     }
 
     /** Event mobs fight anywhere in the area of their event, and a bit beyond their home if that reaches further. */

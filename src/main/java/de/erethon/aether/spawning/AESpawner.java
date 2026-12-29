@@ -1,6 +1,7 @@
 package de.erethon.aether.spawning;
 
 import de.erethon.aether.Aether;
+import de.erethon.aether.ai.tactics.Squad;
 import de.erethon.aether.creature.AetherBaseMob;
 import de.erethon.aether.creature.CreatureManager;
 import de.erethon.aether.creature.NPCData;
@@ -58,6 +59,7 @@ public class AESpawner {
     private int maxLevel = -1;
 
     // Weighted mob selection
+    private final Map<String, Squad> squads = new HashMap<>();
     private final Map<String, Integer> weightedIds = new LinkedHashMap<>();
     private final Map<String, NPCData> npcCache = new HashMap<>();
     private final Set<String> entityIDs = new HashSet<>();
@@ -209,6 +211,7 @@ public class AESpawner {
         BlockPos bp = new BlockPos(centerLocation.getBlockX(), centerLocation.getBlockY(),
                 centerLocation.getBlockZ());
         activeNPC.setHomeTo(bp, radius);
+        squads.computeIfAbsent(String.valueOf(instanceScope), ignored -> new Squad(true)).add(activeNPC);
         activeNPC.persistenceRequired = false;
         activeNPC.persist = false;
         activeNPC.getGoalSelector().addGoal(7, new TowardsHomeGoal(activeNPC, 0.15));

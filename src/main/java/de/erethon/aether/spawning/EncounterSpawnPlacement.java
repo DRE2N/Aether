@@ -140,7 +140,7 @@ public final class EncounterSpawnPlacement {
                 || isRanged(data) || data.getGoals().stream().anyMatch(MeleeAttackGoal.class::isInstance));
     }
 
-    static boolean isRanged(NPCData data) {
+    public static boolean isRanged(NPCData data) {
         return data.getGoals().stream().anyMatch(goal ->
                 goal instanceof RangedBowAttackGoal || goal instanceof RangedCrossbowAttackGoal);
     }

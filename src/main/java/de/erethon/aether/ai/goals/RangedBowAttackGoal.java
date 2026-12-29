@@ -1,6 +1,7 @@
 package de.erethon.aether.ai.goals;
 
 import de.erethon.aether.ai.GoalClass;
+import de.erethon.aether.ai.tactics.ArcherGoal;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
 import de.erethon.aether.creature.AetherBaseMob;
@@ -17,7 +18,8 @@ public class RangedBowAttackGoal extends AEPathfinderGoal {
 
     @Override
     public Goal get(LivingEntity entity) {
-        return new AERangedBowAttackGoal((AetherBaseMob) entity, speedMod, attackIntervalMin, attackRadiusSquare);
+        AetherBaseMob mob = (AetherBaseMob) entity;
+        return new ArcherGoal(mob, new AERangedBowAttackGoal(mob, speedMod, attackIntervalMin, attackRadiusSquare), speedMod, attackIntervalMin, attackRadiusSquare);
     }
 
     @Override

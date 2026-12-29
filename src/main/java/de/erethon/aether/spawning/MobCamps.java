@@ -1,14 +1,20 @@
 package de.erethon.aether.spawning;
 
 import de.erethon.aether.Aether;
+import de.erethon.aether.ai.tactics.Squad;
+import de.erethon.aether.ai.tactics.Technique;
 import de.erethon.aether.creature.AetherBaseMob;
 import de.erethon.aether.creature.NPCData;
+import de.erethon.aether.qxl.LeaderTraits;
 import de.erethon.aether.qxl.QxlInstanceScope;
 import de.erethon.factions.Factions;
 import de.erethon.factions.region.PvERegion;
 import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RegionMode;
+import de.erethon.factions.region.living.LeaderTrait;
 import de.erethon.factions.region.living.LivingRegions;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -21,13 +27,20 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.craftbukkit.CraftWorld;
 import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -68,12 +81,28 @@ public final class MobCamps {
 
     private enum Ground { NATURAL, PLANT, WATER, BUILT }
 
+    private static final int LEADER_LEVEL = 3;
+    private static final double LEADER_CHANCE = 0.5;
+    private static final double LEADER_SIZE = 1.15;
+    private static final double LEADER_HEALTH = 1.3;
+    private static final int TECHNIQUE_LEVEL = 4;
+    private static final double TECHNIQUE_CHANCE = 0.75;
+    private static final int HELPER_LEVEL = 6;
+    private static final int HELPERS = 2;
+    /** Those who fight together well need less health, or every small fight would take long. */
+    private static final int TEAMWORK_LEVEL = 6;
+    private static final double TEAMWORK_HEALTH = 0.85;
+    private static final int COMPOSITION_ATTEMPTS = 12;
+    private static final NamespacedKey CAMP_STRENGTH = new NamespacedKey("aether", "camp_strength");
+
     private record Cell(ServerLevel level, int x, int z) {
     }
 
     private static final class Slot {
         private final NPCData data;
         private AetherBaseMob mob;
+        /** Null for everybody but the leader. */
+        private LeaderTrait trait;
 
         private Slot(NPCData data) {
             this.data = data;
@@ -86,6 +115,12 @@ public final class MobCamps {
         private int lookupAt;
         private int returnAt;
         private List<Slot> slots = List.of();
+        private final Squad squad = new Squad(true);
+        /** Archers that the leader called. They do not come back. */
+        private final List<AetherBaseMob> helpers = new ArrayList<>();
+        private NPCData helper;
+        private Runnable leaderCheck;
+        private boolean wantsTechnique;
 
         private boolean isEmpty() {
             return slots.stream().allMatch(slot -> slot.mob == null);
@@ -112,6 +147,7 @@ public final class MobCamps {
             for (Slot slot : camp.slots) {
                 if (slot.mob != null && !slot.mob.isRemoved()) slot.mob.discard();
             }
+            dismissHelpers(camp);
         }
         camps.clear();
     }
@@ -123,6 +159,22 @@ public final class MobCamps {
                 .filter(entry -> entry.getKey().level() == level && entry.getValue().center != null && !entry.getValue().slots.isEmpty())
                 .map(entry -> toLocation(level, entry.getValue().center))
                 .filter(place -> place.distanceSquared(location) <= distance * distance).toList();
+    }
+
+    /** The next camp of the same kind that is not fighting, for somebody who runs for help. */
+    public Squad helpFor(AetherBaseMob mob, double distance) {
+        return camps.values().stream().filter(camp -> camp.center != null && camp.squad != mob.getSquad() && !camp.isEmpty()
+                        && mob.position().closerThan(Vec3.atBottomCenterOf(camp.center), distance)
+                        && camp.squad.members().stream().allMatch(member -> member.getTarget() == null && member.level() == mob.level()
+                        && Objects.equals(member.getCombatFactionId(), mob.getCombatFactionId())))
+                .min(Comparator.comparingDouble(camp -> mob.position().distanceToSqr(Vec3.atBottomCenterOf(camp.center)))).map(camp -> camp.squad).orElse(null);
+    }
+
+    private static void dismissHelpers(Camp camp) {
+        for (AetherBaseMob helper : camp.helpers) {
+            if (!helper.isRemoved()) helper.discard();
+        }
+        camp.helpers.clear();
     }
 
     private void run() {
@@ -168,6 +220,10 @@ public final class MobCamps {
             nearest = Math.min(nearest, Math.sqrt(dx * dx + dz * dz));
         }
 
+        if (camp.leaderCheck != null) camp.leaderCheck.run();
+        camp.helpers.removeIf(helper -> !helper.isAlive() || helper.isRemoved());
+        if (nearest > KEEP_DISTANCE) dismissHelpers(camp);
+
         boolean fighting = false;
         for (Slot slot : camp.slots) {
             if (slot.mob == null) continue;
@@ -190,9 +246,20 @@ public final class MobCamps {
             // Someone may have built there in the meantime
             if (!hasRoom(cell.level(), camp.center.getX(), camp.center.getZ())) return false;
             camp.slots = chooseMobs(cell, camp.center);
+            camp.helper = camp.slots.stream().map(slot -> slot.data).filter(EncounterSpawnPlacement::isRanged).findFirst().orElse(null);
+            giveCharacter(cell.level(), camp);
         }
         for (Slot slot : camp.slots) {
-            if (slot.mob == null) slot.mob = spawn(cell.level(), camp.center, slot.data);
+            if (slot.mob != null) continue;
+            slot.mob = spawn(cell.level(), camp.center, slot.data);
+            if (slot.mob == null) continue;
+            camp.squad.add(slot.mob);
+            if (slot.trait != null) promote(cell.level(), camp, slot);
+            else if (slot.mob.getMobLevel() >= TEAMWORK_LEVEL && slot.mob.usesTactics()) strengthen(slot.mob, Attribute.MAX_HEALTH, TEAMWORK_HEALTH);
+        }
+        if (camp.wantsTechnique && !camp.squad.members().isEmpty()) {
+            camp.wantsTechnique = false;
+            camp.squad.tactician().setTechnique(Technique.random(camp.squad.tactician().style(), camp.squad.tactician().leader() != null, random));
         }
         // Without waiting, a camp that has no monsters or no room for all of them would try again every second
         if (camp.slots.isEmpty() || camp.slots.stream().anyMatch(slot -> slot.mob == null)) camp.returnAt = now + RETURN_TICKS;
@@ -208,6 +275,72 @@ public final class MobCamps {
         return level.getEntitiesOfClass(AetherBaseMob.class, around, mob -> mob.isAlive() && mob.getEventRunId() != null).isEmpty();
     }
 
+    // Leaders and special attacks
+
+    private void giveCharacter(ServerLevel level, Camp camp) {
+        camp.leaderCheck = null;
+        camp.squad.tactician().setLeader(null);
+        camp.squad.tactician().setTechnique(null);
+        if (camp.slots.size() < MIN_SIZE - 1) return;
+        int campLevel = averageLevel(factions.getRegionManager().getRegionByLocation(toLocation(level, camp.center)));
+        List<Slot> melee = camp.slots.stream().filter(slot -> !EncounterSpawnPlacement.isRanged(slot.data) && EncounterSpawnPlacement.isHostile(slot.data)).toList();
+        boolean hasLeader = !melee.isEmpty() && campLevel >= LEADER_LEVEL && random.nextDouble() < LEADER_CHANCE;
+        if (hasLeader) {
+            List<LeaderTrait> traits = new ArrayList<>(List.of(LeaderTrait.values()));
+            if (camp.helper == null || campLevel < HELPER_LEVEL) traits.remove(LeaderTrait.CALLS_ARCHERS);
+            melee.getFirst().trait = traits.get(random.nextInt(traits.size()));
+        }
+        camp.wantsTechnique = campLevel >= TECHNIQUE_LEVEL && random.nextDouble() < TECHNIQUE_CHANCE;
+    }
+
+    private void promote(ServerLevel level, Camp camp, Slot slot) {
+        AetherBaseMob leader = slot.mob;
+        LeaderTrait trait = slot.trait;
+        camp.squad.tactician().setLeader(leader);
+        // Not so tall that it gets stuck under trees where the others fit through
+        double height = leader.getBbHeight();
+        leader.setSize(Math.min(LEADER_SIZE, (Math.ceil(height) - 0.01) / height));
+        leader.setOwnName(leader.getData().getDisplayName().append(Component.text(" · ")).append(trait.displayName()).color(NamedTextColor.GOLD));
+        leader.showNameFromAfar();
+        strengthen(leader, Attribute.MAX_HEALTH, LEADER_HEALTH * trait.health());
+        strengthen(leader, Attribute.ADVANTAGE_PHYSICAL, trait.damage());
+        strengthen(leader, Attribute.ADVANTAGE_MAGICAL, trait.damage());
+        strengthen(leader, Attribute.MOVEMENT_SPEED, trait.speed());
+        camp.leaderCheck = LeaderTraits.watch(leader, trait == LeaderTrait.FLEES_ONCE, trait == LeaderTrait.CALLS_ARCHERS ? () -> {
+            for (int i = 0; i < HELPERS; i++) {
+                AetherBaseMob helper = spawn(level, camp.center, camp.helper);
+                if (helper == null) continue;
+                camp.helpers.add(helper);
+                camp.squad.add(helper);
+                if (leader.getTarget() != null) helper.setTarget(leader.getTarget(), EntityTargetEvent.TargetReason.REINFORCEMENT_TARGET);
+            }
+        } : null);
+    }
+
+    private static void strengthen(AetherBaseMob mob, Attribute attribute, double factor) {
+        AttributeInstance instance = mob.getBukkitLivingEntity().getAttribute(attribute);
+        if (instance == null || factor == 1) return;
+        instance.addTransientModifier(new AttributeModifier(CAMP_STRENGTH, factor - 1, AttributeModifier.Operation.MULTIPLY_SCALAR_1));
+        if (attribute == Attribute.MAX_HEALTH) mob.setHealth(mob.getMaxHealth());
+    }
+
+    private static int averageLevel(Region region) {
+        if (!(region instanceof PvERegion pve) || pve.getLowerLevelBound() < 0) return 1;
+        return (pve.getLowerLevelBound() + pve.getUpperLevelBound()) / 2;
+    }
+
+    /** At most half of a camp shoots, as long as there are others to choose from. */
+    private List<Slot> balance(List<Slot> slots, Supplier<NPCData> next) {
+        for (int attempt = 0; attempt < COMPOSITION_ATTEMPTS; attempt++) {
+            List<Slot> archers = slots.stream().filter(slot -> EncounterSpawnPlacement.isRanged(slot.data)).toList();
+            if (archers.size() * 2 <= slots.size()) break;
+            NPCData other = next.get();
+            if (other == null || EncounterSpawnPlacement.isRanged(other)) continue;
+            slots.set(slots.indexOf(archers.getFirst()), new Slot(other));
+        }
+        return slots;
+    }
+
     // Monsters
 
     private List<Slot> chooseMobs(Cell cell, BlockPos center) {
@@ -220,7 +353,8 @@ public final class MobCamps {
         if (fixed.nextDouble() >= chance) return List.of();
 
         LivingRegions living = region == null ? null : factions.getLivingRegions();
-        if (living != null && fixed.nextDouble() < living.enemyShare(region)) {
+        // Players look for the enemies that the sidebar names, so others only appear if those have no mobs
+        if (living != null && living.isActive(region)) {
             List<Slot> enemies = fill(() -> {
                 String id = living.enemy(region);
                 return id == null ? null : plugin.getCreatureManager().getByID(id);
@@ -250,7 +384,7 @@ public final class MobCamps {
             slots.add(new Slot(data));
             size -= data.getDisplayType().getWidth() > LARGE_MOB_WIDTH ? 2 : 1;
         }
-        return slots;
+        return balance(slots, next);
     }
 
     private WeightedList<NPCData> monsters(WeightedList<String> configured) {

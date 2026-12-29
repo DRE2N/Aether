@@ -16,7 +16,7 @@ public class AERangedBowAttackGoal extends net.minecraft.world.entity.ai.goal.Ra
 
     @Override
     public boolean canUse() {
-        if (aetherMob.shouldSuppressCombatGoalsFromBehavior()) {
+        if (aetherMob.shouldSuppressCombatGoalsFromBehavior() || aetherMob.getTactics().firingSpot() != null) {
             return false;
         }
         return super.canUse();
@@ -24,7 +24,7 @@ public class AERangedBowAttackGoal extends net.minecraft.world.entity.ai.goal.Ra
 
     @Override
     public boolean canContinueToUse() {
-        if (aetherMob.shouldSuppressCombatGoalsFromBehavior()) {
+        if (aetherMob.shouldSuppressCombatGoalsFromBehavior() || aetherMob.getTactics().firingSpot() != null) {
             return false;
         }
         return super.canContinueToUse();

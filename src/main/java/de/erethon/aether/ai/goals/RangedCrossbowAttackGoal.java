@@ -1,6 +1,8 @@
 package de.erethon.aether.ai.goals;
 
 import de.erethon.aether.ai.GoalClass;
+import de.erethon.aether.ai.tactics.ArcherGoal;
+import de.erethon.aether.creature.AetherBaseMob;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.monster.CrossbowAttackMob;
@@ -17,7 +19,19 @@ public class RangedCrossbowAttackGoal extends AEPathfinderGoal {
 
     @Override
     public Goal get(LivingEntity entity) {
-        return new net.minecraft.world.entity.ai.goal.RangedCrossbowAttackGoal<>((Monster & CrossbowAttackMob) entity, attackIntervalMin, attackRadiusSquare);
+        AetherBaseMob mob = (AetherBaseMob) entity;
+        Goal plain = new net.minecraft.world.entity.ai.goal.RangedCrossbowAttackGoal<>(mob, attackIntervalMin, attackRadiusSquare) {
+            @Override
+            public boolean canUse() {
+                return mob.getTactics().firingSpot() == null && super.canUse();
+            }
+
+            @Override
+            public boolean canContinueToUse() {
+                return mob.getTactics().firingSpot() == null && super.canContinueToUse();
+            }
+        };
+        return new ArcherGoal(mob, plain, 1, attackIntervalMin, attackRadiusSquare);
     }
 
     @Override

@@ -236,6 +236,7 @@ public final class Aether extends EPlugin implements Listener {
     public void onDisable() {
         if (translations != null) GlobalTranslator.translator().removeSource(translations);
         de.erethon.aether.ai.goals.CombatPerception.stop();
+        de.erethon.aether.ai.tactics.TacticsDebug.stop();
         if (naturalSpawningListener != null) {
             for (var world : Bukkit.getWorlds()) {
                 ((CraftWorld) world).getHandle().setSurfaceSpawning(false);

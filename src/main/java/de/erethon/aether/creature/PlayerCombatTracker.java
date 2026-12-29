@@ -11,6 +11,8 @@ import java.util.UUID;
 public final class PlayerCombatTracker {
 
     public static final int MAX_ATTACKERS = 4;
+    /** Mobs of the same squad share the work, so more of them may take part. */
+    public static final int MAX_SQUAD_ATTACKERS = 8;
     private static final PlayerCombatTracker INSTANCE = new PlayerCombatTracker();
 
     private final Map<UUID, Set<AetherBaseMob>> attackersByPlayer = new HashMap<>();
@@ -42,7 +44,8 @@ public final class PlayerCombatTracker {
         if (attackers.isEmpty()) {
             attackersByPlayer.remove(playerId);
         }
-        return attackers.contains(mob) || attackers.size() < MAX_ATTACKERS;
+        return attackers.contains(mob) || attackers.size() < MAX_ATTACKERS || attackers.size() < MAX_SQUAD_ATTACKERS
+                && mob.getSquad() != null && attackers.stream().anyMatch(attacker -> attacker.getSquad() == mob.getSquad());
     }
 
     /** Update only after the server and target event have accepted the actual target. */
