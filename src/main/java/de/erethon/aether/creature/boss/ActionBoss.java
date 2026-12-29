@@ -8,6 +8,8 @@ import de.erethon.aether.qxl.QxlInstanceScope;
 import de.erethon.aether.qxl.QxlMobSpawner;
 import de.erethon.hecate.ui.BossHealthBar;
 import de.erethon.papyrus.CraftPDamageType;
+import de.erethon.papyrus.combat.CombatContext;
+import de.erethon.papyrus.combat.CombatSource;
 import de.erethon.papyrus.PDamageType;
 import de.erethon.spellbook.aoe.telegraph.Telegraph;
 import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
@@ -375,6 +377,27 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         if (health == null) return false;
         double before = player.getHealth();
         player.damage(health.getValue() * share * damageFactor, getBukkitLivingEntity(), PDamageType.PURE);
+        return player.getHealth() < before;
+    }
+
+    /**
+     * Magic of the boss. Unlike its blows it always counts, also right after another hit, and magic resistance helps.
+     *
+     * @param share of the health of the player
+     * @return whether it landed
+     */
+    protected final boolean enchant(@NotNull Player player, double share) {
+        var health = player.getAttribute(Attribute.MAX_HEALTH);
+        return health != null && enchantBy(player, health.getValue() * share * damageFactor);
+    }
+
+    /** The same with an amount of damage that somebody else has set. */
+    protected final boolean enchantBy(@NotNull Player player, double amount) {
+        if (amount <= 0) return false;
+        double before = player.getHealth();
+        try (CombatContext.Scope ignored = CombatContext.enter(CombatSource.inferred(CombatSource.Type.SPELL, getClass()))) {
+            player.damage(amount, getBukkitLivingEntity(), PDamageType.MAGIC);
+        }
         return player.getHealth() < before;
     }
 

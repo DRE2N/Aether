@@ -9,6 +9,7 @@ import de.erethon.aether.combat.BossBreakbar;
 import de.erethon.aether.combat.BreakbarSettings;
 import de.erethon.aether.creature.AetherBaseMob;
 import de.erethon.aether.creature.boss.ActionBoss;
+import de.erethon.aether.creature.boss.ZamuelBoss;
 import de.erethon.aether.qxl.QxlInstanceScope;
 import de.erethon.papyrus.entities.CraftCustomMob;
 import de.erethon.papyrus.combat.BossControlEvent;
@@ -105,6 +106,11 @@ public class EntityListener implements Listener {
     @EventHandler
     public void onEntityDeath(SpellEffectAddEvent event) {
         LivingEntity entity = (LivingEntity) event.getTarget();
+        // What a dome throws back leaves no effects on him.
+        if (entity instanceof CraftCustomMob mob && mob.getHandle() instanceof ZamuelBoss zamuel && zamuel.isReflecting()) {
+            event.setCancelled(true);
+            return;
+        }
         if (entity instanceof CraftCustomMob mob && mob.getHandle() instanceof AetherBaseMob aetherMob) {
             if (aetherMob.getBossBreakbar() != null
                     && BOSS_CONTROL_EFFECTS.contains(event.getEffect().getClass().getSimpleName())) {

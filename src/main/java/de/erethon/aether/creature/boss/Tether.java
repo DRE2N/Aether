@@ -18,7 +18,8 @@ import java.util.List;
 public final class Tether {
 
     private static final int SEGMENTS = 14;
-    private static final Material[] STRANDS = {Material.RED_CONCRETE, Material.RED_NETHER_BRICKS};
+    private static final Material[] RED = {Material.RED_CONCRETE, Material.RED_NETHER_BRICKS};
+    private static final Material[] MAGENTA = {Material.MAGENTA_CONCRETE, Material.PURPLE_CONCRETE};
     private static final double TWIST = Math.PI / 3;
     private static final double STRAND_DISTANCE = 0.03;
     private static final float LOOSE_WIDTH = 0.05f;
@@ -26,6 +27,7 @@ public final class Tether {
     private static final int STEP_TICKS = 2;
     private static final int SNAP_TICKS = 10;
 
+    private final Material[] strands;
     private final List<BlockDisplay> pieces = new ArrayList<>();
     private @Nullable Location anchor;
     private Vector from = new Vector();
@@ -37,6 +39,19 @@ public final class Tether {
     private int lasts;
     /** Ticks since it has snapped, or -1. */
     private int snapped = -1;
+
+    public Tether() {
+        this(RED);
+    }
+
+    private Tether(Material[] strands) {
+        this.strands = strands;
+    }
+
+    /** A thread of the magic of a necromancer. */
+    static Tether magic() {
+        return new Tether(MAGENTA);
+    }
 
     /**
      * Keeps it between two places. To be called every tick.
@@ -93,7 +108,7 @@ public final class Tether {
         // The pieces stay where they are and only their shape changes, so that all of them move together.
         anchor = place.clone();
         anchor.setRotation(0, 0);
-        for (Material strand : STRANDS) for (int segment = 0; segment < SEGMENTS; segment++) {
+        for (Material strand : strands) for (int segment = 0; segment < SEGMENTS; segment++) {
             pieces.add(anchor.getWorld().spawn(anchor, BlockDisplay.class, piece -> {
                 piece.setPersistent(false);
                 piece.setBlock(strand.createBlockData());
@@ -109,7 +124,7 @@ public final class Tether {
     private void shape() {
         double left = snapped < 0 ? 1 : 1 - (double) snapped / SNAP_TICKS;
         float width = (float) ((tight ? TIGHT_WIDTH : LOOSE_WIDTH) * (snapped < 0 ? 1 : Math.sqrt(left)));
-        for (int strand = 0; strand < STRANDS.length; strand++) {
+        for (int strand = 0; strand < strands.length; strand++) {
             Vector3f begin = point(0, strand, left);
             for (int segment = 0; segment < SEGMENTS; segment++) {
                 Vector3f end = point(segment + 1, strand, left);

@@ -761,5 +761,34 @@ climb at 90, 210 and 330 degrees (0 is +x, 90 is +z) from where she spawns.
 `/aether debug boss <part>` starts `slam`, `slam2`, `slam3`, `whirl`, `whirl2`,
 `eggs`, `hatch`, `rocks` or one of her moves.
 
+The bosses below the cathedral of Rotterswall, Zamuel
+(`class: de.erethon.aether.creature.boss.ZamuelBoss`) and Algatus
+(`class: de.erethon.aether.creature.boss.AlgatusBoss`), also read these. Zamuel
+reads `dome`, Algatus the rest. The values here are the defaults:
+
+```yaml
+boss:
+  dome:
+    seconds: 8                  # 1 to 60
+    reflectMostPercent: 25      # 1 to 100, most health of a player a thrown back projectile takes
+  knights:
+    count: 8                    # 1 to 12
+    healthPercent: 0.7          # 0.01 to 20, share of the health of Algatus
+  chains:
+    seconds: 10                 # 1 to 60
+    sharePercent: 50            # 0 to 100, damage to one player that the other chained ones take
+  bond:
+    seconds: 12                 # 1 to 60
+    sharePercent: 100           # 0 to 100, damage to Skarul that the bound player takes
+    mostPerSecondPercent: 15    # 1 to 100, share of their health
+```
+
+Algatus needs the mob `Crypt_Knight` and the models `skarul` and
+`crypt_knight`. Zamuel stays within 10.5 blocks of where he spawns, on a
+platform with a radius of 12. Around Algatus the knights rise on a ring of 14
+blocks, and six grave slabs one block high save from the burning floor of
+Skarul. `/aether debug boss <part>` starts one of their moves, and `skarul`
+changes Algatus at once.
+
 
 
