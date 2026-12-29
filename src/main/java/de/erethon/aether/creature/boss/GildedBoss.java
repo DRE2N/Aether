@@ -3,6 +3,7 @@ package de.erethon.aether.creature.boss;
 import de.erethon.aether.creature.NPCData;
 import de.erethon.hecate.ui.BossHealthBar;
 import de.erethon.hecate.ui.OmenBar;
+import de.erethon.papyrus.PDamageType;
 import de.erethon.spellbook.aoe.telegraph.Telegraph;
 import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
 import de.erethon.spellbook.aoe.telegraph.TelegraphVolume;
@@ -398,12 +399,12 @@ public class GildedBoss extends ActionBoss {
         blasts.strike(getBukkitLivingEntity(), area, ticks, light, hit -> {
             area.place().getWorld().playSound(net.kyori.adventure.sound.Sound.sound(sound, net.kyori.adventure.sound.Sound.Source.HOSTILE, 1.4f, 0.8f),
                     area.place().getX(), area.place().getY() + 1, area.place().getZ());
-            hit.forEach(player -> hurt(player, damage, 0.3));
+            hit.forEach(player -> hurt(player, damage, 0.3, PDamageType.MAGIC));
         });
     }
 
     private void burn(Blasts.Area area, int ticks) {
-        blasts.burn(getBukkitLivingEntity(), area, ticks, hit -> hit.forEach(player -> hurt(player, BURN_DAMAGE, 0)));
+        blasts.burn(getBukkitLivingEntity(), area, ticks, hit -> hit.forEach(player -> hurt(player, BURN_DAMAGE, 0, PDamageType.MAGIC)));
     }
 
     // -- Spells
@@ -448,7 +449,7 @@ public class GildedBoss extends ActionBoss {
             carrier.playSound(net.kyori.adventure.sound.Sound.sound(TOLL, net.kyori.adventure.sound.Sound.Source.HOSTILE, 1, 1.4f));
             blasts.carry(getBukkitLivingEntity(), carrier, SEAL_RADIUS, SEAL_TICKS, TelegraphVolume.PILLAR, (place, hit) -> {
                 sound(GOLD_SOUND, 2, 0.5f);
-                hit.forEach(player -> hurt(player, player == carrier ? SEAL_OWN_DAMAGE : SEAL_DAMAGE, 0.3));
+                hit.forEach(player -> hurt(player, player == carrier ? SEAL_OWN_DAMAGE : SEAL_DAMAGE, 0.3, PDamageType.MAGIC));
                 burn(Blasts.Area.circle(place, SEAL_BURN_RADIUS), SEAL_BURN_TICKS);
             });
         }
@@ -459,7 +460,7 @@ public class GildedBoss extends ActionBoss {
         burden = BURDEN_TICKS;
         List<Location> places = Blasts.apart(players.stream().map(Player::getLocation).toList(), home(), HALL - 2 * BURDEN_RADIUS, BURDEN_RADIUS, BURDENS, ThreadLocalRandom.current());
         for (Location place : places) {
-            blasts.kill(getBukkitLivingEntity(), place, BURDEN_RADIUS, BURDEN_TICKS, TelegraphVolume.PILLAR, hit -> hit.forEach(player -> hurt(player, BURDEN_DAMAGE, 0)));
+            blasts.kill(getBukkitLivingEntity(), place, BURDEN_RADIUS, BURDEN_TICKS, TelegraphVolume.PILLAR, hit -> hit.forEach(player -> hurt(player, BURDEN_DAMAGE, 0, PDamageType.PURE)));
         }
         later(BURDEN_TICKS, () -> sound(FALL_SOUND, 2.5f, 0.6f));
     }
@@ -503,7 +504,7 @@ public class GildedBoss extends ActionBoss {
         if (done != Rite.CONSECRATION) return;
         cannotBeStopped();
         sound(SPEAR_SOUND, 4, 0.6f);
-        fighters.forEach(player -> hurt(player, CONSECRATION_DAMAGE, 0.6));
+        fighters.forEach(player -> hurt(player, CONSECRATION_DAMAGE, 0.6, PDamageType.MAGIC));
     }
 
     private void beginJudgement() {
@@ -560,7 +561,7 @@ public class GildedBoss extends ActionBoss {
         List<Player> hidden = pillars.hide(fighters);
         sound(SPEAR_SOUND, 4, 0.6f);
         effects.hide(JUDGEMENT);
-        for (Player player : fighters) if (!hidden.contains(player)) hurt(player, JUDGEMENT_DAMAGE, 0.6);
+        for (Player player : fighters) if (!hidden.contains(player)) hurt(player, JUDGEMENT_DAMAGE, 0.6, PDamageType.MAGIC);
     }
 
     // -- The hovering sun
@@ -707,7 +708,7 @@ public class GildedBoss extends ActionBoss {
         effects.hide(JUDGEMENT);
         sound(SPEAR_SOUND, 4, 0.6f);
         stopMagic();
-        fighters.forEach(player -> hurt(player, SUNSET_DAMAGE, 0));
+        fighters.forEach(player -> hurt(player, SUNSET_DAMAGE, 0, PDamageType.MAGIC));
         beat = 0;
         step = 0;
     }

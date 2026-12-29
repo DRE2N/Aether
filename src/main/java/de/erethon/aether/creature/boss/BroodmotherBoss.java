@@ -3,6 +3,7 @@ package de.erethon.aether.creature.boss;
 import de.erethon.aether.combat.BroodSettings;
 import de.erethon.aether.creature.NPCData;
 import de.erethon.hecate.ui.OmenBar;
+import de.erethon.papyrus.PDamageType;
 import de.erethon.spellbook.api.EffectData;
 import de.erethon.spellbook.api.SpellEffect;
 import de.erethon.spellbook.aoe.telegraph.Telegraph;
@@ -825,7 +826,7 @@ public class BroodmotherBoss extends ActionBoss {
                 int flight = (int) Math.round(Math.hypot(player.getX() - middle.getX(), player.getZ() - middle.getZ()) / SPIKE_SPEED);
                 later(flight, () -> {
                     if (!players.contains(player) || boulders.covers(origin, player)) return;
-                    if (hurt(player, WAVE_DAMAGE, 0.2)) poison(player, 1);
+                    if (hurt(player, WAVE_DAMAGE, 0.2, PDamageType.MAGIC)) poison(player, 1);
                 });
             }
         }

@@ -359,8 +359,13 @@ public abstract class ActionBoss extends AbstractAetherBoss {
 
     /** @return whether it landed */
     protected final boolean hurt(@NotNull Player player, double share, double push) {
+        return hurt(player, share, push, PDamageType.PHYSICAL);
+    }
+
+    /** @return whether it landed */
+    protected final boolean hurt(@NotNull Player player, double share, double push, @NotNull PDamageType type) {
         // Whoever rolled through it is not thrown away either.
-        if (!nip(player, share)) return false;
+        if (!nip(player, share, type)) return false;
         Vector away = player.getLocation().toVector().subtract(getBukkitEntity().getLocation().toVector()).setY(0);
         if (away.lengthSquared() > 0.01) player.setVelocity(away.normalize().multiply(push).setY(0.25));
         if (form.hit() != null) player.getWorld().playSound(Sound.sound(form.hit(), Sound.Source.HOSTILE, 1.2f, 1), player);
@@ -373,10 +378,14 @@ public abstract class ActionBoss extends AbstractAetherBoss {
      * @return whether it landed
      */
     protected final boolean nip(@NotNull Player player, double share) {
+        return nip(player, share, PDamageType.PHYSICAL);
+    }
+
+    private boolean nip(Player player, double share, PDamageType type) {
         var health = player.getAttribute(Attribute.MAX_HEALTH);
         if (health == null) return false;
         double before = player.getHealth();
-        player.damage(health.getValue() * share * damageFactor, getBukkitLivingEntity(), PDamageType.PURE);
+        player.damage(health.getValue() * share * damageFactor, getBukkitLivingEntity(), type);
         return player.getHealth() < before;
     }
 
