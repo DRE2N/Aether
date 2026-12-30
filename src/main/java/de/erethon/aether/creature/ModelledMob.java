@@ -22,6 +22,8 @@ import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.Predicate;
+
 public class ModelledMob extends AetherBaseMob {
 
     private static final NamespacedKey MARKER_KEY = new NamespacedKey("erethon", "no_nametag");
@@ -125,6 +127,20 @@ public class ModelledMob extends AetherBaseMob {
         next.getSkeleton().getSkeletonWatchers().refresh();
         model = next;
         old.removeModel();
+    }
+
+    /**
+     * Takes parts off its body, together with everything that hangs on them. A new body from {@link #swapModel} is
+     * complete again.
+     *
+     * @param bones gets the names from Blockbench
+     */
+    public void hideBones(Predicate<String> bones) {
+        model.hideBones(bones);
+    }
+
+    public void showBones(Predicate<String> bones) {
+        model.showBones(bones);
     }
 
     @Override

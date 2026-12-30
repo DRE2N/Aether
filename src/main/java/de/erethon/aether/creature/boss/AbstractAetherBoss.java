@@ -463,6 +463,11 @@ public abstract class AbstractAetherBoss extends ModelledMob {
 
     // ── Attack telegraphs ─────────────────────────────────────────────────────
 
+    /** Who sees the marks of its attacks at all. Meant for bosses that only fight some of the players around them. */
+    protected boolean showsMarksTo(Player player) {
+        return true;
+    }
+
     /** Width in blocks of the path a line telegraph marks. */
     private static final double TELEGRAPH_LINE_WIDTH = 1.5;
 
@@ -515,10 +520,12 @@ public abstract class AbstractAetherBoss extends ModelledMob {
     /**
      * Shows the telegraph and fires the mechanic when it is full. The telegraph disappears when the boss dies
      * or the task is cancelled before that.
+     *
+     * @param telegraph not shown yet, for example limited to some players with {@link Telegraph#onlyFor}
      */
-    private BukkitTask runTelegraph(Telegraph telegraph, int warningTicks, Runnable onActivate) {
+    protected BukkitTask runTelegraph(Telegraph telegraph, int warningTicks, Runnable onActivate) {
         int ticks = Math.max(1, warningTicks);
-        telegraph.by((LivingEntity) getBukkitEntity()).charge(ticks).show();
+        telegraph.by((LivingEntity) getBukkitEntity()).onlyFor(this::showsMarksTo).charge(ticks).show();
         BukkitTask[] holder = {null};
         holder[0] = Bukkit.getScheduler().runTaskLater(Aether.getInstance(), () -> {
             scheduledTasks.remove(holder[0]);

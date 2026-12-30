@@ -117,6 +117,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private @Nullable Location home;
     private @Nullable Supplier<? extends Collection<Player>> hostedPlayers;
     private double damageFactor = 1;
+    private int hostedGroup;
     private @Nullable Player prey;
     private @Nullable BossMove move;
     private int moveTick;
@@ -140,14 +141,14 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     protected ActionBoss(EntityType<? extends Mob> type, Level world) {
         super(type, world);
         firstForm = null;
-        marks = new BlowMarks(BlowWarnings.NONE);
+        marks = new BlowMarks(BlowWarnings.NONE, this::showsMarksTo, this::marksAhead);
     }
 
     /** @param form its first body, whose model has to be the modelId of the creature */
     protected ActionBoss(NPCData data, World world, Integer overrideLevel, BossForm form) {
         super(data, world, overrideLevel);
         this.firstForm = form;
-        marks = new BlowMarks(BlowWarnings.of(data.getCfg()));
+        marks = new BlowMarks(BlowWarnings.of(data.getCfg()), this::showsMarksTo, this::marksAhead);
         this.form = form;
         setBreakbarMax(100);
         setupBossBar(data.getDisplayName());
@@ -233,6 +234,11 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     /** Only plays an animation, without any effect on the fight. */
     protected final void gesture(@NotNull String animation, int fade) {
         getModel().getAnimationComponent().playAnimation(animation, false, fade);
+    }
+
+    /** Takes a pose and holds it until another animation begins. */
+    protected final void pose(@NotNull String animation, int fade) {
+        getModel().getAnimationComponent().playAnimation(animation, true, fade);
     }
 
     /**
@@ -323,6 +329,11 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         preyTicks = 0;
     }
 
+    /** Who it is after right now, or null if it has not chosen anybody yet. */
+    protected final @Nullable Player prey() {
+        return prey;
+    }
+
     protected final boolean isAttacking() {
         return move != null;
     }
@@ -330,6 +341,11 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     /** Where it stood when the fight began. */
     protected final @NotNull Location home() {
         return home.clone();
+    }
+
+    /** From now on its fight takes place somewhere else. It does not go there by itself. */
+    protected final void moveHome(@NotNull Location home) {
+        this.home = home.clone();
     }
 
     protected final boolean isInScene() {
@@ -476,7 +492,16 @@ public abstract class ActionBoss extends AbstractAetherBoss {
      * @param damage multiplies the damage of all of its attacks
      */
     public final void host(@NotNull Supplier<? extends Collection<Player>> players, double damage) {
+        host(players, damage, 0);
+    }
+
+    /**
+     * @param group how many players its health has been made for, no matter who has left since then. 0 if nobody knows
+     * @see #host(Supplier, double)
+     */
+    public final void host(@NotNull Supplier<? extends Collection<Player>> players, double damage, int group) {
         hostedPlayers = players;
+        hostedGroup = group;
         damageFactor = damage;
         hideBossBar();
     }
@@ -492,6 +517,21 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         sinceHit = 0;
         damageBreakbar(100 * pressure / (BREAKING_CONTROL * controlFactor()));
         return true;
+    }
+
+    /** How many players its health has been made for, or 0 if {@link #host} does not know. */
+    protected final int hostedGroup() {
+        return hostedGroup;
+    }
+
+    /** What {@link #host} has been told, for creatures that fight on its side. 1 in the world. */
+    protected final double damageFactor() {
+        return damageFactor;
+    }
+
+    /** How many ticks before a blow its mark appears, see {@link BlowWarnings}. */
+    protected int marksAhead() {
+        return BlowMarks.AHEAD;
     }
 
     /** Whether its posture can be worn down at all right now. */
@@ -693,7 +733,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         Location impact = getBukkitEntity().getLocation();
         if (strike.shape() == Strike.Shape.CIRCLE && strike.ahead() > 0) {
             impact.add(facing().multiply(strike.ahead() * size()));
-            Telegraph.circle(impact, strike.reach() * size()).by(getBukkitLivingEntity()).style(TelegraphStyle.QUAKE).strike(8).show();
+            Telegraph.circle(impact, strike.reach() * size()).by(getBukkitLivingEntity()).onlyFor(this::showsMarksTo).style(TelegraphStyle.QUAKE).strike(8).show();
         }
         onStrike(current, strike, impact);
         for (Player player : fighters) {

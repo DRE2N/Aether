@@ -49,6 +49,7 @@ public final class BossMove {
     private boolean tramples;
     private boolean charged;
     private boolean opening;
+    private boolean marked = true;
     private int firstPhase;
     private int lastPhase = Integer.MAX_VALUE;
 
@@ -134,6 +135,12 @@ public final class BossMove {
         return this;
     }
 
+    /** The boss shows by itself where it lands, for example because the area has a way of its own. */
+    public BossMove unmarked() {
+        this.marked = false;
+        return this;
+    }
+
     /** It cannot defend itself during all of it, for example because it has to get up. */
     public BossMove opening() {
         this.opening = true;
@@ -210,6 +217,10 @@ public final class BossMove {
 
     public boolean isCharged() {
         return charged;
+    }
+
+    public boolean isMarked() {
+        return marked;
     }
 
     public boolean isIn(int phase) {
