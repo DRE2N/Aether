@@ -4,6 +4,7 @@ import com.magmaguy.freeminecraftmodels.animation.AnimationStateType;
 import com.magmaguy.freeminecraftmodels.customentity.ModeledEntity;
 import com.magmaguy.freeminecraftmodels.utils.DataMappings;
 import de.erethon.aether.Aether;
+import de.erethon.aether.qxl.QxlInstanceScope;
 import de.erethon.hecate.Hecate;
 import de.erethon.hecate.ui.EntityStatusDisplay;
 import de.erethon.papyrus.CraftPDamageType;
@@ -88,10 +89,7 @@ public class ModelledMob extends AetherBaseMob {
         display = new EntityStatusDisplay(getBukkitLivingEntity());
         display.useModelAnchor(hitboxHeight, () -> {
             var viewers = model.getViewers();
-            viewers.removeIf(id -> {
-                var viewer = org.bukkit.Bukkit.getPlayer(id);
-                return viewer == null || !de.erethon.aether.qxl.QxlInstanceScope.canInteract(this, (org.bukkit.entity.Entity) viewer);
-            });
+            QxlInstanceScope.retainInteracting(this, viewers);
             return viewers;
         });
         hecate.getStatusDisplayManager().addStatusDisplay(getBukkitLivingEntity(), display);

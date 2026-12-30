@@ -57,6 +57,7 @@ import de.erethon.questsxl.QuestsXL;
 import de.erethon.questsxl.dialogue.QDialogueManager;
 import de.erethon.questsxl.player.QPlayer;
 import de.erethon.questsxl.livingworld.QEvent;
+import de.erethon.questsxl.livingworld.instancing.InstancedArea;
 import de.erethon.spellbook.Spellbook;
 import de.erethon.spellbook.teams.SpellbookTeam;
 import de.erethon.spellbook.teams.TeamManager;
@@ -159,6 +160,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
     private String instanceScope = null;
     private int instanceVisibilityTicks = 0;
     private final Set<java.util.UUID> instanceHiddenPlayers = new HashSet<>();
+    private @Nullable InstancedArea knownInstance;
 
 
     protected int mobLevel = 1;
@@ -421,7 +423,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         }
         if (++instanceVisibilityTicks >= 10) {
             instanceVisibilityTicks = 0;
-            QxlInstanceScope.syncVisibility(this);
+            QxlInstanceScope.resyncVisibility(this);
         }
     }
 
@@ -1671,6 +1673,20 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         if (instanceScope != null && bukkitLivingEntity != null) {
             getBukkitLivingEntity().setVisibleByDefault(false);
         }
+    }
+
+    /** Only for {@link QxlInstanceScope}. It may be over by now, or not the one of its scope any more. */
+    public @Nullable InstancedArea getKnownInstance() {
+        return knownInstance;
+    }
+
+    public void setKnownInstance(@Nullable InstancedArea knownInstance) {
+        this.knownInstance = knownInstance;
+    }
+
+    /** Whether somebody does not see it only because they are in an instance. */
+    public boolean hasInstanceHides() {
+        return !instanceHiddenPlayers.isEmpty();
     }
 
     public void rememberInstanceHide(org.bukkit.entity.Player player) {

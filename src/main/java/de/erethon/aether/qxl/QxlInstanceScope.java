@@ -9,13 +9,17 @@ import de.erethon.questsxl.livingworld.instancing.InstanceManager;
 import de.erethon.questsxl.livingworld.instancing.InstancedArea;
 import de.erethon.questsxl.player.QPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -27,7 +31,41 @@ import java.util.UUID;
  */
 public final class QxlInstanceScope {
 
+    private record Participant(org.bukkit.entity.Player player, String scope) {
+    }
+
+    /**
+     * In which instance everybody is.
+     *
+     * @param scopes    one for each player, null for those in the open world
+     * @param instanced only those who are in an instance
+     */
+    private record Presence(List<org.bukkit.entity.Player> players, String[] scopes, List<Participant> instanced) {
+        private static Presence now() {
+            List<org.bukkit.entity.Player> players = List.copyOf(Bukkit.getOnlinePlayers());
+            String[] scopes = new String[players.size()];
+            List<Participant> instanced = new ArrayList<>();
+            for (int i = 0; i < scopes.length; i++) {
+                scopes[i] = getPlayerScope(players.get(i));
+                if (scopes[i] != null) instanced.add(new Participant(players.get(i), scopes[i]));
+            }
+            return new Presence(players, scopes, instanced);
+        }
+    }
+
+    private static Presence presence;
+    private static int presenceTick = -1;
+
     private QxlInstanceScope() {
+    }
+
+    /** For checks that every mob repeats all the time. Whoever changes instances is noticed one tick later at most. */
+    private static Presence presence() {
+        if (presence == null || presenceTick != MinecraftServer.currentTick) {
+            presenceTick = MinecraftServer.currentTick;
+            presence = Presence.now();
+        }
+        return presence;
     }
 
     public static Set<String> getSpawnScopes(Quester quester, Location spawnLocation) {
@@ -125,27 +163,57 @@ public final class QxlInstanceScope {
         return mob.getInstanceScope() == null;
     }
 
+    /** Shows a mob only to those in its instance. For a mob that has just appeared. */
     public static void syncVisibility(AetherBaseMob mob) {
+        syncVisibility(mob, Presence.now());
+    }
+
+    /** The same for mobs that have been there for a while. Every mob calls this again and again. */
+    public static void resyncVisibility(AetherBaseMob mob) {
+        syncVisibility(mob, presence());
+    }
+
+    /** Takes everybody out of a set of players who is in another instance than the mob. */
+    public static void retainInteracting(AetherBaseMob mob, Set<UUID> players) {
+        String scope = mob.getInstanceScope();
+        if (scope == null) {
+            for (Participant participant : presence().instanced()) players.remove(participant.player().getUniqueId());
+            return;
+        }
+        Set<UUID> inScope = new HashSet<>();
+        for (Participant participant : presence().instanced()) {
+            if (scope.equals(participant.scope())) inScope.add(participant.player().getUniqueId());
+        }
+        players.retainAll(inScope);
+    }
+
+    private static void syncVisibility(AetherBaseMob mob, Presence presence) {
         syncTerrain(mob);
         String scope = mob.getInstanceScope();
         if (mob.isRemoved()) {
             return;
         }
         org.bukkit.entity.Entity entity = mob.getBukkitEntity();
-        for (org.bukkit.entity.Player player : Bukkit.getOnlinePlayers()) {
-            String playerScope = getPlayerScope(player);
-            if (scope == null) {
-                if (playerScope != null) {
-                    if (player.canSee(entity)) {
-                        mob.rememberInstanceHide(player);
-                    }
-                    player.hideEntity(Aether.getInstance(), entity);
-                } else if (mob.restoreInstanceHide(player)) {
+        if (scope == null) {
+            for (Participant participant : presence.instanced()) {
+                org.bukkit.entity.Player player = participant.player();
+                if (player.canSee(entity)) {
+                    mob.rememberInstanceHide(player);
+                }
+                player.hideEntity(Aether.getInstance(), entity);
+            }
+            if (!mob.hasInstanceHides()) return;
+            for (int i = 0; i < presence.scopes().length; i++) {
+                org.bukkit.entity.Player player = presence.players().get(i);
+                if (presence.scopes()[i] == null && mob.restoreInstanceHide(player)) {
                     player.showEntity(Aether.getInstance(), entity);
                 }
-                continue;
             }
-            boolean visible = scope.equals(playerScope)
+            return;
+        }
+        for (int i = 0; i < presence.scopes().length; i++) {
+            org.bukkit.entity.Player player = presence.players().get(i);
+            boolean visible = scope.equals(presence.scopes()[i])
                     && (mob.holder == null || mob.holder.checkVisibilityConditions(player));
             if (visible) {
                 player.showEntity(Aether.getInstance(), entity);
@@ -160,7 +228,7 @@ public final class QxlInstanceScope {
      */
     public static void syncTerrain(AetherBaseMob mob) {
         String scope = mob.getInstanceScope();
-        InstancedArea instance = scope == null ? null : findInstance(scope);
+        InstancedArea instance = scope == null ? null : findInstance(mob, scope);
         de.erethon.papyrus.world.VirtualTerrainProvider expected =
                 instance == null ? null : instance.getVirtualTerrainProvider();
         if (mob.getVirtualTerrainProvider() != expected) {
@@ -174,7 +242,7 @@ public final class QxlInstanceScope {
         if (scope == null) {
             return false;
         }
-        InstancedArea instance = findInstance(scope);
+        InstancedArea instance = findInstance(mob, scope);
         return instance == null || instance.isEmpty();
     }
 
@@ -223,15 +291,22 @@ public final class QxlInstanceScope {
         return instance.getId();
     }
 
-    private static @Nullable InstancedArea findInstance(String scope) {
+    /** The mob remembers its instance, because it asks for it in every tick. */
+    private static @Nullable InstancedArea findInstance(AetherBaseMob mob, String scope) {
         InstanceManager manager = getManager();
         if (manager == null) {
             return null;
         }
-        return manager.getActiveInstances().stream()
+        InstancedArea known = mob.getKnownInstance();
+        if (known != null && manager.getInstance(known.getId()) == known && scope.equals(scopeKey(known))) {
+            return known;
+        }
+        InstancedArea found = manager.getActiveInstances().stream()
                 .filter(instance -> scope.equals(scopeKey(instance)))
                 .findFirst()
                 .orElse(null);
+        mob.setKnownInstance(found);
+        return found;
     }
 
     private static boolean scopesMatch(@Nullable String first, @Nullable String second) {
