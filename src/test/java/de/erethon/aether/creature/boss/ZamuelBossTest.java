@@ -44,20 +44,31 @@ class ZamuelBossTest {
 
     @Test
     void theLongerHeRunsTheFartherPlayersFly() {
-        assertEquals(5, ZamuelMoves.pushDistance(0), 1e-9);
-        assertEquals(10, ZamuelMoves.pushDistance(7), 1e-9);
+        assertEquals(7, ZamuelMoves.pushDistance(0), 1e-9);
+        assertEquals(11, ZamuelMoves.pushDistance(7), 1e-9);
         assertEquals(15, ZamuelMoves.pushDistance(30), 1e-9);
-        for (double distance : new double[]{5, 10, 15}) assertEquals(distance, fly(ZamuelMoves.pushSpeed(distance)), 0.01);
+        for (double distance : new double[]{7, 11, 15}) assertEquals(distance, fly(ZamuelMoves.pushSpeed(distance), 0, 0), 0.01);
     }
 
-    /** The way of a player until they are on the ground again. */
-    private static double fly(double speed) {
-        double x = 0, y = 0, vx = speed, vy = 0.42;
+    @Test
+    void whoSprintsAgainstItStillFliesFiveBlocks() {
+        assertTrue(fly(ZamuelMoves.pushSpeed(ZamuelMoves.pushDistance(0)), 0.1274, 0.0255) >= 5);
+    }
+
+    /**
+     * The way of a player who stands on the ground until they are there again.
+     *
+     * @param onGround what they run against it in the first tick, in blocks per tick
+     * @param inAir    the same in every tick after that
+     */
+    private static double fly(double speed, double onGround, double inAir) {
+        double x = 0, y = 0, vx = speed - onGround, vy = 0.42;
         for (int tick = 0; tick < 100; tick++) {
             x += vx;
             y += vy;
             if (y <= 0) break;
-            vx *= 0.91;
+            // The ground slows them down as well in the tick in which they leave it.
+            vx = vx * (tick == 0 ? 0.6 * 0.91 : 0.91) - inAir;
             vy = (vy - 0.08) * 0.98;
         }
         return x;

@@ -74,7 +74,7 @@ public class AlgatusBoss extends ActionBoss {
     private static final double BOLT_SPEED = 0.75;
     private static final double BOLT_RADIUS = 0.7;
     private static final int BOLT_TICKS = 60;
-    private static final double BOLT_DAMAGE = 0.1;
+    private static final double BOLT_DAMAGE = 0.13;
     private static final double DISCHARGE_DAMAGE = 0.02;
     private static final double WAVE_DAMAGE = 0.6;
     private static final double WAVE_PUSH = 0.8;
@@ -97,7 +97,7 @@ public class AlgatusBoss extends ActionBoss {
     private static final int RAIN_PERIOD = 360;
     private static final double RAIN_RADIUS = 1.8;
     private static final int RAIN_WARNING = 26;
-    private static final double RAIN_DAMAGE = 0.3;
+    private static final double RAIN_DAMAGE = 0.39;
     private static final int BOND_PERIOD = 800;
     private static final int FIRST_BOND = 560;
 
@@ -113,7 +113,6 @@ public class AlgatusBoss extends ActionBoss {
     private final List<Location> graves = new ArrayList<>();
     private final List<Later> plans = new ArrayList<>();
     private final List<Telegraph> graveMarks = new ArrayList<>();
-    private final List<Telegraph> dischargeMarks = new ArrayList<>();
     private final List<Telegraph> floorMarks = new ArrayList<>();
     private @Nullable Chains chains;
     private @Nullable SoulBond bond;
@@ -341,7 +340,6 @@ public class AlgatusBoss extends ActionBoss {
             discharging = true;
             sound(CHARGE_SOUND, 3, 0.5f);
             ground.pool(getBukkitLivingEntity(), Blasts.Area.circle(middle, DISCHARGE_RADIUS), TelegraphStyle.SHADOW, WAVE_AT - DISCHARGE_FROM, inside -> { });
-            dischargeMarks.add(Telegraph.circle(middle, WAVE_RADIUS).by(getBukkitLivingEntity()).style(TelegraphStyle.PYRE).timer().charge(WAVE_AT - DISCHARGE_FROM).show());
         }
         if (!discharging) return;
         if (frame <= DISCHARGE_UNTIL && (frame - DISCHARGE_FROM) % DISCHARGE_GAP == 0) {
@@ -353,7 +351,6 @@ public class AlgatusBoss extends ActionBoss {
 
     private void wave(Location middle) {
         discharging = false;
-        closeMarks(dischargeMarks);
         sound(WAVE_SOUND, 4, 0.6f);
         Telegraph.circle(middle, WAVE_RADIUS).by(getBukkitLivingEntity()).aura().style(TelegraphStyle.SHADOW).volume(TelegraphVolume.WAVE).strike(12).show();
         for (Player player : players) {
@@ -457,7 +454,7 @@ public class AlgatusBoss extends ActionBoss {
 
     /** One goes up, and later one comes down on somebody. */
     private void shootUp(int number) {
-        sound(RAIN_SOUND, 2, 0.6f + 0.05f * number);
+        sound(RAIN_SOUND, 2, 0.6f + 0.025f * number);
         ThreadLocalRandom random = ThreadLocalRandom.current();
         bolts.fly(Bolts.Kind.MAGIC, orb(), new Vector(random.nextDouble(-0.3, 0.3), 1, random.nextDouble(-0.3, 0.3)), 1, 0, 20, struck -> { });
         falling++;
@@ -509,7 +506,6 @@ public class AlgatusBoss extends ActionBoss {
         discharging = false;
         flooring = false;
         ground.clear();
-        closeMarks(dischargeMarks);
         closeMarks(floorMarks);
     }
 

@@ -34,8 +34,25 @@ class AlgatusBossTest {
     void theMovesLastAsLongAsTheirAnimations() {
         Map<String, Integer> ticks = Map.of("raise", 96, "chains", 56, "bolts", 84, "discharge", 206);
         ticks.forEach((move, length) -> assertEquals(length, AlgatusMoves.ALGATUS.move(move).ticks(), move));
-        Map<String, Integer> other = Map.of("scream", 56, "floor", 170, "rain", 96, "bond", 48);
+        Map<String, Integer> other = Map.of("scream", 56, "floor", 170, "rain", 96, "bond", 24);
         other.forEach((move, length) -> assertEquals(length, AlgatusMoves.SKARUL.move(move).ticks(), move));
+    }
+
+    @Test
+    void everythingIsShotBeforeTheAnimationEnds() {
+        assertEquals(6, AlgatusMoves.SHOTS.stream().distinct().count());
+        assertTrue(AlgatusMoves.SHOTS.getLast() < AlgatusMoves.ALGATUS.move("bolts").ticks());
+        assertEquals(20, AlgatusMoves.RAIN_COUNT);
+        int lastUp = AlgatusMoves.RAIN_FROM + (AlgatusMoves.RAIN_COUNT - 1) * AlgatusMoves.RAIN_GAP;
+        assertTrue(lastUp < AlgatusMoves.RAIN_FALLS);
+    }
+
+    /** Whoever stands on a slab has no room to dodge. */
+    @Test
+    void theRainIsOverBeforeTheFloorBurns() {
+        int warning = 26;
+        int lastHit = AlgatusMoves.RAIN_FALLS + (AlgatusMoves.RAIN_COUNT - 1) * AlgatusMoves.RAIN_FALL_GAP + warning;
+        assertTrue(lastHit < AlgatusMoves.SKARUL.move("rain").ticks() + AlgatusMoves.SKARUL.pause() + AlgatusMoves.FLOOR_BURNS);
     }
 
     @Test

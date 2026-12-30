@@ -55,8 +55,7 @@ public class ZamuelBoss extends ActionBoss {
     private static final int FRENZY = 2;
     private static final double FRENZY_PAUSE = 0.8;
 
-    private static final int CHARGE_PERIOD = 180;
-    private static final double CHARGE_FROM = 4;
+    private static final int CHARGE_PERIOD = 120;
     private static final double CHARGE_DAMAGE = 0.15;
     private static final int QUAKE_PERIOD = 280;
     private static final int SLOW_TICKS = 80;
@@ -173,10 +172,8 @@ public class ZamuelBoss extends ActionBoss {
     @Override
     protected @Nullable String nextMove(double distance) {
         if (getCurrentPhase() >= DOME && domeIn <= 0) return "dome";
-        if (chargeIn <= 0) {
-            Player far = farthest();
-            if (far != null && distance(far) * size() >= CHARGE_FROM) return "charge";
-        }
+        // Also when everybody stands close to him, or staying there would keep them safe from it.
+        if (chargeIn <= 0) return "charge";
         return quakeIn <= 0 && players.stream().anyMatch(player -> distance(player) < form().move("quake").far()) ? "quake" : null;
     }
 

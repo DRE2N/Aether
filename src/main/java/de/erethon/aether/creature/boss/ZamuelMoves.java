@@ -34,6 +34,8 @@ final class ZamuelMoves {
     private static final double RAM_UP = 2.5;
 
     static final double PUSH_UP = 0.42;
+    /** What the ground leaves of the speed in the tick in which somebody takes off. */
+    private static final double TAKE_OFF_DRAG = 0.6;
     private static final double AIR_DRAG = 0.91;
     private static final double GRAVITY = 0.08;
     private static final double FALL_DRAG = 0.98;
@@ -54,12 +56,12 @@ final class ZamuelMoves {
         return forward >= -RAM_BEHIND && forward <= RAM_AHEAD && Math.abs(aside) <= RAM_ASIDE && Math.abs(up) <= RAM_UP;
     }
 
-    /** How far somebody is thrown, depending on how far he has run. */
+    /** How far somebody is thrown, depending on how far he has run. Even who runs against it flies at least 5 blocks. */
     static double pushDistance(double run) {
-        return 5 + 10 * Math.min(1, run / 14);
+        return 7 + 8 * Math.min(1, run / 14);
     }
 
-    /** The horizontal speed that lets a player who jumps off with it land that far away. */
+    /** The horizontal speed that lets a player who stands on the ground land that far away. In the air they fly farther. */
     static double pushSpeed(double distance) {
         // The distance grows with the speed in a straight line.
         return distance / flight(1);
@@ -67,11 +69,12 @@ final class ZamuelMoves {
 
     /** How far a player flies who leaves the ground with this horizontal speed. */
     static double flight(double speed) {
-        double way = 0, height = 0, up = PUSH_UP, ahead = speed;
+        double way = 0, height = 0, up = PUSH_UP, ahead = speed, drag = TAKE_OFF_DRAG * AIR_DRAG;
         do {
             way += ahead;
             height += up;
-            ahead *= AIR_DRAG;
+            ahead *= drag;
+            drag = AIR_DRAG;
             up = (up - GRAVITY) * FALL_DRAG;
         } while (height > 0);
         return way;

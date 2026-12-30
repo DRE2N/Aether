@@ -14,7 +14,7 @@ import java.util.concurrent.ThreadLocalRandom;
 /** A band between Skarul and one player: after a warning, that player takes the damage that he takes. */
 final class SoulBond {
 
-    static final int WARNING = 40;
+    static final int WARNING = 20;
     private static final int PAYS_EVERY = 10;
     private static final double LOOSE = 0.8;
 
