@@ -10,12 +10,16 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 public class CreatureManager {
 
     private Set<NPCData> creatures = new HashSet<>();
+    private final Map<String, NPCData> byId = new HashMap<>();
+    /** Creatures that do not exist, so that each of them is only logged once. */
+    private final Set<String> missing = new HashSet<>();
     private Map<String, Set<AetherBaseMob>> activeTaggedMobs = new HashMap<>();
 
     public CreatureManager() {
@@ -27,13 +31,9 @@ public class CreatureManager {
     }
 
     public NPCData getByID(String id) {
-        for (NPCData npcData : creatures) {
-            if (npcData.getID().equalsIgnoreCase(id)) {
-                return npcData;
-            }
-        }
-        Aether.log("Could not find creature with id " + id + "!");
-        return null;
+        NPCData data = id == null ? null : byId.get(id.toLowerCase(Locale.ROOT));
+        if (data == null && missing.add(id)) Aether.log("Could not find creature with id " + id + "!");
+        return data;
     }
 
     public List<String> getIDs() {
@@ -98,6 +98,8 @@ public class CreatureManager {
 
     public void load() {
         creatures.clear();
+        byId.clear();
+        missing.clear();
         Aether.log("Loading creatures (" + Aether.CREATURES.listFiles().length + " files in folder)");
         for (File file : Aether.CREATURES.listFiles()){
             if (file.getName().contains("disabled")) {
@@ -145,6 +147,7 @@ public class CreatureManager {
         try {
             NPCData data = new NPCData(configuration, id);
             creatures.add(data);
+            byId.putIfAbsent(data.getID().toLowerCase(Locale.ROOT), data);
         } catch (Exception e) {
             Aether.addException("NPCData", "Error loading NPC data" + id, "Check the file for errors", e);
             Aether.log("Error loading NPC data " + id);

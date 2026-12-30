@@ -248,6 +248,7 @@ public class AESpawner {
             int nx = centerLocation.getBlockX() - radius + random.nextInt(radius * 2 + 1);
             int nz = centerLocation.getBlockZ() - radius + random.nextInt(radius * 2 + 1);
 
+            if (!centerLocation.getWorld().isChunkLoaded(nx >> 4, nz >> 4)) continue;
             Location highestBlock = centerLocation.getWorld().getHighestBlockAt(nx, nz, HeightMap.MOTION_BLOCKING).getLocation();
             if (highestBlock.getY() > centerLocation.getBlockY() + radiusY) {
                 continue;

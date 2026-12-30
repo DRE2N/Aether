@@ -65,6 +65,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class Aether extends EPlugin implements Listener {
 
@@ -97,6 +99,7 @@ public final class Aether extends EPlugin implements Listener {
     private HItemLibrary hitemLibrary;
 
     private static final List<ErrorEntry> errors = new ArrayList<>();
+    private static final Set<String> reported = ConcurrentHashMap.newKeySet();
 
     public static boolean AETHER_DEBUG_MODE = false;
 
@@ -111,7 +114,9 @@ public final class Aether extends EPlugin implements Listener {
         return errors;
     }
 
+    /** The same error is only reported once until the next reload. Mobs can run into it many times a second. */
     public static void addException(String locationIdentifier, String errorMessage,  String friendlyMessage, @Nullable Exception e) {
+        if (!reported.add(locationIdentifier + "\n" + errorMessage)) return;
         if (e == null) {
             errors.add(new ErrorEntry(locationIdentifier, friendlyMessage, errorMessage, null));
             Aether.log(errorMessage);
@@ -250,6 +255,7 @@ public final class Aether extends EPlugin implements Listener {
     public void reload() {
         de.erethon.aether.ai.goals.CombatPerception.invalidateDecisions();
         errors.clear();
+        reported.clear();
         loadMobAttributeCurves();
         creatureManager.reload();
         reloadMobSpawns();
