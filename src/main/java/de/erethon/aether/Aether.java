@@ -178,6 +178,7 @@ public final class Aether extends EPlugin implements Listener {
         entityListener = new EntityListener(this);
         skinCache = new SkinCache(SKINS);
         spawnerManager = new SpawnerManager();
+        saveDefaultConfig();
         mobSpawnConfig = new MobSpawnConfig();
         if (Bukkit.getPluginManager().isPluginEnabled("Factions")) {
             naturalSpawningListener = new NaturalSpawningListener();
@@ -383,6 +384,7 @@ public final class Aether extends EPlugin implements Listener {
     }
 
     public void reloadMobSpawns() {
+        reloadConfig();
         mobSpawnConfig = new MobSpawnConfig();
         if (mobCamps != null) {
             mobCamps.stop();

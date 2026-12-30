@@ -133,9 +133,14 @@ public final class MobCamps {
     private final Random random = new Random();
     private final Map<Cell, Camp> camps = new HashMap<>();
     private final BukkitTask task;
+    private boolean full;
+
+    /** How many mobs of camps there may be at once on the whole server, or 0 for as many as there are places. */
+    private final int maxMobs;
 
     public MobCamps(Aether plugin, MobSpawnConfig config) {
         this.plugin = plugin;
+        maxMobs = plugin.getConfig().getInt("maxCampMobs", 0);
         this.config = config;
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::run, 20, 20);
     }
@@ -206,7 +211,17 @@ public final class MobCamps {
                 }
             }
         }
+        full = maxMobs > 0 && countMobs() >= maxMobs;
         camps.entrySet().removeIf(entry -> !update(entry.getKey(), entry.getValue(), players.getOrDefault(entry.getKey().level(), List.of()), now));
+    }
+
+    private int countMobs() {
+        int count = 0;
+        for (Camp camp : camps.values()) {
+            count += camp.helpers.size();
+            for (Slot slot : camp.slots) if (slot.mob != null && !slot.mob.isRemoved()) count++;
+        }
+        return count;
     }
 
     /** @return false if the camp can be forgotten */
@@ -240,7 +255,7 @@ public final class MobCamps {
         if (now < camp.returnAt) return true;
         if (nearest > KEEP_DISTANCE && camp.isEmpty()) return false;
         if (fighting || nearest > APPEAR_DISTANCE || nearest < MIN_PLAYER_DISTANCE) return true;
-        if (!camp.slots.isEmpty() && camp.slots.stream().allMatch(slot -> slot.mob != null)) return true;
+        if (full || !camp.slots.isEmpty() && camp.slots.stream().allMatch(slot -> slot.mob != null)) return true;
         if (!isLoaded(cell) || !cell.level().isPositionEntityTicking(camp.center) || !isAllowed(cell.level(), camp.center)) return true;
         if (camp.isEmpty()) {
             // Someone may have built there in the meantime
@@ -261,6 +276,7 @@ public final class MobCamps {
             camp.wantsTechnique = false;
             camp.squad.tactician().setTechnique(Technique.random(camp.squad.tactician().style(), camp.squad.tactician().leader() != null, random));
         }
+        full = maxMobs > 0 && countMobs() >= maxMobs;
         // Without waiting, a camp that has no monsters or no room for all of them would try again every second
         if (camp.slots.isEmpty() || camp.slots.stream().anyMatch(slot -> slot.mob == null)) camp.returnAt = now + RETURN_TICKS;
         return true;

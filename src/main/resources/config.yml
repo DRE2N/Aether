@@ -1,0 +1,3 @@
+# How many monsters of camps there may be at once on the whole server. Once there are that many, no camp appears or
+# fills up again until some of them are gone. 0 means no limit.
+maxCampMobs: 0
