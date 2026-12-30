@@ -26,7 +26,7 @@ final class GildedMoves {
                     BossMove.of("turn", 48, 0, 0, 18).dash(18, 29, 0.8).homewards().only(CORNERED).often(4).rests(240),
                     BossMove.of("four", 176, 0, 5.4, 28, Strike.sweep(34, 5.4, 170, 0.4), Strike.sweep(54, 5.4, 170, 0.4), Strike.circle(80, 5.4, 0, 0.4), Strike.line(126, 6.9, 2.3, 0.65))
                             .aims(37, 49).aims(84, 115).charged().often(1).rests(500))
-            .walks(0.85, 2.7, 6).pauses(30).staggers(90).sounds("minecraft:item.mace.smash_air", "minecraft:entity.iron_golem.attack");
+            .walks(0.85, 2.7, 6).pauses(18).staggers(90).sounds("minecraft:item.mace.smash_air", "minecraft:entity.iron_golem.attack");
 
     static final BossForm RIFT = BossForm.of("gilded_rift",
                     BossMove.of("wide", 52, 0, 5.4, 24, Strike.sweep(29, 5.4, 170, 0.4)).often(3),
@@ -38,7 +38,7 @@ final class GildedMoves {
                     BossMove.of("four", 160, 0, 5.4, 24, Strike.sweep(29, 5.4, 170, 0.4), Strike.sweep(46, 5.4, 170, 0.4), Strike.circle(70, 5.4, 0, 0.4), Strike.line(110, 6.9, 2.3, 0.65))
                             .aims(32, 42).aims(74, 100).charged().often(1).rests(500),
                     BossMove.of("cast", 40, 0, 0, 14).often(0))
-            .walks(1, 2.7, 7).pauses(24).staggers(90).sounds("minecraft:item.mace.smash_air", "minecraft:entity.iron_golem.attack");
+            .walks(1, 2.7, 7).pauses(14).staggers(90).sounds("minecraft:item.mace.smash_air", "minecraft:entity.iron_golem.attack");
 
     /**
      * In his last body he only leads his hands, see {@link GildedHands}. None of these hits anybody, and the fight says when
@@ -56,7 +56,7 @@ final class GildedMoves {
                     BossMove.of("grip", 110, 0, 0, 0).often(0),
                     BossMove.of("recoil", 50, 0, 0, 0).often(0),
                     BossMove.of("three", 186, 0, 0, 96).often(0))
-            .walks(0.95, 2.7, 6.5f).pauses(22).staggers(200).sounds("minecraft:item.mace.smash_air", "minecraft:entity.iron_golem.attack");
+            .walks(0.95, 2.7, 6.5f).pauses(10).staggers(200).sounds("minecraft:item.mace.smash_air", "minecraft:entity.iron_golem.attack");
 
     // -- His great hands. Their distances are blocks in the world, whatever the size of the model.
 
@@ -218,7 +218,7 @@ final class GildedMoves {
         return round == 0 ? 1 : 2;
     }
 
-    /** From the beginning of one hammer to the next. */
+    /** From the beginning of one hammer to the next, or a little more once only great powers are left. */
     static final int HAMMER_PERIOD = GildedMoves.GREAT_TICKS + GildedMoves.SMALL_TICKS;
     /** Both hands show which of the great powers comes, and only then one of them is free. */
     static final int SIGN_TICKS = 44;
@@ -304,7 +304,14 @@ final class GildedMoves {
 
     /** For that long one of the great powers has the hall for itself, and then the small ones have it. */
     static final int GREAT_TICKS = 120;
-    static final int SMALL_TICKS = 120;
+    static final int SMALL_TICKS = 80;
+    /** Without a great power in between a seal would come before the last one has broken. */
+    static final int SMALL_ALONE_TICKS = 100;
+
+    /** Ticks from one great power to the next, or from one turn of the small ones to the next if there is no great one. */
+    static int turnTicks(boolean great, boolean small) {
+        return great ? GREAT_TICKS + (small ? SMALL_TICKS : 0) : SMALL_ALONE_TICKS;
+    }
 
     /** What a crystal can give him. Each has a creature called Gilded_Crystal_ and its name. */
     enum Power {
@@ -327,8 +334,35 @@ final class GildedMoves {
         }
     }
 
-    /** Seal and burden never come together, because both send the players away from where they stand. */
+    static final int FEWEST_CRYSTALS = 2;
+    static final int MOST_CRYSTALS = 5;
+
+    /** Small groups have to destroy two, and from four players on every second player brings one more. */
+    static int crystalsFor(int players) {
+        return Math.clamp(1 + players / 2, FEWEST_CRYSTALS, MOST_CRYSTALS);
+    }
+
+    static final int CRYSTAL_PLACES = 6;
+
+    /**
+     * @param index which of the crystals of this round
+     * @param turn  how many rounds there were before
+     * @return one of the places around the hall. They are far apart from each other, and elsewhere the next time
+     */
+    static int crystalPlace(int index, int crystals, int turn) {
+        return (index * CRYSTAL_PLACES / crystals + turn) % CRYSTAL_PLACES;
+    }
+
+    /**
+     * Seal and burden never come together, because both send the players away from where they stand.
+     *
+     * @param powers in the order in which larger groups get them. The first two are for everybody
+     */
     record Round(List<Power> powers, int ticks) {
+        List<Power> powersFor(int players) {
+            return powers.subList(0, crystalsFor(players));
+        }
+
         /** After the last one it begins again. */
         static Round of(int number) {
             return ROUNDS.get(number % ROUNDS.size());
@@ -336,10 +370,10 @@ final class GildedMoves {
     }
 
     static final List<Round> ROUNDS = List.of(
-            new Round(List.of(Power.CROSS, Power.SEAL), 800),
-            new Round(List.of(Power.TIDE, Power.SPEARS), 800),
-            new Round(List.of(Power.SCALES, Power.BURDEN), 800),
-            new Round(List.of(Power.CROSS, Power.TIDE), 800));
+            new Round(List.of(Power.CROSS, Power.SEAL, Power.SPEARS, Power.TIDE, Power.SCALES), 800),
+            new Round(List.of(Power.TIDE, Power.SPEARS, Power.BURDEN, Power.SCALES, Power.CROSS), 800),
+            new Round(List.of(Power.SCALES, Power.BURDEN, Power.SPEARS, Power.CROSS, Power.TIDE), 800),
+            new Round(List.of(Power.CROSS, Power.TIDE, Power.SEAL, Power.SPEARS, Power.SCALES), 800));
 
     /** The hall is divided into rings of the same width. */
     static Blasts.Area tideRing(Location middle, int ring) {

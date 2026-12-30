@@ -121,6 +121,11 @@ public class GildedHand extends ModelledMob {
         return move == null && !cut && !isRemoved();
     }
 
+    /** Whether it only has to get back to his side, so that it can show something on its way. */
+    boolean isReturning() {
+        return !cut && move != null && move.isStrike() && frame >= move.back();
+    }
+
     /** Whether it is about to strike. */
     boolean threatens() {
         return move != null && shown() < move.lands();

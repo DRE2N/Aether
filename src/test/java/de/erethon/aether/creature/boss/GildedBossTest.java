@@ -217,20 +217,44 @@ class GildedBossTest {
         assertNull(GildedMoves.nextInTurn(List.<String>of(), player -> 0));
     }
 
-    /** Every 12 seconds, whichever crystals are left. */
+    /** Every 10 seconds, or every 12 if only great powers are left, because it has to wait for their sign. */
     @Test
     void theHammerKeepsItsTime() {
-        for (int[] turn : new int[][]{{120, 120}, {0, 120}, {120, 0}}) {
-            List<Integer> times = new ArrayList<>();
-            int since = GildedMoves.HAMMER_PERIOD;
-            for (int tick = 0; tick < 740; tick++) {
-                since++;
-                if (!GildedMoves.isHammerTime(tick % (turn[0] + turn[1]), turn[0], turn[1] > 0, since)) continue;
-                times.add(tick);
-                since = 0;
-            }
-            assertTrue(times.size() >= 3, times.toString());
-            for (int i = 1; i < times.size(); i++) assertEquals(GildedMoves.HAMMER_PERIOD, times.get(i) - times.get(i - 1));
+        assertEquals(200, GildedMoves.HAMMER_PERIOD);
+        assertEquals(List.of(120, 320, 520, 720), hammers(true, true));
+        assertEquals(List.of(0, 200, 400, 600), hammers(false, true));
+        assertEquals(List.of(44, 284, 524), hammers(true, false));
+    }
+
+    private static List<Integer> hammers(boolean great, boolean small) {
+        List<Integer> times = new ArrayList<>();
+        int since = GildedMoves.HAMMER_PERIOD;
+        for (int tick = 0; tick < 740; tick++) {
+            since++;
+            if (!GildedMoves.isHammerTime(tick % GildedMoves.turnTicks(great, small), great ? GildedMoves.GREAT_TICKS : 0, small, since)) continue;
+            times.add(tick);
+            since = 0;
+        }
+        return times;
+    }
+
+    /** Both hands show the next great power, so even the second hammer has to be on its way back by then. */
+    @Test
+    void theHammersAreOverBeforeTheNextGreatPower() {
+        int second = GildedHands.HAMMER_GAP + GildedMoves.HAMMER.back();
+        assertTrue(second <= GildedMoves.SMALL_TICKS);
+        assertTrue(GildedMoves.SIGN_TICKS + second <= GildedMoves.GREAT_TICKS);
+    }
+
+    /** With one hand still stuck he already begins with the other one. */
+    @Test
+    void onTheGroundHeIsReadyBeforeHisHandIsBack() {
+        for (String body : List.of("fist_r", "fist_l", "sweep_r", "sweep_l")) {
+            int ready = GildedMoves.SUN.move(body).ticks() + GildedMoves.SUN.pause();
+            GildedMoves.HandMove hand = body.startsWith("fist") ? GildedMoves.FIST : GildedMoves.SWEEP;
+            assertTrue(ready < hand.ticks());
+            // The other fist of a double one follows the first, and by then its hand is back.
+            assertTrue(ready + GildedHands.FIST_GAP > hand.ticks());
         }
     }
 
@@ -273,16 +297,45 @@ class GildedBossTest {
     @Test
     void everyRoundIsDifferentAndCanBeSolved() {
         for (GildedMoves.Round round : GildedMoves.ROUNDS) {
-            List<GildedMoves.Power> powers = round.powers();
-            assertEquals(2, powers.stream().distinct().count());
-            assertTrue(powers.stream().anyMatch(GildedMoves.Power::isGreat));
-            // Both send the players away from where they stand.
-            assertFalse(powers.contains(GildedMoves.Power.SEAL) && powers.contains(GildedMoves.Power.BURDEN));
+            assertEquals(GildedMoves.MOST_CRYSTALS, round.powers().size());
+            for (int players = 1; players <= 10; players++) {
+                List<GildedMoves.Power> powers = round.powersFor(players);
+                assertEquals(GildedMoves.crystalsFor(players), powers.stream().distinct().count());
+                assertTrue(powers.stream().anyMatch(GildedMoves.Power::isGreat));
+                // Both send the players away from where they stand.
+                assertFalse(powers.contains(GildedMoves.Power.SEAL) && powers.contains(GildedMoves.Power.BURDEN));
+            }
         }
+        assertEquals(GildedMoves.ROUNDS.size(), GildedMoves.ROUNDS.stream().map(round -> round.powersFor(1)).distinct().count());
         assertEquals(GildedMoves.ROUNDS.size(), GildedMoves.ROUNDS.stream().map(GildedMoves.Round::powers).distinct().count());
         assertEquals(GildedMoves.Round.of(0), GildedMoves.Round.of(GildedMoves.ROUNDS.size()));
         for (GildedMoves.Power power : GildedMoves.Power.values()) assertTrue(GildedMoves.ROUNDS.stream().anyMatch(round -> round.powers().contains(power)));
         assertEquals("Gilded_Crystal_Spears", GildedMoves.Power.SPEARS.creature());
+    }
+
+    @Test
+    void largerGroupsHaveMoreCrystals() {
+        int[] crystals = {2, 2, 2, 2, 3, 3, 4, 4, 5, 5, 5};
+        for (int players = 0; players < crystals.length; players++) assertEquals(crystals[players], GildedMoves.crystalsFor(players), players + " players");
+        assertEquals(List.of(GildedMoves.Power.CROSS, GildedMoves.Power.SEAL), GildedMoves.Round.of(0).powersFor(2));
+        assertEquals(List.of(GildedMoves.Power.SCALES, GildedMoves.Power.BURDEN, GildedMoves.Power.SPEARS), GildedMoves.Round.of(2).powersFor(4));
+    }
+
+    @Test
+    void crystalsNeverShareAPlaceAndMoveEveryRound() {
+        List<List<Integer>> expected = List.of(List.of(0, 3), List.of(0, 2, 4), List.of(0, 1, 3, 4), List.of(0, 1, 2, 3, 4));
+        for (int crystals = GildedMoves.FEWEST_CRYSTALS; crystals <= GildedMoves.MOST_CRYSTALS; crystals++) {
+            assertEquals(expected.get(crystals - 2), places(crystals, 0));
+            for (int turn = 0; turn < 12; turn++) {
+                List<Integer> places = places(crystals, turn);
+                assertEquals(crystals, places.stream().distinct().count());
+                assertNotEquals(java.util.Set.copyOf(places), java.util.Set.copyOf(places(crystals, turn + 1)));
+            }
+        }
+    }
+
+    private static List<Integer> places(int crystals, int turn) {
+        return java.util.stream.IntStream.range(0, crystals).mapToObj(index -> GildedMoves.crystalPlace(index, crystals, turn)).toList();
     }
 
     /** Nobody finds a place that is never hit, and nobody is hit by two rings at once. */

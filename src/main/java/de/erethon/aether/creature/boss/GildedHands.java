@@ -66,10 +66,10 @@ final class GildedHands {
     private static final double HAMMER_DAMAGE = 0.45;
     /** The share of its health that a crystal loses below the hammer. */
     private static final double HAMMER_CRACKS = 0.35;
-    private static final int HAMMER_GAP = 12;
+    static final int HAMMER_GAP = 12;
     private static final double FIST_RADIUS = 3;
     private static final double FIST_DAMAGE = 0.45;
-    private static final int FIST_GAP = 18;
+    static final int FIST_GAP = 18;
     /** How often a fist goes for whoever is farthest away from him. */
     private static final double FAR_FIRST = 0.65;
     private static final double SWEEP_DAMAGE = 0.35;
@@ -242,9 +242,9 @@ final class GildedHands {
         for (GildedHand hand : hands.values()) if (!hand.isCut()) hand.begin(HAND_RECOIL, 2, frame -> toRest(hand));
     }
 
-    /** They show which spell comes, as far as they are not busy with something else. */
+    /** They show which spell comes, as far as they are not busy with something else. A hammer may still be on its way back. */
     void sign(@NotNull String spell) {
-        for (GildedHand hand : hands.values()) if (hand.isFree()) hand.begin(HandMove.sign(spell), 4, frame -> toRest(hand));
+        for (GildedHand hand : hands.values()) if (hand.isFree() || hand.isReturning()) hand.begin(HandMove.sign(spell), 4, frame -> toRest(hand));
     }
 
     private void both(HandMove move, String rest) {
@@ -380,7 +380,7 @@ final class GildedHands {
         plan(new Plan(next, sideFor(next)));
     }
 
-    /** They take turns, but the three blows always come in the same order. */
+    /** They take turns, so that he can go on while the other one is stuck. The three blows always come in the same order. */
     private Side sideFor(Attack attack) {
         return attack == Attack.THREE ? Side.RIGHT : isUp(lastSide.other()) ? lastSide.other() : lastSide;
     }
@@ -396,19 +396,24 @@ final class GildedHands {
         return of.attack.needsBoth() || of.attack == Attack.FIST && isDouble() ? EnumSet.allOf(Side.class) : EnumSet.of(of.side);
     }
 
+    /** Those that have to be free before he begins. The second fist comes later, and its hand is back by then. */
+    private Set<Side> first(Plan of) {
+        return of.attack.needsBoth() ? EnumSet.allOf(Side.class) : EnumSet.of(of.side);
+    }
+
     /** From the second round on another player gets the other fist. */
     private boolean isDouble() {
         return fistsIn(him.round()) > 1 && areBothUp() && him.players().size() > 1;
     }
 
-    /** @return what he does himself while his hands strike, or null as long as they are not ready */
+    /** @return what he does himself while his hands strike, or null as long as those that strike are not ready */
     @Nullable String next() {
         if (plan == null || him.groundLeft() <= 0) return null;
         // Whoever was close to him can be gone by now.
         if (plan.attack == Attack.SLAM && him.players().stream().filter(player -> away(player, him.getBukkitEntity().getLocation()) <= SLAM_CLOSE).count() < CROWD_SIZE) {
             plan(him.groundLeft());
         }
-        return plan != null && needed(plan).stream().allMatch(this::isFree) ? plan.attack.body(plan.side) : null;
+        return plan != null && first(plan).stream().allMatch(this::isFree) ? plan.attack.body(plan.side) : null;
     }
 
     /** He has begun with one of his moves, and the hands follow if it is the one that is planned. */
@@ -427,6 +432,8 @@ final class GildedHands {
                 fist(now.side, first);
                 if (needed.size() < 2) return;
                 Side other = now.side.other();
+                // The first one is back earlier, so it is the one that goes on.
+                lastSide = other;
                 tense.add(other);
                 him.later(FIST_GAP, () -> {
                     tense.remove(other);

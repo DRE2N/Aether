@@ -90,13 +90,13 @@ public class GildedBoss extends ActionBoss {
     private static final int TRAIL_TICKS = 60;
     private static final double BURN_DAMAGE = 0.05;
 
-    private static final int SPELL_TICKS = 280;
+    private static final int SPELL_TICKS = 200;
     private static final int CAST_FRAME = 16;
     /** From the beginning of one rite to the next. */
-    private static final int RITE_PERIOD = 900;
+    private static final int RITE_PERIOD = 760;
     private static final int RITE_WALK = 80;
-    private static final int JUDGEMENT_TICKS = 120;
-    private static final int JUDGEMENT_SCENE = 140;
+    private static final int JUDGEMENT_TICKS = 80;
+    private static final int JUDGEMENT_SCENE = 100;
     private static final double JUDGEMENT_DAMAGE = 0.95;
     private static final int CONSECRATION_TICKS = 160;
     private static final int CONSECRATION_SCENE = 180;
@@ -112,6 +112,8 @@ public class GildedBoss extends ActionBoss {
     private static final double TIDE_DAMAGE = 0.35;
     private static final int SPEARS = 3;
     private static final int SPEAR_TICKS = 24;
+    /** Ticks of the small powers before the first volley. */
+    private static final int SPEARS_AFTER = 5;
     private static final double SPEAR_RADIUS = 2.5;
     private static final double SPEAR_DAMAGE = 0.3;
     private static final int SEAL_TICKS = 100;
@@ -126,7 +128,6 @@ public class GildedBoss extends ActionBoss {
     /** More than anybody has, because a skull has to mean death. */
     private static final double BURDEN_DAMAGE = 2;
 
-    private static final int CRYSTAL_PLACES = 6;
     private static final double CRYSTAL_RADIUS = 17;
     /** The places lie beside the first rays of the cross. */
     private static final double CRYSTAL_ANGLE = Math.toRadians(7.5);
@@ -216,6 +217,8 @@ public class GildedBoss extends ActionBoss {
     /** Ticks since he began with one of the great powers, and how many of them there were. */
     private int step;
     private int acts;
+    /** The great power whose turn it is. Its time passes even if its crystal is gone. */
+    private @Nullable Power acting;
     private int crossed;
     private int tides;
     private int lying;
@@ -624,12 +627,15 @@ public class GildedBoss extends ActionBoss {
         List<Power> great = crystals.keySet().stream().filter(Power::isGreat).toList();
         List<Power> small = crystals.keySet().stream().filter(power -> !power.isGreat()).toList();
         int pause = great.isEmpty() ? 0 : GREAT_TICKS;
-        if (step >= pause + (small.isEmpty() ? 0 : SMALL_TICKS)) {
+        if (step >= turnTicks(!great.isEmpty(), !small.isEmpty())) {
             step = 0;
             acts++;
         }
-        if (step < pause) useGreat(great.get(acts % great.size()), step);
-        else small.forEach(power -> useSmall(power, step - pause));
+        if (step == 0) acting = great.isEmpty() ? null : great.get(acts % great.size());
+        // Another one must not step in for it, or both would go through the hall at once.
+        if (step < pause) {
+            if (acting != null && great.contains(acting)) useGreat(acting, step);
+        } else small.forEach(power -> useSmall(power, step - pause, left, small.size() > 1));
         // After the seals, because whoever carries one is spared.
         sinceHammer++;
         if (left > HAMMER_ROOM && isHammerTime(step, pause, !small.isEmpty(), sinceHammer) && hands.hammer(round, carriers.keySet())) {
@@ -661,20 +667,27 @@ public class GildedBoss extends ActionBoss {
         }
     }
 
-    private void useSmall(Power power, int step) {
+    /**
+     * @param left  ticks until the sun begins to set. Whatever takes the players somewhere else has to be over by then
+     * @param among whether other small powers come at the same time
+     */
+    private void useSmall(Power power, int step, int left, boolean among) {
         switch (power) {
             case SPEARS -> {
-                if (step % 35 != 5 || step > 80) return;
-                if (step == 5) sign("spears");
+                // All of them have landed before the next great power begins.
+                int since = step - SPEARS_AFTER;
+                if (since < 0 || since % SPEAR_TICKS != 0 || since >= SPEARS * SPEAR_TICKS) return;
+                // The others show their sign at the same time, and they matter more.
+                if (since == 0 && !among) sign("spears");
                 spears(1);
             }
             case SEAL -> {
-                if (step != 0) return;
+                if (step != 0 || left < SEAL_TICKS) return;
                 sign("seal");
                 seals();
             }
             case BURDEN -> {
-                if (step != 10) return;
+                if (step != 10 || left < settings.skullTicks()) return;
                 sign("burden");
                 burden();
             }
@@ -710,10 +723,9 @@ public class GildedBoss extends ActionBoss {
     }
 
     private void placeCrystals() {
-        List<Power> powers = Round.of(round).powers();
+        List<Power> powers = Round.of(round).powersFor(hostedGroup() > 0 ? hostedGroup() : players.size());
         for (int i = 0; i < powers.size(); i++) {
-            // Far apart from each other, and elsewhere the next time.
-            double angle = CRYSTAL_ANGLE + (i * CRYSTAL_PLACES / powers.size() + turn) * 2 * Math.PI / CRYSTAL_PLACES;
+            double angle = CRYSTAL_ANGLE + crystalPlace(i, powers.size(), turn) * 2 * Math.PI / CRYSTAL_PLACES;
             GildedCrystal crystal = helper(powers.get(i).creature(), GildedCrystal.class, home().add(Math.cos(angle) * CRYSTAL_RADIUS, 0, Math.sin(angle) * CRYSTAL_RADIUS), CRYSTAL_HEALTH);
             if (crystal != null) crystals.put(powers.get(i), crystal);
         }
@@ -1038,7 +1050,7 @@ public class GildedBoss extends ActionBoss {
     }
 
     /**
-     * Knows "ground", "fall" and "hover", or "hover2" and "ground2" for the second round. "hammer" sends a hand after
+     * Knows "ground", "fall" and "hover", or "hover2" and "ground2" for the second round, up to 9. "hammer" sends a hand after
      * somebody while he hovers. "fist", "sweep", "clap", "slam", "grab" and "three" are the attacks of his hands on the
      * ground, "cut" snaps one of their threads and "cut2" both. The rites and spells of his second body are
      * called "judgement", "consecration", "flood", "seal", "burden" and "spears", and "sunset" ends a round.
