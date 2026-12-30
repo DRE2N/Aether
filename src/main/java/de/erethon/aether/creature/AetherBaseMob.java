@@ -1223,7 +1223,8 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
     @Override
     public void onRemoval(RemovalReason reason) {
         // Mobs that despawn or are discarded never die, and their tag would point at a mob that is gone
-        if (mobTag != null && reason.shouldDestroy()) {
+        // An unloaded mob comes back as a new object, which registers itself again.
+        if (mobTag != null) {
             plugin.getCreatureManager().removeTaggedMob(mobTag, this);
         }
         CombatPerception.forget(getId());
@@ -1334,7 +1335,6 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
             output.putBoolean("aether-has-spawn-level", hasSpawnLevel);
             if (mobTag != null) {
                 output.putString("aether-mob-tag", mobTag);
-                plugin.getCreatureManager().addTaggedMob(mobTag, this);
             }
             if (instanceScope != null) {
                 output.putString("aether-instance-scope", instanceScope);

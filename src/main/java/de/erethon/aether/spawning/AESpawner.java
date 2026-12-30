@@ -206,7 +206,10 @@ public class AESpawner {
         activeNPC.setPos(location.getX(), location.getY(), location.getZ());
         activeNPC.setInstanceScope(instanceScope);
         activeNPC.spawnReason = CreatureSpawnEvent.SpawnReason.SPAWNER;
-        if (event != null && !activeNPC.attachToEvent(event)) return;
+        if (event != null && !activeNPC.attachToEvent(event)) {
+            activeNPC.discard(); // Or its model would stay around
+            return;
+        }
         activeNPC.addToWorld();
         BlockPos bp = new BlockPos(centerLocation.getBlockX(), centerLocation.getBlockY(),
                 centerLocation.getBlockZ());

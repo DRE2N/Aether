@@ -17,7 +17,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.RandomSwimmingGoal;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
-import org.bukkit.Bukkit;
+import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -36,6 +36,9 @@ import java.util.Set;
         }
 )
 public class WalkMobAction extends QBaseAction {
+
+    /** A mob that has not arrived after five minutes never will. */
+    private static final int MAX_CHECKS = 300;
 
     Aether aether = Aether.getInstance();
     CreatureManager creatureManager = aether.getCreatureManager();
@@ -76,17 +79,27 @@ public class WalkMobAction extends QBaseAction {
                     mob.setHomeTo(home, 8);
                 }
                 // Check if mob reached destination
-                Bukkit.getScheduler().runTaskTimer(aether, () -> {
-                    double distance = mob.distanceToSqr(location.getX(quester.getLocation()), location.getY(quester.getLocation()), location.getZ(quester.getLocation()));
-                    if (distance < 4) {
-                        onFinish(quester);
+                new BukkitRunnable() {
+                    private int checks;
+
+                    @Override
+                    public void run() {
+                        if (mob.isRemoved() || !mob.isAlive()) {
+                            cancel();
+                            return;
+                        }
+                        double distance = mob.distanceToSqr(location.getX(quester.getLocation()), location.getY(quester.getLocation()), location.getZ(quester.getLocation()));
+                        if (distance >= 4 && ++checks < MAX_CHECKS) {
+                            mob.getMoveControl().setWantedPosition(location.getX(quester.getLocation()), location.getY(quester.getLocation()), location.getZ(quester.getLocation()), 1);
+                            return;
+                        }
+                        // The one of the task. The action has a method of the same name that does nothing.
+                        cancel();
                         // Re-add the random walk goal
                         toRemove.forEach(goal -> mob.getGoalSelector().addGoal(1, goal));
-                        cancel();
-                    } else {
-                        mob.getMoveControl().setWantedPosition(location.getX(quester.getLocation()), location.getY(quester.getLocation()), location.getZ(quester.getLocation()), 1);
+                        if (distance < 4) onFinish(quester);
                     }
-                }, 20, 20);
+                }.runTaskTimer(aether, 20, 20);
             }
         }
         catch (Exception e) {
