@@ -139,6 +139,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowAttackMob, MobSpawnCategoryOverrideProvider {
@@ -446,11 +447,11 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         return super.canCollideWith(entity);
     }
 
-    private void logDebug(String message) {
+    private void logDebug(Supplier<String> text) {
+        if (!Aether.AETHER_DEBUG_MODE) return;
+        String message = text.get();
         getBukkitEntity().getLocation().getNearbyPlayers(8).forEach(p -> {
-            if (p.hasPermission("aether.debug") || !Aether.AETHER_DEBUG_MODE) {
-                return;
-            }
+            if (!p.hasPermission("aether.debug")) return;
             p.sendMessage(Component.text("[DEBUG] " + message));
         });
     }
@@ -497,20 +498,20 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
     // Spells
     private void castSpell(SpellCastEntry entry) {
         if (!entry.canCast()) {
-            logDebug("Failed to cast spell: Chance not met");
+            logDebug(() -> "Failed to cast spell: Chance not met");
             return;
         }
         org.bukkit.entity.LivingEntity caster = getBukkitLivingEntity();
         if (entry.getSpell() == null) {
-            logDebug("Failed to cast spell: Spell is null");
+            logDebug(() -> "Failed to cast spell: Spell is null");
             return;
         }
         if (getTarget() != null) {
             lookAt(getTarget(), 180f, 180f); // I hope large values are enough
-            logDebug("Looking at target...");
+            logDebug(() -> "Looking at target...");
         }
         entry.getSpell().queue(caster);
-        logDebug("Cast spell " + entry.getSpell().getName() + "!");
+        logDebug(() -> "Cast spell " + entry.getSpell().getName() + "!");
     }
 
     @Override
@@ -523,10 +524,10 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         }
         for (SpellCastEntry spell : data.getOnAttackSpells()) {
             if (spell.getSpell() == null) {
-                logDebug("Spell " + spell + " does not exist");
+                logDebug(() -> "Spell " + spell + " does not exist");
                 continue;
             }
-            logDebug("Casting onAttack spell " + spell.getSpell().getName());
+            logDebug(() -> "Casting onAttack spell " + spell.getSpell().getName());
             castSpell(spell);
         }
         if (target instanceof Player player) {
@@ -576,10 +577,10 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         }
         for (SpellCastEntry spell : data.getOnDamagedSpells()) {
             if (spell.getSpell() == null) {
-                logDebug("Spell " + spell + " does not exist");
+                logDebug(() -> "Spell " + spell + " does not exist");
                 continue;
             }
-            logDebug("Casting onHurt spell " + spell.getSpell().getName());
+            logDebug(() -> "Casting onHurt spell " + spell.getSpell().getName());
             castSpell(spell);
         }
         UUID characterId = null;
@@ -716,10 +717,10 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         }
         for (SpellCastEntry spell : data.getOnDeathSpells()) {
             if (spell.getSpell() == null) {
-                logDebug("Spell " + spell + " does not exist");
+                logDebug(() -> "Spell " + spell + " does not exist");
                 continue;
             }
-            logDebug("Casting onDeath spell " + spell.getSpell().getName());
+            logDebug(() -> "Casting onDeath spell " + spell.getSpell().getName());
             try {
                 castSpell(spell);
             } catch (Throwable e) {
@@ -767,7 +768,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
                 return;
             }
 
-            logDebug("Distributing loot among " + nearbyParticipants.size() + " participants");
+            logDebug(() -> "Distributing loot among " + nearbyParticipants.size() + " participants");
 
             if (levelInfo != null && levelInfo.loot() != null) {
                 distributeLevelBasedLoot(nearbyParticipants, totalDamage);
@@ -795,11 +796,11 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
 
                 // Scale chance based on damage contribution
                 // Players with higher damage get better chances at rare loot
-                float scaledChance = (float) (baseChance * damageContribution);
+                float ownChance = (float) (baseChance * damageContribution);
 
                 // Add a minimum chance for all participants (10% of base chance)
                 float minimumChance = baseChance * 0.1f;
-                scaledChance = Math.max(scaledChance, minimumChance);
+                float scaledChance = Math.max(ownChance, minimumChance);
 
                 // Roll for this player
                 if (random.nextFloat() <= scaledChance) {
@@ -809,12 +810,12 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
                     itemEntity.getBukkitEntity().setVisibleByDefault(false);
                     org.bukkit.entity.Player bukkitPlayer = (org.bukkit.entity.Player) player.getBukkitEntity();
                     bukkitPlayer.showEntity(Aether.getInstance(), itemEntity.getBukkitEntity());
-                    logDebug("Dropping level " + mobLevel + " loot " + item.getPatch().toString() +
+                    logDebug(() -> "Dropping level " + mobLevel + " loot " + item.getPatch().toString() +
                             " for " + player.getName().getString() +
                             " (damage: " + String.format("%.1f", damageContribution * 100) + "%, chance: " + String.format("%.1f", scaledChance * 100) + "%)");
                     level().addFreshEntity(itemEntity);
                 } else{
-                    logDebug("No loot, chance: " + String.format("%.1f", scaledChance * 100) + "% - Minimum: " + String.format("%.1f", (baseChance * 0.1f) * 100) + "%");
+                    logDebug(() -> "No loot, chance: " + String.format("%.1f", scaledChance * 100) + "% - Minimum: " + String.format("%.1f", (baseChance * 0.1f) * 100) + "%");
                 }
             }
         }
@@ -838,7 +839,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
             LevelUtil.getCharacterLevel(character).thenAcceptAsync(level -> {
                 long xp = LevelUtil.characterReward(share * contribution, Math.max(1, mobLevel), level);
                 LevelUtil.giveCharacterXp(character, xp);
-                logDebug("Gave " + xp + " XP for " + participant.getKey().getName().getString()
+                logDebug(() -> "Gave " + xp + " XP for " + participant.getKey().getName().getString()
                         + " (damage: " + String.format("%.1f", contribution * 100) + "%, level: " + level + ")");
             }, Bukkit.getScheduler().getMainThreadExecutor(Aether.getInstance()));
         }
@@ -860,11 +861,11 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
                 double damageContribution = participant.getValue() / totalDamage;
 
                 // Scale chance based on damage contribution
-                float scaledChance = (float) (baseChance * damageContribution);
+                float ownChance = (float) (baseChance * damageContribution);
 
                 // Add a minimum chance for all participants (10% of base chance)
                 float minimumChance = baseChance * 0.1f;
-                scaledChance = Math.max(scaledChance, minimumChance);
+                float scaledChance = Math.max(ownChance, minimumChance);
 
                 // Roll for this player
                 if (random.nextFloat() <= scaledChance) {
@@ -873,7 +874,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
                     itemEntity.getBukkitEntity().setVisibleByDefault(false);
                     org.bukkit.entity.Player bukkitPlayer = (org.bukkit.entity.Player) player.getBukkitEntity();
                     bukkitPlayer.showEntity(Aether.getInstance(), itemEntity.getBukkitEntity());
-                    logDebug("Dropping loot " + item.getPatch().toString() +
+                    logDebug(() -> "Dropping loot " + item.getPatch().toString() +
                             " for " + player.getName().getString() +
                             " (damage: " + String.format("%.1f", damageContribution * 100) + "%, chance: " + String.format("%.1f", scaledChance * 100) + "%)");
                     level().addFreshEntity(itemEntity);
@@ -961,10 +962,10 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
                 }
                 for (SpellCastEntry spell : data.getOnTargetSpells()) {
                     if (spell.getSpell() == null) {
-                        logDebug("Spell " + spell + " does not exist");
+                        logDebug(() -> "Spell " + spell + " does not exist");
                         continue;
                     }
-                    logDebug("Casting onTarget spell " + spell.getSpell().getName());
+                    logDebug(() -> "Casting onTarget spell " + spell.getSpell().getName());
                     castSpell(spell);
                 }
             }
