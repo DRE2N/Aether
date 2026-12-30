@@ -312,7 +312,11 @@ public abstract class ActionBoss extends AbstractAetherBoss {
 
     /** One more thread, which disappears with the boss. It has to be held in the same tick. */
     protected final @NotNull Tether thread() {
-        Tether thread = new Tether();
+        return thread(new Tether());
+    }
+
+    /** The same for a thread of another kind. */
+    protected final @NotNull Tether thread(@NotNull Tether thread) {
         lashes.add(thread);
         return thread;
     }
@@ -761,6 +765,22 @@ public abstract class ActionBoss extends AbstractAetherBoss {
             else damageBreakbar(100 * lost / (getMaxHealth() * postureShare) * (open ? OPENING_FACTOR : 1));
         }
         return hurt;
+    }
+
+    /**
+     * Something that belongs to its body has been hurt, and it feels that. It wears down neither its posture nor its scene.
+     *
+     * @param damage after what armor has taken off
+     */
+    protected final void suffer(@NotNull DamageSource source, double damage) {
+        if (damage <= 0 || isDeadOrDying()) return;
+        hurting = true;
+        try {
+            setHealth((float) (getHealth() - damage));
+        } finally {
+            hurting = false;
+        }
+        if (getHealth() <= 0) die(source);
     }
 
     /** One great blow must not skip a part of the fight. This comes after armor, or the last bit of a part could never be taken. */

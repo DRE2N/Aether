@@ -1,5 +1,6 @@
 package de.erethon.aether.creature.boss;
 
+import de.erethon.aether.combat.BlowWarnings;
 import de.erethon.aether.combat.GildedSettings;
 import de.erethon.aether.creature.NPCData;
 import de.erethon.hecate.ui.BossHealthBar;
@@ -15,7 +16,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
-import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
@@ -23,14 +23,12 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Player;
-import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -46,9 +44,9 @@ import static de.erethon.aether.creature.boss.GildedMoves.*;
 /**
  * The Gilded, a statue that pilgrims have filled with gold until it woke up. At first it only has its sword. Then the
  * gold strikes after the blade and it knows spells. At last it hovers and is out of reach until the crystals that carry
- * its spells are destroyed. Then it falls, and fights on the ground with its huge hands until it rises again. Sword and
- * hands are read from its body, magic is always marked on the ground: whoever stands in the colour of danger has to
- * leave, blue calls them, and a skull on the ground kills.
+ * its spells are destroyed. Then it falls, and leads its huge hands from the ground until it rises again, see
+ * {@link GildedHands}. Sword and hands are read from their movements, magic is always marked on the ground: whoever stands
+ * in the colour of danger has to leave, blue calls them, and a skull on the ground kills.
  */
 public class GildedBoss extends ActionBoss {
 
@@ -63,11 +61,11 @@ public class GildedBoss extends ActionBoss {
     private static final Key SHATTER_SOUND = Key.key("block.glass.break");
     private static final Key AWAKE_SOUND = Key.key("block.beacon.activate");
 
-    private static final double VITALITY = 2.765;
+    private static final double VITALITY = 3.007;
     private static final int SECOND = 1;
     private static final int THIRD = 2;
-    private static final double FIRST_ENDS = 0.7187;
-    private static final double SECOND_ENDS = 0.2187;
+    private static final double FIRST_ENDS = 0.7413;
+    private static final double SECOND_ENDS = 0.2815;
     /** Shorter than the animation, or he would stand up again before his body changes. */
     private static final int DEATH_TICKS = 97;
     private static final int RISE_TICKS = 84;
@@ -149,6 +147,8 @@ public class GildedBoss extends ActionBoss {
     private static final int SCALES_TICKS = 60;
     private static final double SCALES_DAMAGE = 0.45;
     private static final int SUNSET_TICKS = 60;
+    /** Ticks that both hammers of a round take, so that both hands are back when the sun sets. */
+    private static final int HAMMER_ROOM = 90;
     private static final double SUNSET_DAMAGE = 0.8;
     private static final double FALL_RADIUS = 5;
     private static final int FALL_TICKS = 30;
@@ -162,29 +162,28 @@ public class GildedBoss extends ActionBoss {
     private static final int GROUND_PAUSE = 20;
     private static final int GROUND_WALK = 80;
     private static final int LIFT_TICKS = 30;
-    /** He takes hold of somebody once each time, when that many ticks are left. */
-    private static final int GRAB_AT = 330;
-    private static final double GRAB_DAMAGE = 0.1;
-    /** Ticks from the blow of the open hand until it closes. */
-    private static final int GRAB_CLOSES = 2;
     private static final int GRIP_TICKS = 80;
-    private static final int GRIP_SCENE = 110;
     /** The share of his health that opens his hand, which takes a group about half of the time. */
     private static final double GRIP_SHARE = 0.0074 / VITALITY;
     private static final double GRIP_DAMAGE = 0.6;
     private static final double GRIP_ROOM = 0.8;
-    private static final double WALL_ROOM = 0.6;
     private static final NamespacedKey GRIP = new NamespacedKey("aether", "gilded_grip");
-    private static final double WAVE_START = 8;
-    private static final double WAVE_WIDTH = 3.5;
-    private static final int WAVE_TICKS = 20;
-    private static final double WAVE_DAMAGE = 0.35;
+    /** How long he lies there after both threads have snapped, and when he hits the ground. */
+    private static final int COLLAPSE_TICKS = 120;
+    private static final int COLLAPSE_LANDS = 15;
+    /** How far a crystal reaches from its middle. */
+    private static final double CRYSTAL_SIZE = 0.5;
+    /** Where the threads begin, in blocks above the ground. */
+    private static final double WRIST_HOVERING = 5;
+    private static final double WRIST_STANDING = 2.4;
+    private static final double WRIST_LYING = 0.8;
 
     private record Later(int at, Runnable what) {
     }
 
     private final GildedSettings settings;
     private final Blasts blasts = new Blasts();
+    private final GildedHands hands;
     private final List<Later> plans = new ArrayList<>();
     private final Map<Power, GildedCrystal> crystals = new EnumMap<>(Power.class);
     private final List<Telegraph> shadows = new ArrayList<>();
@@ -223,15 +222,21 @@ public class GildedBoss extends ActionBoss {
     private boolean grounded;
     /** Ticks until he wants to rise again. */
     private int groundLeft;
-    private boolean grabbed;
+    /** Whether both threads have snapped and he lies there for the second time. */
+    private boolean collapsed;
+    /** Ticks since a hand has hunted somebody in the air. */
+    private int sinceHammer;
     /** Whoever is in his hand, and where that is. */
     private @Nullable Player held;
     private @Nullable Location grip;
     private int gripLeft;
+    /** From 0 to 1, where the hand opens. */
+    private double gripWorn;
 
     protected GildedBoss(EntityType<? extends Mob> type, Level world) {
         super(type, world);
         settings = GildedSettings.of(null);
+        hands = new GildedHands(this, BlowWarnings.NONE);
     }
 
     public GildedBoss(NPCData data, World world) {
@@ -241,6 +246,7 @@ public class GildedBoss extends ActionBoss {
     public GildedBoss(NPCData data, World world, Integer overrideLevel) {
         super(data, world, overrideLevel, STATUE);
         settings = GildedSettings.of(data.getCfg());
+        hands = new GildedHands(this, BlowWarnings.of(data.getCfg()));
         phaseThresholds = new double[]{FIRST_ENDS, SECOND_ENDS};
         postureShare = POSTURE / VITALITY;
     }
@@ -254,7 +260,7 @@ public class GildedBoss extends ActionBoss {
     /** Each part of the fight has a bar of its own, although the parts are not equally long. */
     @Override
     protected double vitality() {
-        return grounded ? VITALITY / GROUND_DAMAGE : VITALITY;
+        return grounded && !collapsed ? VITALITY / GROUND_DAMAGE : VITALITY;
     }
 
     @Override
@@ -270,7 +276,8 @@ public class GildedBoss extends ActionBoss {
     /** At last only the crystals can bring him down. While he holds somebody, the bar shows how far his hand is open. */
     @Override
     public double breakbarShare() {
-        return getCurrentPhase() == THIRD && !isBreakbarBroken() && held == null ? BossHealthBar.NOTHING_TO_BREAK : super.breakbarShare();
+        if (held != null) return Math.clamp(1 - gripWorn, 0, 1);
+        return getCurrentPhase() == THIRD && !isBreakbarBroken() ? BossHealthBar.NOTHING_TO_BREAK : super.breakbarShare();
     }
 
     @Override
@@ -285,7 +292,7 @@ public class GildedBoss extends ActionBoss {
 
     @Override
     public boolean owns(@NotNull org.bukkit.entity.Entity entity) {
-        return crystals.values().stream().anyMatch(crystal -> crystal.getUUID().equals(entity.getUniqueId()));
+        return hands.owns(entity) || crystals.values().stream().anyMatch(crystal -> crystal.getUUID().equals(entity.getUniqueId()));
     }
 
     @Override
@@ -313,6 +320,7 @@ public class GildedBoss extends ActionBoss {
         }
         if (getCurrentPhase() == SECOND) tickSpells(fighters);
         else if (getCurrentPhase() == THIRD) tickSun(fighters);
+        if (getCurrentPhase() == THIRD) hands.tick(grounded && !collapsed && !walking, lying > 0 ? WRIST_LYING : grounded ? WRIST_STANDING : WRIST_HOVERING);
         showOmen();
     }
 
@@ -321,7 +329,7 @@ public class GildedBoss extends ActionBoss {
         if (left <= DodgeCue.TICKS && left > 0) cues.computeIfAbsent(player.getUniqueId(), id -> new DodgeCue(getBukkitLivingEntity(), player, left));
     }
 
-    private void later(int ticks, Runnable what) {
+    void later(int ticks, Runnable what) {
         plans.add(new Later(tickCount + ticks, what));
     }
 
@@ -329,7 +337,7 @@ public class GildedBoss extends ActionBoss {
 
     @Override
     protected @Nullable String nextMove(double distance) {
-        if (getCurrentPhase() == THIRD) return !grabbed && groundLeft <= GRAB_AT && distance <= form().move("grab").far() ? "grab" : null;
+        if (getCurrentPhase() == THIRD) return grounded ? hands.next() : null;
         if (getCurrentPhase() == SECOND && nextSpell <= 0 && !walking) return "cast";
         return attacks >= COMBO_AFTER && distance <= form().move("four").far() && isRested("four") ? "four" : null;
     }
@@ -342,6 +350,7 @@ public class GildedBoss extends ActionBoss {
             if (move.animation().equals("four")) sound(BELL, 2.5f, 0.6f);
         }
         if (move.animation().equals("cast") && frame == CAST_FRAME) cast();
+        if (getCurrentPhase() == THIRD && frame == 0) hands.launch(move.animation());
         if (move.animation().equals("turn")) charge(move.dash(), frame);
     }
 
@@ -374,7 +383,6 @@ public class GildedBoss extends ActionBoss {
             Location edge = strike.shape() == Strike.Shape.LINE ? impact.clone().add(facing().multiply(4 * size())) : impact;
             edge.getWorld().spawnParticle(org.bukkit.Particle.BLOCK, edge, 50, 1, 0.1, 1, edge.clone().subtract(0, 0.5, 0).getBlock().getBlockData());
         }
-        if (getCurrentPhase() == THIRD) onHand(move, impact);
         if (getCurrentPhase() != SECOND) return;
         switch (move.animation()) {
             case "wide", "stomp" -> ring(impact);
@@ -398,12 +406,16 @@ public class GildedBoss extends ActionBoss {
         }
     }
 
-    private void strike(Blasts.Area area, int ticks, TelegraphVolume light, double damage, Key sound) {
+    void strike(Blasts.Area area, int ticks, TelegraphVolume light, double damage, Key sound) {
         blasts.strike(getBukkitLivingEntity(), area, ticks, light, hit -> {
-            area.place().getWorld().playSound(net.kyori.adventure.sound.Sound.sound(sound, net.kyori.adventure.sound.Sound.Source.HOSTILE, 1.4f, 0.8f),
-                    area.place().getX(), area.place().getY() + 1, area.place().getZ());
+            soundAt(area.place(), sound, 1.4f, 0.8f);
             hit.forEach(player -> hurt(player, damage, 0.3, PDamageType.MAGIC));
         });
+    }
+
+    private static void soundAt(Location place, Key sound, float volume, float pitch) {
+        place.getWorld().playSound(net.kyori.adventure.sound.Sound.sound(sound, net.kyori.adventure.sound.Sound.Source.HOSTILE, volume, pitch),
+                place.getX(), place.getY() + 1, place.getZ());
     }
 
     private void burn(Blasts.Area area, int ticks) {
@@ -532,18 +544,7 @@ public class GildedBoss extends ActionBoss {
     }
 
     @Override
-    protected boolean breaksWhenStopped() {
-        return held == null;
-    }
-
-    @Override
     protected void onStopped() {
-        if (held != null) {
-            letGo();
-            begin("recoil", 2);
-            sound(SHATTER_SOUND, 3, 0.8f);
-            return;
-        }
         stopMagic();
         sound(SHATTER_SOUND, 3, 0.6f);
     }
@@ -575,7 +576,7 @@ public class GildedBoss extends ActionBoss {
             return;
         }
         if (grounded) {
-            tickGround();
+            if (!collapsed) tickGround();
             return;
         }
         // Without it he would stand on the ground between two gestures.
@@ -599,7 +600,7 @@ public class GildedBoss extends ActionBoss {
         Round now = Round.of(round);
         int left = now.ticks() - beat;
         if (left == SUNSET_TICKS) {
-            gesture("sunset", 4);
+            sign("sunset");
             shadows.add(Telegraph.circle(home(), HALL).by(getBukkitLivingEntity()).style(TelegraphStyle.PYRE).timer().charge(SUNSET_TICKS).show());
             effects.show(JUDGEMENT);
             sound(TOLL, 4, 0.5f);
@@ -608,7 +609,7 @@ public class GildedBoss extends ActionBoss {
             sunset(fighters);
             return;
         }
-        if (left > SUNSET_TICKS) act();
+        if (left > SUNSET_TICKS) act(left - SUNSET_TICKS);
         else fighters.forEach(player -> cue(player, left));
         beat++;
     }
@@ -616,8 +617,10 @@ public class GildedBoss extends ActionBoss {
     /**
      * The great powers go through the whole hall, so they take turns. In the pause between them the others have their time.
      * With every crystal less there is less to look out for.
+     *
+     * @param left ticks until the sun begins to set, for which both hands are needed
      */
-    private void act() {
+    private void act(int left) {
         List<Power> great = crystals.keySet().stream().filter(Power::isGreat).toList();
         List<Power> small = crystals.keySet().stream().filter(power -> !power.isGreat()).toList();
         int pause = great.isEmpty() ? 0 : GREAT_TICKS;
@@ -627,11 +630,23 @@ public class GildedBoss extends ActionBoss {
         }
         if (step < pause) useGreat(great.get(acts % great.size()), step);
         else small.forEach(power -> useSmall(power, step - pause));
+        // After the seals, because whoever carries one is spared.
+        sinceHammer++;
+        if (left > HAMMER_ROOM && isHammerTime(step, pause, !small.isEmpty(), sinceHammer) && hands.hammer(round, carriers.keySet())) {
+            sinceHammer = 0;
+            if (small.isEmpty()) gesture("hammer_l", 4);
+        }
         step++;
     }
 
+    /** His hands show the same as he does, so that everybody knows which spell comes. */
+    private void sign(String spell) {
+        gesture(spell, 4);
+        hands.sign(spell);
+    }
+
     private void useGreat(Power power, int step) {
-        if (step == 0) gesture(power.name().toLowerCase(Locale.ROOT), 4);
+        if (step == 0) sign(power.name().toLowerCase(Locale.ROOT));
         switch (power) {
             case CROSS -> {
                 if (step % CROSS_TICKS == 0 && step + CROSS_TICKS <= GREAT_TICKS) cross();
@@ -650,17 +665,17 @@ public class GildedBoss extends ActionBoss {
         switch (power) {
             case SPEARS -> {
                 if (step % 35 != 5 || step > 80) return;
-                if (step == 5) gesture("spears", 4);
+                if (step == 5) sign("spears");
                 spears(1);
             }
             case SEAL -> {
                 if (step != 0) return;
-                gesture("seal", 4);
+                sign("seal");
                 seals();
             }
             case BURDEN -> {
                 if (step != 10) return;
-                gesture("burden", 4);
+                sign("burden");
                 burden();
             }
             default -> { }
@@ -688,6 +703,7 @@ public class GildedBoss extends ActionBoss {
         crossed = 0;
         step = 0;
         acts = 0;
+        sinceHammer = HAMMER_PERIOD;
         standBy();
         strike(Blasts.Area.circle(home(), SHOCK_RADIUS), SHOCK_TICKS, TelegraphVolume.WAVE, SHOCK_DAMAGE, FALL_SOUND);
         later(SHOCK_TICKS, this::placeCrystals);
@@ -725,6 +741,7 @@ public class GildedBoss extends ActionBoss {
             lying = SUN.staggerTicks();
             endScene();
             breakBreakbar();
+            hands.stagger();
         });
     }
 
@@ -733,22 +750,27 @@ public class GildedBoss extends ActionBoss {
         super.onBreakbarRecovered();
         if (getCurrentPhase() != THIRD || changing > 0) return;
         lying = 0;
+        if (collapsed) {
+            collapsed = false;
+            groundLeft = 0;
+            return;
+        }
         land();
     }
 
-    // -- The hands
+    // -- On the ground
 
     private void land() {
         grounded = true;
         groundLeft = GROUND_TICKS;
-        grabbed = false;
+        hands.land();
         holdBack(GROUND_PAUSE);
     }
 
     private void tickGround() {
         if (held != null) tickGrip();
         if (groundLeft > 0) groundLeft--;
-        if (groundLeft > 0 || walking || isAttacking() || isInScene()) return;
+        if (groundLeft > 0 || walking || isAttacking() || isInScene() || !hands.areFree()) return;
         walking = true;
         walkTo(home(), GROUND_WALK, this::lift);
     }
@@ -758,70 +780,105 @@ public class GildedBoss extends ActionBoss {
         grounded = false;
         round++;
         playScene("lift", LIFT_TICKS + 1, 4);
+        hands.lift();
         sound(AWAKE_SOUND, 3, 0.8f);
         later(LIFT_TICKS, this::beginRound);
     }
 
-    private void onHand(BossMove move, Location impact) {
-        switch (move.animation()) {
-            case "fist", "slam" -> thud(impact);
-            case "clap" -> {
-                thud(impact.clone().add(facing().multiply(5 * size())));
-                // The blow goes on through the hall, for whoever stands far away.
-                double start = WAVE_START * size();
-                strike(Blasts.Area.lane(impact.clone().add(facing().multiply(start)), facing(), 2 * HALL - start, WAVE_WIDTH), WAVE_TICKS, TelegraphVolume.WAVE, WAVE_DAMAGE, GOLD_SOUND);
-            }
-            case "grab" -> grab(move.strikes().getFirst(), impact);
-            default -> { }
-        }
-    }
-
-    private void thud(Location place) {
-        sound(FALL_SOUND, 2, 0.7f);
+    void thud(Location place) {
+        soundAt(place, FALL_SOUND, 2, 0.7f);
         place.getWorld().spawnParticle(org.bukkit.Particle.BLOCK, place, 50, 1, 0.1, 1, place.clone().subtract(0, 0.5, 0).getBlock().getBlockData());
-    }
-
-    private void grab(Strike strike, Location place) {
-        grabbed = true;
-        Player caught = players.stream().filter(player -> flatDistance(player, place) <= strike.reach() * size() && Math.abs(player.getY() - place.getY()) <= 3)
-                .min(Comparator.comparingDouble(player -> flatDistance(player, place))).orElse(null);
-        if (caught == null) return;
-        double before = caught.getHealth();
-        hurt(caught, GRAB_DAMAGE, 0);
-        // Whoever rolls away in the right moment slips through his fingers.
-        if (caught.getHealth() < before) later(GRAB_CLOSES, () -> hold(caught, beforeWall(place)));
-    }
-
-    /** With the back to a wall there is less room in front of him than his arm is long. */
-    private Location beforeWall(Location place) {
-        Location chest = getBukkitEntity().getLocation().add(0, 1, 0);
-        Vector way = place.toVector().subtract(chest.toVector()).setY(0);
-        RayTraceResult wall = way.isZero() ? null : place.getWorld().rayTraceBlocks(chest, way, way.length() + WALL_ROOM, FluidCollisionMode.NEVER, true);
-        if (wall == null) return place;
-        double room = Math.max(0, wall.getHitPosition().distance(chest.toVector()) - WALL_ROOM);
-        return place.clone().subtract(way).add(way.normalize().multiply(room));
     }
 
     private static double flatDistance(Player player, Location place) {
         return Math.hypot(player.getX() - place.getX(), player.getZ() - place.getZ());
     }
 
-    private void hold(Player player, Location place) {
-        if (!players.contains(player) || !player.isValid()) return;
-        // Otherwise he would wait for a way home that this scene has ended.
-        walking = false;
+    /** One of his hands has closed around somebody there. */
+    void hold(Player player, Location place) {
         held = player;
         grip = place;
         gripLeft = GRIP_TICKS;
+        gripWorn = 0;
         for (Attribute attribute : List.of(Attribute.MOVEMENT_SPEED, Attribute.JUMP_STRENGTH)) {
             AttributeInstance instance = player.getAttribute(attribute);
             if (instance == null) continue;
             instance.removeModifier(GRIP);
             instance.addTransientModifier(new AttributeModifier(GRIP, -1, AttributeModifier.Operation.MULTIPLY_SCALAR_1));
         }
-        playStoppableScene("grip", GRIP_SCENE, 2, GRIP_SHARE);
+        begin("grip", 2);
         sound(CAST_SOUND, 2, 0.5f);
         keepInHand();
+    }
+
+    /**
+     * Somebody has struck the hand that holds a player.
+     *
+     * @param share of his health
+     * @param torn  whether its thread has snapped, and then it cannot hold anybody
+     */
+    void loosen(double share, boolean torn) {
+        if (held == null) return;
+        gripWorn += share / GRIP_SHARE;
+        if (gripWorn >= 1 || torn) release();
+    }
+
+    private void release() {
+        letGo();
+        hands.recoil();
+        begin("recoil", 2);
+        sound(SHATTER_SOUND, 3, 0.8f);
+    }
+
+    /** A stuck hand has been hurt. It is no part of the body that takes less on the ground. */
+    void feel(DamageSource source, double damage) {
+        suffer(source, damage * vitality() / VITALITY);
+    }
+
+    /** The share of his health that this damage to a hand costs him. */
+    double shareOf(double damage) {
+        return damage / VITALITY / getMaxHealth();
+    }
+
+    /** Without both threads there is nothing left that holds him up. */
+    void collapse() {
+        letGo();
+        walking = false;
+        collapsed = true;
+        lying = COLLAPSE_TICKS;
+        endScene();
+        breakBreakbar();
+        sound(AWAKE_SOUND, 3, 0.5f);
+        later(COLLAPSE_LANDS, () -> thud(getBukkitEntity().getLocation()));
+    }
+
+    @Override
+    protected void onBreakbarBroken() {
+        super.onBreakbarBroken();
+        if (!collapsed) return;
+        breakbarBrokenDuration = COLLAPSE_TICKS;
+        restartBrokenTime();
+        gesture("collapse", 2);
+    }
+
+    void crackCrystals(Location place, double radius, double share) {
+        for (GildedCrystal crystal : List.copyOf(crystals.values())) {
+            if (crystal.isDeadOrDying() || Math.hypot(crystal.getX() - place.getX(), crystal.getZ() - place.getZ()) > radius + CRYSTAL_SIZE) continue;
+            crystal.crack(share);
+            soundAt(place, SHATTER_SOUND, 3, 0.9f);
+        }
+    }
+
+    List<Player> players() {
+        return players;
+    }
+
+    int round() {
+        return round;
+    }
+
+    int groundLeft() {
+        return groundLeft;
     }
 
     /** Skills could carry them away, although they cannot walk. */
@@ -836,25 +893,23 @@ public class GildedBoss extends ActionBoss {
     private void tickGrip() {
         // After a reconnect the same player is somebody else, and nobody holds them.
         if (!players.contains(held) || !held.isValid()) {
-            letGo();
-            endScene();
-            begin("recoil", 4);
+            release();
             return;
         }
         keepInHand();
         if (--gripLeft > 0) return;
         Player crushed = held;
         letGo();
-        cannotBeStopped();
         thud(crushed.getLocation());
         hurt(crushed, GRIP_DAMAGE, 0.9);
     }
 
     @Override
     protected void onNobodyLeft() {
+        hands.calm();
         if (held == null) return;
         letGo();
-        endScene();
+        holdBack(0);
     }
 
     private void letGo() {
@@ -897,6 +952,8 @@ public class GildedBoss extends ActionBoss {
         setPos(home.getX(), home.getY(), home.getZ());
         changeForm(SUN);
         playScene("rise", RISE_TICKS + 1, 0);
+        hands.summon();
+        hands.rise();
         round = 0;
         later(RISE_TICKS, this::beginRound);
     }
@@ -906,6 +963,8 @@ public class GildedBoss extends ActionBoss {
         if (rite != null) omen.show(Component.translatable("aether.gilded." + rite.name().toLowerCase(Locale.ROOT)), mood(rite), (double) riteLeft / ticks(rite));
         else if (burden > 0) omen.show(Component.translatable("aether.gilded.burden"), OmenBar.Mood.DEADLY, (double) burden / settings.skullTicks());
         else if (held != null) omen.show(Component.translatable("aether.gilded.grip", held.name()), OmenBar.Mood.DANGER, (double) gripLeft / GRIP_TICKS);
+        else if (collapsed) omen.show(Component.translatable("aether.gilded.collapsed"), OmenBar.Mood.CHANCE, (double) lying / COLLAPSE_TICKS);
+        else if (grounded && hands.stuck() >= 0) omen.show(Component.translatable("aether.gilded.stuck"), OmenBar.Mood.CHANCE, hands.stuck());
         else if (grounded) omen.show(Component.translatable("aether.gilded.grounded"), OmenBar.Mood.CHANCE, (double) groundLeft / GROUND_TICKS);
         else if (lying > 0) omen.show(Component.translatable("aether.gilded.fallen"), OmenBar.Mood.CHANCE, (double) lying / SUN.staggerTicks());
         else if (getCurrentPhase() == THIRD && beat >= 0) {
@@ -924,6 +983,7 @@ public class GildedBoss extends ActionBoss {
             boolean now = DodgeCue.isNow(left);
             omen.tell(player, Component.translatable(now ? "aether.gilded.dodge.now" : "aether.gilded.dodge.soon"), now ? OmenBar.Mood.CHANCE : OmenBar.Mood.DANGER, (double) left / DodgeCue.TICKS);
         } else if (seal != null) omen.tell(player, Component.translatable("aether.gilded.seal.own"), OmenBar.Mood.DANGER, (double) seal / SEAL_TICKS);
+        else if (hands.threat(player) instanceof GildedHands.Threat threat) omen.tell(player, Component.translatable(threat.text()), OmenBar.Mood.DANGER, (double) (threat.until() - tickCount) / threat.ticks());
         else if (!carriers.isEmpty()) omen.tell(player, Component.translatable("aether.gilded.seal.other"), OmenBar.Mood.DANGER, (double) Collections.max(carriers.values()) / SEAL_TICKS);
         else if (rite == Rite.JUDGEMENT && pillars.covers(player)) omen.tell(player, Component.translatable("aether.gilded.covered"), OmenBar.Mood.DONE, (double) riteLeft / ticks(rite));
     }
@@ -936,6 +996,7 @@ public class GildedBoss extends ActionBoss {
     /** Everything on the ground fades, without hurting anybody. */
     private void stopMagic() {
         letGo();
+        hands.calm();
         blasts.clear();
         plans.clear();
         shadows.forEach(Telegraph::close);
@@ -961,6 +1022,7 @@ public class GildedBoss extends ActionBoss {
     protected void onReset() {
         stopMagic();
         clearCrystals();
+        hands.clear();
         pillars.restore();
         changing = 0;
         attacks = 0;
@@ -971,11 +1033,14 @@ public class GildedBoss extends ActionBoss {
         beat = -1;
         lying = 0;
         grounded = false;
+        collapsed = false;
         groundLeft = 0;
     }
 
     /**
-     * Knows "ground", "fall" and "hover", or "hover2" for the second round. The rites and spells of his second body are
+     * Knows "ground", "fall" and "hover", or "hover2" and "ground2" for the second round. "hammer" sends a hand after
+     * somebody while he hovers. "fist", "sweep", "clap", "slam", "grab" and "three" are the attacks of his hands on the
+     * ground, "cut" snaps one of their threads and "cut2" both. The rites and spells of his second body are
      * called "judgement", "consecration", "flood", "seal", "burden" and "spears", and "sunset" ends a round.
      */
     @Override
@@ -998,35 +1063,69 @@ public class GildedBoss extends ActionBoss {
             beat = Round.of(round).ticks() - SUNSET_TICKS;
             return true;
         }
-        boolean hovers = part.matches("hover[1-9]?");
-        if (!hovers && !part.equals("ground") && !part.equals("fall")) return super.rehearse(part);
+        if (part.equals("hammer")) {
+            if (getCurrentPhase() == THIRD && beat >= 0) return hands.hammer(round, carriers.keySet());
+            rehearseSun("hover");
+            later(SHOCK_TICKS + 1, () -> hands.hammer(round, carriers.keySet()));
+            return true;
+        }
+        if (part.equals("cut") || part.equals("cut2")) {
+            bringDown();
+            return hands.cutNext() && (part.equals("cut") || hands.cutNext());
+        }
+        for (Attack attack : Attack.values()) {
+            if (!part.equals(attack.name().toLowerCase(Locale.ROOT))) continue;
+            bringDown();
+            String body = hands.rehearse(attack);
+            if (body != null) begin(body, 5);
+            return body != null;
+        }
+        if (part.matches("(hover|ground)[1-9]?|fall")) {
+            rehearseSun(part);
+            return true;
+        }
+        return super.rehearse(part);
+    }
+
+    private void bringDown() {
+        if (getCurrentPhase() != THIRD || !grounded || collapsed || walking) rehearseSun("ground");
+    }
+
+    private void rehearseSun(String part) {
+        boolean hovers = part.startsWith("hover");
         stopMagic();
         clearCrystals();
         pillars.breakAll();
         changing = 0;
         lying = 0;
         grounded = false;
+        collapsed = false;
         beat = -1;
         if (form() != SUN) changeForm(SUN);
         skipToPhase(THIRD);
         standBy();
+        hands.summon();
+        char number = part.charAt(part.length() - 1);
+        if (Character.isDigit(number)) round = number - '1';
+        else if (hovers) round = 0;
         if (hovers) {
-            round = part.length() > 5 ? part.charAt(5) - '1' : 0;
             beginRound();
+            hands.lift();
         } else if (part.equals("fall")) fall();
         else {
             endScene();
             land();
         }
-        return true;
     }
 
     private void rehearse(Runnable magic) {
         stopMagic();
         clearCrystals();
+        hands.clear();
         changing = 0;
         lying = 0;
         grounded = false;
+        collapsed = false;
         beat = -1;
         // The pillars broke before he hovered, and need a moment to grow again.
         boolean hovered = form() == SUN;
@@ -1046,7 +1145,9 @@ public class GildedBoss extends ActionBoss {
     @Override
     public void die(DamageSource damageSource) {
         super.die(damageSource);
-        if (isDeadOrDying()) end();
+        if (!isDeadOrDying()) return;
+        hands.leave();
+        end();
     }
 
     @Override
@@ -1058,6 +1159,7 @@ public class GildedBoss extends ActionBoss {
     private void end() {
         stopMagic();
         clearCrystals();
+        hands.clear();
         if (pillars != null) pillars.clear();
     }
 }

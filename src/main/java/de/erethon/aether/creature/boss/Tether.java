@@ -20,6 +20,7 @@ public final class Tether {
     private static final int SEGMENTS = 14;
     private static final Material[] RED = {Material.RED_CONCRETE, Material.RED_NETHER_BRICKS};
     private static final Material[] MAGENTA = {Material.MAGENTA_CONCRETE, Material.PURPLE_CONCRETE};
+    private static final Material[] GOLD = {Material.GOLD_BLOCK, Material.YELLOW_CONCRETE};
     private static final double TWIST = Math.PI / 3;
     private static final double STRAND_DISTANCE = 0.03;
     private static final float LOOSE_WIDTH = 0.05f;
@@ -51,6 +52,10 @@ public final class Tether {
     /** A thread of the magic of a necromancer. */
     static Tether magic() {
         return new Tether(MAGENTA);
+    }
+
+    static Tether gold() {
+        return new Tether(GOLD);
     }
 
     /**

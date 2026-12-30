@@ -5,9 +5,14 @@ import org.bukkit.Location;
 import org.bukkit.util.Vector;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
+import static de.erethon.aether.creature.boss.GildedMoves.Attack.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GildedBossTest {
@@ -139,25 +144,130 @@ class GildedBossTest {
         assertTrue(Pillars.hides(-9, 9, -12, 12));
     }
 
-    /** Wherever a player stands, one of his hands can reach them, and there is always a place where it cannot. */
+    /** His own moves only show what his hands do, so none of them hits and none comes by chance. */
     @Test
-    void theHandsReachEverybodyButLeaveAWayOut() {
-        for (double distance = 0; distance <= 8; distance += 0.25) {
-            MoveChooser.Situation situation = new MoveChooser.Situation(distance, false, 1, false, false);
-            assertNotNull(new MoveChooser(new Random(5)).choose(GildedMoves.SUN.moves(2), situation), "nothing at " + distance);
+    void onTheGroundOnlyTheHandsStrike() {
+        for (BossMove move : GildedMoves.SUN.moves()) assertTrue(move.strikes().isEmpty(), move.animation());
+        for (int i = 0; i < 50; i++) assertNull(new MoveChooser(new Random(i)).choose(GildedMoves.SUN.moves(2), new MoveChooser.Situation(3, true, 4, true, true)));
+        for (GildedMoves.Attack attack : GildedMoves.Attack.values()) for (GildedMoves.Side side : GildedMoves.Side.values()) {
+            assertEquals(attack.body(side), GildedMoves.SUN.move(attack.body(side)).animation());
         }
-        for (BossMove move : GildedMoves.SUN.moves()) {
-            for (Strike strike : move.strikes()) assertFalse(strike.hits(-4.8, 0) && strike.hits(8.4, 0), move.animation());
-            // Whoever moves in the last moment is safe.
-            for (Strike strike : move.strikes()) for (int frame = strike.tick() - 7; frame <= strike.tick(); frame++) assertFalse(move.turnsAt(frame), move.animation());
+        assertEquals("fist_r", GildedMoves.Attack.FIST.body(GildedMoves.Side.RIGHT));
+        assertEquals("clap", GildedMoves.Attack.CLAP.body(GildedMoves.Side.LEFT));
+    }
+
+    /** Whoever moves in the last moment is safe, and after its blow a hand is stuck long enough to run there. */
+    @Test
+    void everyBlowOfAHandCommitsAndThenOpens() {
+        for (GildedMoves.HandMove move : List.of(GildedMoves.FIST, GildedMoves.SWEEP, GildedMoves.CLAP, GildedMoves.SLAM, GildedMoves.THREE_FIRST.hand(), GildedMoves.THREE_SECOND.hand())) {
+            assertTrue(move.lands() - move.follows() >= 10, move.animation());
+            assertFalse(move.isOpenAt(move.lands() - 1), move.animation());
+            assertTrue(move.isOpenAt(move.lands()), move.animation());
+            assertTrue(move.openUntil() - move.openFrom() >= 30, move.animation());
+            assertFalse(move.isOpenAt(move.openUntil()), move.animation());
+            assertTrue(move.back() < move.ticks(), move.animation());
         }
-        assertTrue(GildedMoves.SUN.move("slam").strikes().getFirst().hits(-3, 0));
-        assertFalse(GildedMoves.SUN.move("sweep").strikes().getFirst().hits(-3, 0));
-        // He only takes hold of somebody when the fight wants it.
-        for (int i = 0; i < 300; i++) {
-            BossMove move = new MoveChooser(new Random(i)).choose(GildedMoves.SUN.moves(2), new MoveChooser.Situation(3, true, 4, true, true));
-            assertFalse(List.of("grab", "recoil").contains(move.animation()));
+        for (int frame = 0; frame <= GildedMoves.HAMMER.ticks(); frame++) assertFalse(GildedMoves.HAMMER.isOpenAt(frame));
+        assertTrue(GildedMoves.GRIP.isOpenAt(0));
+        for (GildedMoves.ThreeMove hand : List.of(GildedMoves.THREE_FIRST, GildedMoves.THREE_SECOND)) assertEquals(12, hand.pounds() - hand.huntsUntil());
+        assertFalse(GildedMoves.HandMove.sign("spears").isStrike());
+    }
+
+    @Test
+    void everyRoundTheHandsCanDoMore() {
+        assertEquals(1, GildedMoves.hammersIn(0));
+        assertEquals(2, GildedMoves.hammersIn(1));
+        assertFalse(GildedMoves.sameTarget(1));
+        assertTrue(GildedMoves.sameTarget(2) && GildedMoves.sameTarget(7));
+        assertEquals(1, GildedMoves.fistsIn(0));
+        assertEquals(2, GildedMoves.fistsIn(1));
+        assertEquals(EnumSet.of(FIST, SWEEP, SLAM), seen(0, 2, 2, 500));
+        assertEquals(EnumSet.of(FIST, SWEEP), seen(0, 2, 1, 500));
+        assertEquals(EnumSet.of(FIST, SWEEP, CLAP), seen(1, 2, 1, 500));
+        assertEquals(EnumSet.of(GRAB), seen(0, 2, 1, GildedMoves.GRAB_AT));
+        assertEquals(EnumSet.of(THREE), seen(2, 2, 1, GildedMoves.THREE_AT));
+        // Both only come once.
+        assertNotEquals(GRAB, GildedMoves.Attack.next(0, 2, 1, 100, true, true, null, new Random(1)));
+        assertNotEquals(THREE, GildedMoves.Attack.next(2, 2, 1, 100, true, true, null, new Random(1)));
+    }
+
+    /** Whatever takes both hands is gone with the first thread. */
+    @Test
+    void oneHandAloneOnlyStrikesAndSweeps() {
+        for (int round = 0; round < 5; round++) assertEquals(EnumSet.of(FIST, SWEEP), seen(round, 1, 4, 100));
+    }
+
+    private static EnumSet<GildedMoves.Attack> seen(int round, int up, int crowd, int left) {
+        EnumSet<GildedMoves.Attack> seen = EnumSet.noneOf(GildedMoves.Attack.class);
+        for (int seed = 0; seed < 300; seed++) seen.add(GildedMoves.Attack.next(round, up, crowd, left, false, false, FIST, new Random(seed * 7919L)));
+        return seen;
+    }
+
+    @Test
+    void theHammerGoesAroundAndSparesWhoeverCarriesASeal() {
+        Map<String, Integer> last = new HashMap<>();
+        List<String> all = List.of("a", "b", "c"), hunted = new ArrayList<>();
+        for (int i = 1; i <= 6; i++) {
+            String next = GildedMoves.nextInTurn(all, player -> last.getOrDefault(player, 0));
+            last.put(next, i);
+            hunted.add(next);
         }
+        assertEquals(List.of("a", "b", "c", "a", "b", "c"), hunted);
+        assertEquals("b", GildedMoves.nextInTurn(List.of("b", "c"), player -> last.getOrDefault(player, 0)));
+        assertNull(GildedMoves.nextInTurn(List.<String>of(), player -> 0));
+    }
+
+    /** Every 12 seconds, whichever crystals are left. */
+    @Test
+    void theHammerKeepsItsTime() {
+        for (int[] turn : new int[][]{{120, 120}, {0, 120}, {120, 0}}) {
+            List<Integer> times = new ArrayList<>();
+            int since = GildedMoves.HAMMER_PERIOD;
+            for (int tick = 0; tick < 740; tick++) {
+                since++;
+                if (!GildedMoves.isHammerTime(tick % (turn[0] + turn[1]), turn[0], turn[1] > 0, since)) continue;
+                times.add(tick);
+                since = 0;
+            }
+            assertTrue(times.size() >= 3, times.toString());
+            for (int i = 1; i < times.size(); i++) assertEquals(GildedMoves.HAMMER_PERIOD, times.get(i) - times.get(i - 1));
+        }
+    }
+
+    /** It passes everybody in its ring once, but nobody behind him, right next to him or far away. */
+    @Test
+    void theSweepGoesAroundHisFront() {
+        assertEquals(1, passes(6, 0));
+        assertEquals(1, passes(0, 6));
+        assertEquals(1, passes(0, -6));
+        assertEquals(0, passes(-6, 0));
+        assertEquals(0, passes(2, 0));
+        assertEquals(0, passes(12, 0));
+        // From its own side to the other.
+        assertTrue(GildedMoves.sweeps(0, 6, 0, 0.2) && GildedMoves.sweeps(0, -6, 0.8, 1));
+    }
+
+    private static int passes(double forward, double aside) {
+        boolean met = false;
+        for (int frame = GildedMoves.SWEEP.follows() + 1; frame <= GildedMoves.SWEEP.lands(); frame++) {
+            met |= GildedMoves.sweeps(forward, aside, GildedMoves.sweepPart(frame - 1), GildedMoves.sweepPart(frame));
+        }
+        return met ? 1 : 0;
+    }
+
+    @Test
+    void theClapStaysInTheHall() {
+        Vector right = new Vector(-1, 0, 0);
+        assertEquals(-1, GildedMoves.across(middle, new Location(null, 1, 0, 1), right).getX(), 1e-9);
+        for (double angle = 0; angle < 2 * Math.PI; angle += 0.3) {
+            Location wall = new Location(null, Math.cos(angle) * 20, 0, Math.sin(angle) * 20);
+            Vector across = GildedMoves.across(middle, wall, right);
+            assertTrue(across.dot(right) >= 0);
+            for (int side = -1; side <= 1; side += 2) assertTrue(wall.toVector().add(across.clone().multiply(9 * side)).length() < GildedMoves.HALL);
+        }
+        assertEquals(GildedMoves.HALL - 5, GildedMoves.toWall(middle, new Location(null, 5, 0, 0), new Vector(1, 0, 0)), 1e-9);
+        assertEquals(GildedMoves.HALL + 5, GildedMoves.toWall(middle, new Location(null, 5, 0, 0), new Vector(-1, 0, 0)), 1e-9);
+        assertEquals(1, GildedMoves.toWall(middle, new Location(null, 40, 0, 0), new Vector(1, 0, 0)), 1e-9);
     }
 
     @Test

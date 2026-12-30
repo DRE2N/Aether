@@ -2,9 +2,14 @@ package de.erethon.aether.creature.boss;
 
 import org.bukkit.Location;
 import org.bukkit.util.Vector;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.ToIntFunction;
+import java.util.random.RandomGenerator;
 
 import static de.erethon.aether.creature.boss.BossMove.Purpose.*;
 
@@ -35,16 +40,257 @@ final class GildedMoves {
                     BossMove.of("cast", 40, 0, 0, 14).often(0))
             .walks(1, 2.7, 7).pauses(24).staggers(90).sounds("minecraft:item.mace.smash_air", "minecraft:entity.iron_golem.attack");
 
-    /** While he hovers he only knows magic. These are for the time on the ground, where he fights with his huge hands. */
+    /**
+     * In his last body he only leads his hands, see {@link GildedHands}. None of these hits anybody, and the fight says when
+     * they come. While he hovers he knows magic instead.
+     */
     static final BossForm SUN = BossForm.of("gilded_sun",
-                    BossMove.of("fist", 72, 2.6, 8, 20, Strike.circle(28, 2.6, 5.5, 0.4), Strike.circle(46, 2.6, 5.5, 0.4)).aims(31, 39).often(3),
-                    BossMove.of("sweep", 66, 0, 7, 24, Strike.sweep(32, 8, 190, 0.35)),
-                    BossMove.of("clap", 76, 1.5, 8, 27, Strike.line(36, 8, 2.8, 0.5)),
-                    BossMove.of("slam", 60, 0, 3.6, 0, Strike.circle(28, 4.4, 0, 0.4)),
-                    // It only takes hold of somebody, see GildedBoss.
-                    BossMove.of("grab", 62, 0, 5, 19, Strike.circle(26, 2, 3.5, 0)).often(0),
-                    BossMove.of("recoil", 50, 0, 0, 0).often(0))
+                    BossMove.of("fist_r", 60, 0, 0, 20).often(0),
+                    BossMove.of("fist_l", 60, 0, 0, 20).often(0),
+                    BossMove.of("sweep_r", 60, 0, 0, 0).often(0),
+                    BossMove.of("sweep_l", 60, 0, 0, 0).often(0),
+                    BossMove.of("clap", 76, 0, 0, 24).often(0),
+                    BossMove.of("slam", 60, 0, 0, 0).often(0),
+                    BossMove.of("grab_r", 62, 0, 0, 30).often(0),
+                    BossMove.of("grab_l", 62, 0, 0, 30).often(0),
+                    BossMove.of("grip", 110, 0, 0, 0).often(0),
+                    BossMove.of("recoil", 50, 0, 0, 0).often(0),
+                    BossMove.of("three", 186, 0, 0, 96).often(0))
             .walks(0.95, 2.7, 6.5f).pauses(22).staggers(200).sounds("minecraft:item.mace.smash_air", "minecraft:entity.iron_golem.attack");
+
+    // -- His great hands. Their distances are blocks in the world, whatever the size of the model.
+
+    enum Side {
+        RIGHT("r", "Gilded_Hand_Right"), LEFT("l", "Gilded_Hand_Left");
+
+        private final String letter;
+        private final String creature;
+
+        Side(String letter, String creature) {
+            this.letter = letter;
+            this.creature = creature;
+        }
+
+        String creature() {
+            return creature;
+        }
+
+        Side other() {
+            return this == RIGHT ? LEFT : RIGHT;
+        }
+
+        /** 1 to his right, -1 to his left. */
+        int sign() {
+            return this == RIGHT ? 1 : -1;
+        }
+    }
+
+    /**
+     * An animation of a hand.
+     *
+     * @param follows   until that tick it stays with its target, and whoever moves after that is safe
+     * @param lands     tick of its blow, or the last one that it lands, or 0 if it hits nobody
+     * @param openFrom  from that tick it is stuck and can be hurt
+     * @param openUntil until that one
+     * @param back      from that tick it returns to his side
+     */
+    record HandMove(String animation, int ticks, int follows, int lands, int openFrom, int openUntil, int back) {
+
+        private static HandMove shown(String animation, int ticks) {
+            return new HandMove(animation, ticks, 0, 0, 0, 0, 0);
+        }
+
+        /** The same gesture as his own while he casts. */
+        static HandMove sign(String spell) {
+            return shown(spell, switch (spell) {
+                case "spears", "seal" -> 40;
+                case "sunset" -> 68;
+                default -> 44;
+            });
+        }
+
+        boolean isStrike() {
+            return lands > 0 || openUntil > 0;
+        }
+
+        boolean isOpenAt(int frame) {
+            return frame >= openFrom && frame < openUntil;
+        }
+    }
+
+    static final HandMove HAMMER = new HandMove("hammer", 76, 32, 46, 0, 0, 56);
+    static final HandMove FIST = new HandMove("fist", 86, 20, 32, 32, 72, 72);
+    static final HandMove SWEEP = new HandMove("sweep", 86, 28, 42, 42, 72, 72);
+    static final HandMove CLAP = new HandMove("clap", 104, 24, 40, 40, 90, 90);
+    static final HandMove SLAM = new HandMove("slam", 70, 18, 28, 28, 58, 58);
+    static final HandMove GRAB = new HandMove("grab", 62, 30, 40, 0, 0, 40);
+    static final HandMove GRIP = new HandMove("grip", 110, 0, 0, 0, 110, 96);
+    static final HandMove CRUSH = new HandMove("crush", 110, 28, 80, 0, 0, 90);
+    static final HandMove HAND_RISE = HandMove.shown("rise", 84);
+    static final HandMove HAND_LIFT = HandMove.shown("lift", 30);
+    static final HandMove HAND_MEND = HandMove.shown("mend", 30);
+    static final HandMove HAND_FALL = HandMove.shown("fall", 16);
+    static final HandMove HAND_RECOIL = HandMove.shown("recoil", 50);
+    static final HandMove HAND_STAGGER = new HandMove("stagger", 200, 0, 0, 0, 0, 186);
+
+    /**
+     * What one hand does in the combo: a fist, and then it lines up for the clap.
+     *
+     * @param pounds tick of its fist
+     */
+    record ThreeMove(HandMove hand, int huntsFrom, int huntsUntil, int pounds, int linesUpFrom) {
+    }
+
+    static final ThreeMove THREE_FIRST = new ThreeMove(new HandMove("three_first", 186, 96, 112, 112, 172, 172), 20, 40, 52, 72);
+    static final ThreeMove THREE_SECOND = new ThreeMove(new HandMove("three_second", 186, 96, 112, 112, 172, 172), 40, 60, 72, 80);
+    static final int THREE_LINED_UP = 96;
+
+    /** The hand that is left acts faster by this share. */
+    static final double HASTE = 0.15;
+    static final int CROWD_SIZE = 2;
+    /** He takes hold of somebody and strikes three times once each time, when that many ticks are left on the ground. */
+    static final int GRAB_AT = 330;
+    static final int THREE_AT = 430;
+    /** An attack comes that much less often right after itself. */
+    private static final double REPEATED = 0.25;
+
+    /** What his hands can do on the ground. */
+    enum Attack {
+        FIST(3, false, 0), SWEEP(2, false, 0), SLAM(4, true, 0), CLAP(2.5, true, 1), GRAB(0, true, 0), THREE(0, true, 2);
+
+        private final double weight;
+        private final boolean both;
+        private final int firstRound;
+
+        Attack(double weight, boolean both, int firstRound) {
+            this.weight = weight;
+            this.both = both;
+            this.firstRound = firstRound;
+        }
+
+        /** Whether it is gone as soon as one thread is cut. The hand that grabs somebody needs the other one to strike. */
+        boolean needsBoth() {
+            return both;
+        }
+
+        /** What he does meanwhile. */
+        String body(Side side) {
+            String name = name().toLowerCase(Locale.ROOT);
+            return this == FIST || this == SWEEP || this == GRAB ? name + "_" + side.letter : name;
+        }
+
+        /**
+         * @param up    how many hands still hang on their thread
+         * @param crowd how many players stand close to him
+         */
+        boolean isPossible(int round, int up, int crowd) {
+            return round >= firstRound && up >= (both ? 2 : 1) && (this != SLAM || crowd >= CROWD_SIZE);
+        }
+
+        /** @param left ticks until he wants to rise again */
+        static Attack next(int round, int up, int crowd, int left, boolean grabbed, boolean combined, @Nullable Attack last, RandomGenerator random) {
+            if (!combined && left <= THREE_AT && THREE.isPossible(round, up, crowd)) return THREE;
+            if (!grabbed && left <= GRAB_AT && GRAB.isPossible(round, up, crowd)) return GRAB;
+            List<Attack> possible = Arrays.stream(values()).filter(attack -> attack.weight > 0 && attack.isPossible(round, up, crowd)).toList();
+            double roll = random.nextDouble() * possible.stream().mapToDouble(attack -> attack.weightAfter(last)).sum();
+            for (Attack attack : possible) {
+                roll -= attack.weightAfter(last);
+                if (roll <= 0) return attack;
+            }
+            return possible.getLast();
+        }
+
+        private double weightAfter(@Nullable Attack last) {
+            return this == last ? weight * REPEATED : weight;
+        }
+    }
+
+    static int hammersIn(int round) {
+        return round == 0 ? 1 : 2;
+    }
+
+    /** Whether both hammers go for the same player, one after the other. */
+    static boolean sameTarget(int round) {
+        return round >= 2;
+    }
+
+    static int fistsIn(int round) {
+        return round == 0 ? 1 : 2;
+    }
+
+    /** From the beginning of one hammer to the next. */
+    static final int HAMMER_PERIOD = GildedMoves.GREAT_TICKS + GildedMoves.SMALL_TICKS;
+    /** Both hands show which of the great powers comes, and only then one of them is free. */
+    static final int SIGN_TICKS = 44;
+
+    /**
+     * Whether it is time for a hammer. It belongs to the small powers. If there are none left, it comes after the sign of a
+     * great one.
+     *
+     * @param step  ticks since the turn of the powers began
+     * @param pause ticks at its beginning that belong to a great power
+     * @param since ticks since the last hammer
+     */
+    static boolean isHammerTime(int step, int pause, boolean small, int since) {
+        return since >= HAMMER_PERIOD && step == (small ? pause : SIGN_TICKS);
+    }
+
+    /** @param last when it was the turn of somebody, higher for later. 0 for never */
+    static <T> @Nullable T nextInTurn(List<T> possible, ToIntFunction<T> last) {
+        return possible.stream().min(Comparator.comparingInt(last)).orElse(null);
+    }
+
+    static final double SWEEP_RADIUS = 6.5;
+    /** The hand reaches from 4.7 to 8.6 blocks around him. Whoever it does not touch is not hit. */
+    static final double SWEEP_INNER = 4.25;
+    static final double SWEEP_OUTER = 9.25;
+    static final double SWEEP_DEGREES = 200;
+    /** By then the hand lies on its edge where the arc begins. */
+    static final int SWEEP_LAID = 14;
+    private static final double SWEEP_MARGIN = 2;
+
+    /** How much of the arc lies behind the hand, from 0 to 1. */
+    static double sweepPart(int frame) {
+        return Math.clamp((double) (frame - SWEEP.follows()) / (SWEEP.lands() - SWEEP.follows()), 0, 1);
+    }
+
+    /** Degrees from his front towards the side of the hand that sweeps. */
+    static double sweepAngle(double part) {
+        return SWEEP_DEGREES * (0.5 - part);
+    }
+
+    /**
+     * @param forward how far somebody stands in front of him
+     * @param aside   how far to the side of the hand that sweeps
+     * @return whether it passes them between these two parts of the arc
+     */
+    static boolean sweeps(double forward, double aside, double before, double part) {
+        double away = Math.hypot(forward, aside), angle = Math.toDegrees(Math.atan2(aside, forward));
+        return away >= SWEEP_INNER && Strike.circle(0, SWEEP_OUTER, 0, 0).hits(forward, aside)
+                && angle <= sweepAngle(before) + SWEEP_MARGIN && angle >= sweepAngle(part) - SWEEP_MARGIN;
+    }
+
+    static Vector right(Vector front) {
+        return new Vector(-front.getZ(), 0, front.getX());
+    }
+
+    /** This close to the middle of the hall the clap comes from his sides, otherwise along the wall. */
+    private static final double CLAP_MIDDLE = 4;
+
+    /** @return from the middle of a clap to the right hand, so that neither of them ends up in the wall */
+    static Vector across(Location home, Location middle, Vector right) {
+        Vector out = middle.toVector().subtract(home.toVector()).setY(0);
+        if (out.length() <= CLAP_MIDDLE) return right.clone().setY(0).normalize();
+        Vector along = right(out).normalize();
+        return along.dot(right) < 0 ? along.multiply(-1) : along;
+    }
+
+    /** @return how far it is from a place to the wall of the hall, at least 1 */
+    static double toWall(Location home, Location from, Vector way) {
+        Vector there = from.toVector().subtract(home.toVector()).setY(0);
+        double along = there.dot(way), inside = along * along - there.lengthSquared() + HALL * HALL;
+        return Math.max(1, inside <= 0 ? 0 : Math.sqrt(inside) - along);
+    }
 
     /** What he does in the middle of the hall in his second body. */
     enum Rite { JUDGEMENT, CONSECRATION, TIDE }
