@@ -63,9 +63,11 @@ final class CrowdSteering {
                             busy = false;
                         }
                     });
-                } catch (RuntimeException failure) {
+                } catch (RejectedExecutionException overloaded) {
                     busy = false;
-                    if (!(failure instanceof RejectedExecutionException)) throw failure;
+                } catch (Throwable failure) {
+                    busy = false; // Also after an Error, or no mob would be steered again
+                    throw failure;
                 }
             });
         } catch (RejectedExecutionException overloaded) {

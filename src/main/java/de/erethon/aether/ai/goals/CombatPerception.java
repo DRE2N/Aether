@@ -214,8 +214,9 @@ public final class CombatPerception {
                 workers.execute(() -> {
                     for (Query q : batch) {
                         if (q.answer.isCancelled() || Thread.currentThread().isInterrupted()) continue;
+                        // Also after an Error, or the mob would wait for its answer
                         try { q.answer.complete(search(view, q)); }
-                        catch (RuntimeException ex) { q.answer.completeExceptionally(ex); }
+                        catch (Throwable ex) { q.answer.completeExceptionally(ex); }
                     }
                 });
             } catch (RejectedExecutionException full) {
