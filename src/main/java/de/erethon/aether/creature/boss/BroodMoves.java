@@ -88,6 +88,11 @@ final class BroodMoves {
         return phase >= 5 ? 4 : phase >= 3 ? 3 : 2;
     }
 
+    /** @return ticks until she jumps on somebody again, so that nobody can count along */
+    static int nextJump(int usual, RandomGenerator random) {
+        return (int) Math.round(usual * random.nextDouble(0.6, 1.4));
+    }
+
     /** An egg knocks for that many ticks before it hatches. */
     static final int KNOCKS = 80;
     private static final double GLOWS_AT = 0.35;

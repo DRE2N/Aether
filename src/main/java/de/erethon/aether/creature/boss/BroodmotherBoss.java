@@ -42,8 +42,8 @@ import static de.erethon.aether.creature.boss.BroodMoves.*;
 
 /**
  * The Broodmother, a huge spider that fights in her nest, and the nest fights with her: eggs ripen, poison takes away the
- * ground and webs the sight. Her abdomen tells what she is about to do. She climbs a wall three times and throws herself
- * on one after the other, which nobody can prevent. That breaks rocks out of the ceiling, and these are the only cover when she spins
+ * ground and webs the sight. Her abdomen tells what she is about to do. Every now and then she climbs a wall and throws herself
+ * on somebody, and three times on one after the other, which nobody can prevent. That breaks rocks out of the ceiling, and these are the only cover when she spins
  * and shoots spikes in all directions. She has one body and one bar, but every part of the fight is denser than the last.
  */
 public class BroodmotherBoss extends ActionBoss {
@@ -137,7 +137,7 @@ public class BroodmotherBoss extends ActionBoss {
         abstract void close();
     }
 
-    private enum Kind { SLAM, SLAM_LONGER, SLAM_AND_BURST, WHIRL, WHIRL_TWICE }
+    private enum Kind { JUMP, SLAM, SLAM_LONGER, SLAM_AND_BURST, WHIRL, WHIRL_TWICE }
 
     private final BroodSettings settings;
     private final Blasts blasts = new Blasts();
@@ -154,6 +154,8 @@ public class BroodmotherBoss extends ActionBoss {
     private int webIn = WEB_PERIOD / 2;
     private int fieldsIn = FIELD_PERIOD / 4;
     private int clutchIn = FIRST_CLUTCH;
+    /** Ticks until she jumps on somebody, besides the great attacks that depend on her health. */
+    private int jumpIn;
     private int bites;
     /** Ticks for which she lies open after a great attack. */
     private int open;
@@ -181,6 +183,7 @@ public class BroodmotherBoss extends ActionBoss {
         boulders = new Boulders();
         webs = new Webs(getBukkitLivingEntity(), effects, settings);
         brood = new Brood(this, settings);
+        jumpIn = nextJump(settings.jumpTicks(), ThreadLocalRandom.current());
         later(RISE_TICKS / 2, () -> sound(ROAR, 3, 0.6f));
     }
 
@@ -211,13 +214,13 @@ public class BroodmotherBoss extends ActionBoss {
     @Override
     protected void onPhaseStart(int phase) {
         super.onPhaseStart(phase);
-        waiting.add(Kind.values()[switch (phase) {
-            case 1 -> 0;
-            case 2 -> 3;
-            case 3 -> 1;
-            case 4 -> 4;
-            default -> 2;
-        }]);
+        waiting.add(switch (phase) {
+            case 1 -> Kind.SLAM;
+            case 2 -> Kind.WHIRL;
+            case 3 -> Kind.SLAM_LONGER;
+            case 4 -> Kind.WHIRL_TWICE;
+            default -> Kind.SLAM_AND_BURST;
+        });
         if (phase == FRENZY) pauseFactor = FRENZY_PAUSE;
     }
 
@@ -230,6 +233,8 @@ public class BroodmotherBoss extends ActionBoss {
         boulders.tick(fighters);
         webs.tick(fighters);
         if (open > 0) open--;
+        // Only between two attacks, so that none of them breaks off.
+        if (jumpIn <= 0 && great == null && waiting.isEmpty() && open == 0 && !isAttacking() && !isInScene()) waiting.add(Kind.JUMP);
         if (great == null && !waiting.isEmpty() && open == 0 && !isBreakbarBroken()) begin(waiting.poll());
         // Before a great attack is over, time stands still for the eggs.
         brood.tick(fighters, great == null && !isInScene());
@@ -241,6 +246,7 @@ public class BroodmotherBoss extends ActionBoss {
         } else if (!isInScene() && !isBreakbarBroken()) {
             webIn--;
             fieldsIn--;
+            if (open == 0) jumpIn--;
         }
         // New ones come all the time, whatever she does.
         if (--clutchIn <= 0) {
@@ -391,7 +397,10 @@ public class BroodmotherBoss extends ActionBoss {
         clearGround();
         standBy();
         current = kind;
+        // Counted from her last great attack, whichever it was.
+        jumpIn = nextJump(settings.jumpTicks(), ThreadLocalRandom.current());
         great = switch (kind) {
+            case JUMP -> new Slam(1, false);
             case SLAM -> new Slam(jumps(1), false);
             case SLAM_LONGER -> new Slam(jumps(3), false);
             case SLAM_AND_BURST -> new Slam(jumps(FRENZY), true);
@@ -880,16 +889,18 @@ public class BroodmotherBoss extends ActionBoss {
         webIn = WEB_PERIOD / 2;
         fieldsIn = FIELD_PERIOD / 4;
         clutchIn = FIRST_CLUTCH;
+        jumpIn = nextJump(settings.jumpTicks(), ThreadLocalRandom.current());
         bites = 0;
     }
 
     /**
-     * Knows "slam", "slam2" with one more jump, "slam3" with the most of them, after which her brood bursts, "whirl",
+     * Knows "jump", which she does at any time, "slam", "slam2" with one more jump, "slam3" with the most of them, after which her brood bursts, "whirl",
      * "whirl2" with two salvos, "eggs", "hatch" and "rocks" besides her moves.
      */
     @Override
     public boolean rehearse(@NotNull String part) {
         Kind kind = switch (part) {
+            case "jump" -> Kind.JUMP;
             case "slam" -> Kind.SLAM;
             case "slam2" -> Kind.SLAM_LONGER;
             case "slam3" -> Kind.SLAM_AND_BURST;
@@ -910,14 +921,16 @@ public class BroodmotherBoss extends ActionBoss {
         }
         stopEverything();
         waiting.clear();
-        if (form() != BROODING) changeForm(BROODING);
-        skipToPhase(switch (kind) {
-            case SLAM -> 1;
-            case WHIRL -> 2;
-            case SLAM_LONGER -> 3;
-            case WHIRL_TWICE -> 4;
-            case SLAM_AND_BURST -> FRENZY;
-        });
+        if (kind != Kind.JUMP) {
+            if (form() != BROODING) changeForm(BROODING);
+            skipToPhase(switch (kind) {
+                case JUMP, SLAM -> 1;
+                case WHIRL -> 2;
+                case SLAM_LONGER -> 3;
+                case WHIRL_TWICE -> 4;
+                case SLAM_AND_BURST -> FRENZY;
+            });
+        }
         standBy();
         endScene();
         waiting.add(kind);

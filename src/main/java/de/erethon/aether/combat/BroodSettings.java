@@ -11,14 +11,15 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * The brood, the poison and the webs of the Broodmother: boss.brood, boss.poison and boss.web of a mob, shared with Hermes.
+ * The jumps, the brood, the poison and the webs of the Broodmother: boss.jump, boss.brood, boss.poison and boss.web of a mob, shared with Hermes.
  *
+ * @param jumpTicks       between two jumps on average, besides those that depend on her health
  * @param eggHealth       what an egg can take, as a share of the health of the boss
  * @param hatchlingHealth the same for a small spider
  * @param hatchlings      small spiders in one egg
  * @param atMost          small spiders at the same time. Eggs that would exceed it wait.
  */
-public record BroodSettings(int clutchTicks, int ripenTicks, double eggHealth, double hatchlingHealth, int hatchlings, int atMost, int poisonTicks, int webTicks, Opacity opacity) {
+public record BroodSettings(int jumpTicks, int clutchTicks, int ripenTicks, double eggHealth, double hatchlingHealth, int hatchlings, int atMost, int poisonTicks, int webTicks, Opacity opacity) {
 
     /** How much a web in the face hides. */
     public enum Opacity {
@@ -36,6 +37,7 @@ public record BroodSettings(int clutchTicks, int ripenTicks, double eggHealth, d
     private static final Map<String, Range> RANGES = new LinkedHashMap<>();
 
     static {
+        RANGES.put("boss.jump.everySeconds", new Range(20, 5, 300, false));
         RANGES.put("boss.brood.clutchSeconds", new Range(7, 2, 300, false));
         RANGES.put("boss.brood.ripenSeconds", new Range(14, 3, 120, false));
         RANGES.put("boss.brood.eggHealthPercent", new Range(1, 0.01, 20, false));
@@ -48,7 +50,7 @@ public record BroodSettings(int clutchTicks, int ripenTicks, double eggHealth, d
 
     /** @param mob the configuration of a mob, or null for what is usual */
     public static BroodSettings of(ConfigurationSection mob) {
-        return new BroodSettings(ticks(mob, "boss.brood.clutchSeconds"), ticks(mob, "boss.brood.ripenSeconds"), value(mob, "boss.brood.eggHealthPercent") / 100,
+        return new BroodSettings(ticks(mob, "boss.jump.everySeconds"), ticks(mob, "boss.brood.clutchSeconds"), ticks(mob, "boss.brood.ripenSeconds"), value(mob, "boss.brood.eggHealthPercent") / 100,
                 value(mob, "boss.brood.hatchlingHealthPercent") / 100, (int) value(mob, "boss.brood.hatchlings"), (int) value(mob, "boss.brood.atMost"),
                 ticks(mob, "boss.poison.seconds"), ticks(mob, "boss.web.seconds"), opacity(mob));
     }

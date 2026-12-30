@@ -108,6 +108,15 @@ class BroodmotherBossTest {
     }
 
     @Test
+    void nobodyCanCountUntilSheJumps() {
+        Random random = new Random(5);
+        List<Integer> times = IntStream.range(0, 2000).map(i -> BroodMoves.nextJump(400, random)).boxed().toList();
+        assertTrue(times.stream().allMatch(time -> time >= 240 && time <= 560));
+        assertTrue(times.stream().distinct().count() > 200);
+        assertEquals(400, times.stream().mapToInt(Integer::intValue).average().orElseThrow(), 10);
+    }
+
+    @Test
     void anEggGlowsAndThenKnocksForFourSeconds() {
         assertEquals(1, BroodMoves.ripeness(0, 280));
         assertEquals(1, BroodMoves.ripeness(97, 280));

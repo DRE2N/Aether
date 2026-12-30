@@ -11,7 +11,7 @@ class BroodSettingsTest {
 
     @Test
     void whatIsMissingIsAsUsual() {
-        BroodSettings usual = new BroodSettings(140, 280, 0.01, 0.004, 3, 9, 120, 100, BroodSettings.Opacity.NORMAL);
+        BroodSettings usual = new BroodSettings(400, 140, 280, 0.01, 0.004, 3, 9, 120, 100, BroodSettings.Opacity.NORMAL);
         assertEquals(usual, BroodSettings.of(null));
         assertEquals(usual, BroodSettings.of(new YamlConfiguration()));
         assertEquals(List.of(), BroodSettings.validate(new YamlConfiguration()));
@@ -20,11 +20,13 @@ class BroodSettingsTest {
     @Test
     void valuesAreRead() {
         YamlConfiguration mob = new YamlConfiguration();
+        mob.set("boss.jump.everySeconds", 12);
         mob.set("boss.brood.ripenSeconds", 10.5);
         mob.set("boss.brood.hatchlings", 2);
         mob.set("boss.web.opacity", "Dense");
         assertEquals(List.of(), BroodSettings.validate(mob));
         BroodSettings settings = BroodSettings.of(mob);
+        assertEquals(240, settings.jumpTicks());
         assertEquals(210, settings.ripenTicks());
         assertEquals(2, settings.hatchlings());
         assertEquals(BroodSettings.Opacity.DENSE, settings.opacity());
@@ -34,11 +36,13 @@ class BroodSettingsTest {
     void whatMakesNoSenseIsReportedAndStaysInRange() {
         YamlConfiguration mob = new YamlConfiguration();
         mob.set("boss.brood.hatchlings", 2.5);
+        mob.set("boss.jump.everySeconds", 1);
         mob.set("boss.brood.clutchSeconds", 1);
         mob.set("boss.poison.seconds", "long");
         mob.set("boss.web.opacity", "thick");
-        assertEquals(List.of("boss.brood.clutchSeconds must be between 2 and 300.", "boss.brood.hatchlings must be a whole number.",
+        assertEquals(List.of("boss.jump.everySeconds must be between 5 and 300.", "boss.brood.clutchSeconds must be between 2 and 300.", "boss.brood.hatchlings must be a whole number.",
                 "boss.poison.seconds must be a number.", "boss.web.opacity must be one of light, normal, dense."), BroodSettings.validate(mob));
+        assertEquals(100, BroodSettings.of(mob).jumpTicks());
         assertEquals(40, BroodSettings.of(mob).clutchTicks());
         assertEquals(BroodSettings.Opacity.NORMAL, BroodSettings.of(mob).opacity());
     }

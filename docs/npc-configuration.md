@@ -749,6 +749,8 @@ reads these. The values here are the defaults:
 
 ```yaml
 boss:
+  jump:
+    everySeconds: 20            # 5 to 300, on average, a jump on a random player besides those that depend on her health
   brood:
     clutchSeconds: 7            # 2 to 300, a new egg every so often, two from half health on
     ripenSeconds: 14            # 3 to 120, until an egg hatches
@@ -767,7 +769,7 @@ She needs the mobs `Broodmother_Egg` and `Broodmother_Spiderling`, the models
 `broodmother_spent`, `brood_egg` and `spiderling` and the effects `Venom` and
 `Slow`. Her nest is round with a radius of 21 blocks and walls of 19 blocks to
 climb at 90, 210 and 330 degrees (0 is +x, 90 is +z) from where she spawns.
-`/aether debug boss <part>` starts `slam`, `slam2`, `slam3`, `whirl`, `whirl2`,
+`/aether debug boss <part>` starts `jump`, `slam`, `slam2`, `slam3`, `whirl`, `whirl2`,
 `eggs`, `hatch`, `rocks`, `stagger` or one of her moves.
 
 Strix (`class: de.erethon.aether.creature.boss.StrixBoss`) also reads these. The
