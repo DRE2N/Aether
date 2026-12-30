@@ -770,6 +770,61 @@ climb at 90, 210 and 330 degrees (0 is +x, 90 is +z) from where she spawns.
 `/aether debug boss <part>` starts `slam`, `slam2`, `slam3`, `whirl`, `whirl2`,
 `eggs`, `hatch`, `rocks`, `stagger` or one of her moves.
 
+Strix (`class: de.erethon.aether.creature.boss.StrixBoss`) also reads these. The
+values here are the defaults:
+
+```yaml
+boss:
+  trials:
+    roundDamagePercent: 5       # 0 to 11, share of her health that a solved round costs
+    roundsToPass: 2             # 1 to 3, solved rounds that pass a trial
+    failDamagePercent: 40       # 0 to 95, share of the health of every player that a lost round costs
+  dictation:
+    firstSeconds: 20            # 5 to 120, time for the first round in the library
+    moreSeconds: 4              # 0 to 60, how much longer every further round is
+    aloneMoreSeconds: 10        # 0 to 60, how much longer every round is for one player. Two get two thirds of it, three a third
+    splashDamagePercent: 30     # 0 to 95, share of the health of whoever stands at a wrong desk
+    dropDamagePercent: 30       # 0 to 95, share of the health of whoever a drop of ink hits in the last round
+  scales:
+    seconds: 14                 # 5 to 120, time for a round in the court
+  games:
+    seconds: 70                 # 10 to 300, time for all duels in the arena
+    damagePercent: 15           # 0 to 33, share of her health that all won duels cost together
+    healthPerPlayerPercent: 20  # 0 to 300, what each further player adds to her health in the dungeon
+  gaze:
+    everySeconds: 25            # 8 to 120, while she fights herself
+    angle: 55                   # 10 to 120, whoever looks closer at her head than that is caught
+    porcelainSeconds: 3         # 0.5 to 5, how long they cannot move
+    porcelainDamagePercent: 50  # 0 to 300, how much more damage they take meanwhile
+    damagePercent: 30           # 0 to 95, only while she fights herself
+  guardians:                    # shares of the health of Strix
+    bailiffHealthPercent: 35    # 0.1 to 200
+    figurineHealthPercent: 25   # 0.1 to 200
+    gladiatorHealthPercent: 8   # 0.1 to 200, against four players, and more in a small group
+  penalties:                    # what a lost trial costs in the next part of the fight
+    ink: true                   # library: ink on the screen
+    chains: true                # court: only one dodge
+    gladiators: true            # arena: whoever still stands fights on her side
+  finale:
+    nightEverySeconds: 45       # 15 to 300, only if the trial of the library was lost
+    nightSeconds: 10            # 2 to 60
+    verdictEverySeconds: 30     # 10 to 300, only if the trial of the court was lost
+```
+
+She needs the mobs `Strix_Bailiff`, `Strix_Figurine`, `Strix_Murmillo` and
+`Strix_Retiarius` with their models and the effect `Stun`. Without a figure its
+fight is over at once. She also needs her three halls: she spawns in the middle of
+the lowest one, the others are 20 and 40 blocks above it, and `StrixHalls` has all
+further measures. North is where she sits. She opens and closes the door in the
+south and brings everybody from hall to hall. If a group falls, the next Strix at
+the same place within a minute goes on where they were.
+
+`/aether debug boss <part>` starts the trials `library`, `court` and `arena`, the
+fights `bailiff` and `pair` against her figures, or `finale`, `finale_won` and
+`finale_lost`, as if all trials had been passed or lost. `solve` and `fail` decide
+the running round, and `skip` ends the current part. `gaze`, `blink`, `dive`,
+`stagger` and her moves work wherever they make sense.
+
 The bosses below the cathedral of Rotterswall, Zamuel
 (`class: de.erethon.aether.creature.boss.ZamuelBoss`) and Algatus
 (`class: de.erethon.aether.creature.boss.AlgatusBoss`), also read these. Zamuel

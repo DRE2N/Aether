@@ -1,0 +1,67 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "aether:item/strix_dictation_moon.png",
+      "height": 10,
+      "ascent": 8,
+      "chars": [
+        "\ue700"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "aether:item/strix_dictation_star.png",
+      "height": 10,
+      "ascent": 8,
+      "chars": [
+        "\ue701"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "aether:item/strix_dictation_heart.png",
+      "height": 10,
+      "ascent": 8,
+      "chars": [
+        "\ue702"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "aether:item/strix_dictation_leaf.png",
+      "height": 10,
+      "ascent": 8,
+      "chars": [
+        "\ue703"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "aether:item/strix_dictation_key.png",
+      "height": 10,
+      "ascent": 8,
+      "chars": [
+        "\ue704"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "aether:item/strix_dictation_hourglass.png",
+      "height": 10,
+      "ascent": 8,
+      "chars": [
+        "\ue705"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "aether:item/strix_dictation_blank.png",
+      "height": 10,
+      "ascent": 8,
+      "chars": [
+        "\ue706"
+      ]
+    }
+  ]
+}

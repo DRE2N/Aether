@@ -13,3 +13,5 @@ required. Unpack each into the folder named here and pass their parent folder to
 | `horror` | Horror Hit Soundpack 1 | https://opengameart.org/content/horror-hit-soundpack-1 |
 | `heart` | Heartbeat sounds | https://opengameart.org/content/heartbeat-sounds |
 | `ghost` | Ghost breath | https://opengameart.org/content/ghost-breath |
+
+The sounds in `strix` (three hoots and a screech) are not from a pack. They were synthesised for her.

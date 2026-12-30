@@ -1,4 +1,32 @@
 {
+ "strix.screech": {
+  "sounds": [
+   {
+    "name": "aether:strix/screech"
+   }
+  ]
+ },
+ "strix.tone_1": {
+  "sounds": [
+   {
+    "name": "aether:strix/tone_1"
+   }
+  ]
+ },
+ "strix.tone_2": {
+  "sounds": [
+   {
+    "name": "aether:strix/tone_2"
+   }
+  ]
+ },
+ "strix.tone_3": {
+  "sounds": [
+   {
+    "name": "aether:strix/tone_3"
+   }
+  ]
+ },
  "twins.dread": {
   "sounds": [
    {

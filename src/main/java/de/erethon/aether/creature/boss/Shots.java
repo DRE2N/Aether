@@ -18,7 +18,7 @@ import java.util.List;
 final class Shots {
 
     enum Kind {
-        SPIKE("brood_spike", 1.5f), SILK("brood_web", 1.6f), VENOM("brood_venom", 0.9f);
+        SPIKE("brood_spike", 1.5f), SILK("brood_web", 1.6f), VENOM("brood_venom", 0.9f), FEATHER("strix_feather", 1.5f);
 
         private final NamespacedKey model;
         private final float size;
