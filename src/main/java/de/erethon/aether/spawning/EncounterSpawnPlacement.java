@@ -1,8 +1,5 @@
 package de.erethon.aether.spawning;
 
-import de.erethon.aether.ai.goals.MeleeAttackGoal;
-import de.erethon.aether.ai.goals.RangedBowAttackGoal;
-import de.erethon.aether.ai.goals.RangedCrossbowAttackGoal;
 import de.erethon.aether.creature.AetherBaseMob;
 import de.erethon.aether.creature.NPCData;
 import de.erethon.factions.Factions;
@@ -10,7 +7,6 @@ import de.erethon.factions.region.Region;
 import de.erethon.factions.region.RegionMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.phys.AABB;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -135,13 +131,10 @@ public final class EncounterSpawnPlacement {
     }
 
     public static boolean isHostile(NPCData data) {
-        return data.getMobCategoryOverride() == MobCategory.MONSTER && !data.isInvulnerable()
-                && ((!data.hasConfiguredGoals() && !data.hasConfiguredTargets())
-                || isRanged(data) || data.getGoals().stream().anyMatch(MeleeAttackGoal.class::isInstance));
+        return data.isHostile();
     }
 
     public static boolean isRanged(NPCData data) {
-        return data.getGoals().stream().anyMatch(goal ->
-                goal instanceof RangedBowAttackGoal || goal instanceof RangedCrossbowAttackGoal);
+        return data.isRanged();
     }
 }

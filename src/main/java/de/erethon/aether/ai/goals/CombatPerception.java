@@ -36,7 +36,7 @@ public final class CombatPerception {
     private final Map<SpellbookTeam, Integer> teams = new IdentityHashMap<>();
     private final Map<Cell, List<Query>> requests = new LinkedHashMap<>();
     private final Map<Cell, List<Query>> combatRequests = new LinkedHashMap<>();
-    private final Map<Integer, Cell> players = new HashMap<>();
+    private final Set<Integer> players = new HashSet<>();
     private final Map<Cell, Map<Integer, Integer>> arrivals = new HashMap<>();
     private int generation;
     private Map<Cell, List<Group>> snapshot = Map.of();
@@ -178,20 +178,14 @@ public final class CombatPerception {
             teams.values().removeIf(tick -> now - tick > 2);
             return teams.isEmpty();
         });
-        Set<Integer> online = new HashSet<>();
-        for (var player : Bukkit.getOnlinePlayers()) {
+        var online = Bukkit.getOnlinePlayers();
+        for (var player : online) {
             var handle = ((CraftPlayer) player).getHandle();
-            online.add(handle.getId());
             String scope = QxlInstanceScope.getPlayerScope(player);
-            Cell cell = Cell.at(handle, scope);
-            players.put(handle.getId(), cell);
+            players.add(handle.getId());
             update(handle, scope);
         }
-        players.keySet().removeIf(id -> {
-            if (online.contains(id)) return false;
-            remove(id);
-            return true;
-        });
+        if (players.size() > online.size()) forgetPlayersWhoLeft();
         boolean steer = now % 5 == 0 && steering.ready();
         if (requestCount == 0 && !steer) return;
         for (Cell cell : dirty) {
@@ -229,6 +223,16 @@ public final class CombatPerception {
                 batch.forEach(q -> q.answer.cancel(false));
             }
         }
+    }
+
+    private void forgetPlayersWhoLeft() {
+        Set<Integer> online = new HashSet<>();
+        for (var player : Bukkit.getOnlinePlayers()) online.add(((CraftPlayer) player).getHandle().getId());
+        players.removeIf(id -> {
+            if (online.contains(id)) return false;
+            remove(id);
+            return true;
+        });
     }
 
     private int[] search(Map<Cell, List<Group>> snapshot, Query q) {

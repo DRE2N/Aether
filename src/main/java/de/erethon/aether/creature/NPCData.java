@@ -131,6 +131,8 @@ public class NPCData {
     // AI
     private Set<AEPathfinderGoal> goals = new HashSet<>();
     private Set<AEPathfinderGoal> targets = new HashSet<>();
+    private @Nullable Boolean hostile;
+    private @Nullable Boolean ranged;
     private boolean goalsConfigured;
     private boolean targetsConfigured;
     private BehaviorDefinition behaviorDefinition;
@@ -360,6 +362,22 @@ public class NPCData {
         }
         int index = random.nextInt(0, skins.size());
         return skins.get(index);
+    }
+
+    /** Whether it attacks on its own. Mobs ask for this in every tick, so it is only worked out once. */
+    public boolean isHostile() {
+        if (hostile == null) {
+            hostile = mobCategoryOverride == MobCategory.MONSTER && !invulnerable
+                    && ((!goalsConfigured && !targetsConfigured) || isRanged() || goals.stream().anyMatch(MeleeAttackGoal.class::isInstance));
+        }
+        return hostile;
+    }
+
+    public boolean isRanged() {
+        if (ranged == null) {
+            ranged = goals.stream().anyMatch(goal -> goal instanceof RangedBowAttackGoal || goal instanceof RangedCrossbowAttackGoal);
+        }
+        return ranged;
     }
 
     public Set<AEPathfinderGoal> getGoals() {
