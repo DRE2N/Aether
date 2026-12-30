@@ -531,7 +531,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         if (target instanceof Player player) {
             try {
                 QPlayer qPlayer = QuestsXL.get().getDatabaseManager().getCurrentPlayer((org.bukkit.entity.Player) player.getBukkitEntity());
-                AetherHolder qxlHolder = getOrLoadHolder("attackActions");
+                AetherHolder qxlHolder = holder;
                 if (qPlayer != null && qxlHolder != null) {
                     qxlHolder.onAttack(qPlayer);
                 }
@@ -586,14 +586,13 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
             lastAttackingPlayer = (org.bukkit.entity.Player) player.getBukkitEntity();
             try {
                 QPlayer qPlayer = QuestsXL.get().getDatabaseManager().getCurrentPlayer((org.bukkit.entity.Player) player.getBukkitEntity());
-                AetherHolder qxlHolder = getOrLoadHolder("leftClickActions");
+                AetherHolder qxlHolder = holder;
                 if (qPlayer != null) {
                     if (qPlayer.isDataLoaded() && !qPlayer.isClosed()) characterId = qPlayer.getCharacterId();
                     if (qxlHolder != null) {
                         qxlHolder.onLeftClick(qPlayer);
                     }
                     if (amount > 0) {
-                        qxlHolder = getOrLoadHolder("damageActions");
                         if (qxlHolder != null) {
                             qxlHolder.onDamage(qPlayer);
                         }
@@ -737,7 +736,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         // Calculate damage distribution and distribute loot/XP
         if (!encounterMob && (eventOwner == null || !eventOwner.isPlaytest())) distributeLootAndXP();
 
-        AetherHolder qxlHolder = getOrLoadHolder("deathActions");
+        AetherHolder qxlHolder = holder;
         if (qxlHolder != null) {
             qxlHolder.onDeath();
         }
@@ -1003,7 +1002,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         // QXL
         try {
             QPlayer qPlayer = QuestsXL.get().getDatabaseManager().getCurrentPlayer((org.bukkit.entity.Player) player.getBukkitEntity());
-            AetherHolder qxlHolder = getOrLoadHolder("rightClickActions");
+            AetherHolder qxlHolder = holder;
             if (qPlayer != null && qxlHolder != null) {
                 qxlHolder.onRightClick(qPlayer);
             }
@@ -1403,10 +1402,8 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         }
         setFaction(Objects.requireNonNullElse(data.getFaction(), DEFAULT_TEAM_ID));
         if (data.getQXLSection() != null) {
-            holder = AetherHolder.loadFromConfigSection(data.getQXLSection(), this);
-            if (holder != null) {
-                holder.onSpawn();
-            }
+            holder = new AetherHolder(this);
+            holder.onSpawn();
         }
         registerAetherGoals();
         // Set home location/range if configured
@@ -1420,16 +1417,6 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         if (data.getHomeLocation() == null && data.getHomeRange() >= 0) {
             setHomeTo(blockPosition(), data.getHomeRange());
         }
-    }
-
-    private AetherHolder getOrLoadHolder(String path) {
-        if (data == null || data.getQXLSection() == null) {
-            return holder;
-        }
-        if (holder == null || (data.getQXLSection().contains(path) && !holder.hasLoaded(path))) {
-            holder = AetherHolder.loadFromConfigSection(data.getQXLSection(), this);
-        }
-        return holder;
     }
 
     /** Curves and ranks set the strength of a creature, so what it holds and wears must not add to it. */

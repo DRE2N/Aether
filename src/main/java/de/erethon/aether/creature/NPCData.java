@@ -5,6 +5,10 @@ import de.erethon.aether.ai.behavior.BehaviorDefinition;
 import de.erethon.aether.ai.behavior.BehaviorLoader;
 import de.erethon.aether.ai.GoalLoader;
 import de.erethon.aether.ai.goals.AEPathfinderGoal;
+import de.erethon.aether.qxl.AetherScript;
+import de.erethon.aether.ai.goals.MeleeAttackGoal;
+import de.erethon.aether.ai.goals.RangedBowAttackGoal;
+import de.erethon.aether.ai.goals.RangedCrossbowAttackGoal;
 import de.erethon.aether.ai.tactics.FightingStyle;
 import de.erethon.aether.combat.MobAttributeRange;
 import de.erethon.aether.combat.MobLevelInfo;
@@ -39,6 +43,7 @@ import org.bukkit.craftbukkit.entity.CraftEntityType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.util.BoundingBox;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -121,6 +126,7 @@ public class NPCData {
 
     // QXL
     private ConfigurationSection qxlSection;
+    private @Nullable AetherScript script;
 
     // AI
     private Set<AEPathfinderGoal> goals = new HashSet<>();
@@ -416,6 +422,12 @@ public class NPCData {
         return qxlSection;
     }
 
+    /** What its mobs do for quests, or null if it has nothing like that. Read again after a reload of QuestsXL. */
+    public @Nullable AetherScript getScript() {
+        if (qxlSection != null && (script == null || !script.isCurrent())) script = new AetherScript(getID(), qxlSection);
+        return script;
+    }
+
     private Sound loadSound(String name) {
         String key = cfg.getString("interaction.sounds." + name);
         if (key == null || key.isBlank()) {
@@ -690,6 +702,7 @@ public class NPCData {
     }
 
     public void loadDelayed() {
+        script = null; // Not every plugin had registered its actions before the server was up
         SpellLibrary spellbook = Bukkit.getServer().getSpellbookAPI().getLibrary();
         if (spellbook == null) {
             Aether.addException(ID, "No Spellbook found", "Are you running Papyrus?", null);
