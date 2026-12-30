@@ -10,6 +10,7 @@ import de.erethon.aether.combat.MobAttributeCurve;
 import de.erethon.aether.combat.MobRanks;
 import de.erethon.aether.creature.ActiveCreatureManager;
 import de.erethon.aether.creature.CreatureManager;
+import de.erethon.aether.creature.MineSkinFetcher;
 import de.erethon.aether.creature.SkinCache;
 import de.erethon.aether.listener.EntityListener;
 import de.erethon.aether.listener.PlayerListener;
@@ -242,6 +243,7 @@ public final class Aether extends EPlugin implements Listener {
                 ((CraftWorld) world).getHandle().setSurfaceSpawning(false);
             }
         }
+        MineSkinFetcher.stop();
         skinCache.saveCache();
     }
     

@@ -101,13 +101,10 @@ public class SkinCache {
 
     public void loadCache() {
         authToken = diskCache.getString("mineskin-auth");
-        Aether.log("Raw auth token from config: '" + authToken + "'");
         if (authToken == null) {
             authToken = "";
-            Aether.log("Auth token was null, setting to empty string");
         } else {
             authToken = authToken.trim(); // Trim whitespace
-            Aether.log("Auth token loaded and trimmed: '" + authToken + "' (length: " + authToken.length() + ")");
         }
 
         List<String> skinsList = diskCache.getStringList("skins");
@@ -125,7 +122,8 @@ public class SkinCache {
         Aether.log("Loaded " + skins.size() + " skins from local cache.");
     }
 
-    public void saveCache() {
+    /** Called by the thread that fetches skins, and by the server when it stops. */
+    public synchronized void saveCache() {
         List<String> skinsList = new ArrayList<>();
         for (Skin skin : skins.values()) {
             skinsList.add(skin.link() + ";" + skin.texture() + ";" + skin.signature());

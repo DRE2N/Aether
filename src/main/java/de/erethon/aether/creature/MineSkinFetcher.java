@@ -17,18 +17,24 @@ import java.util.concurrent.*;
 
 public class MineSkinFetcher {
 
-    private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("Aether skins").factory());
     public static final Set<String> skinsInQueue = Collections.synchronizedSet(new HashSet<>());
     private static final Map<String, Integer> retryCount = new ConcurrentHashMap<>();
     private static final int MAX_RETRIES = 5;
     private static final long MIN_REQUEST_DELAY_MS = 3000; // Minimum 3 seconds between requests
     private static long lastRequestTime = 0;
     private static final Queue<PendingRequest> pendingQueue = new ConcurrentLinkedQueue<>();
-    private static final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+    private static final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon().name("Aether skin queue").factory());
 
     static {
         // Start the queue processor
         scheduler.scheduleAtFixedRate(MineSkinFetcher::processPendingQueue, 0, 500, TimeUnit.MILLISECONDS);
+    }
+
+    /** Ends both threads. Skins that are still missing are asked for again after the next start. */
+    public static void stop() {
+        scheduler.shutdownNow();
+        EXECUTOR.shutdown();
     }
 
     private static class PendingRequest {
