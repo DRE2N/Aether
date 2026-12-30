@@ -88,6 +88,8 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     /** A wall this close leaves it no way out. */
     private static final double WALL = 2.2;
     private static final double HURRY = 1.6;
+    private static final int LOOK_TICKS = 10;
+    private static final double LOOK_MARGIN = 48;
     /** How far in front of its middle a dash runs into somebody. */
     private static final double SHOULDER = 1;
 
@@ -100,6 +102,8 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private final Reflection reflection = new Reflection();
     /** How far from its home it fights, in blocks. */
     protected double sight = 32;
+    private List<Player> nearHome = List.of();
+    private int lookAgainAt;
     /** Share of its health that breaks its posture if it all comes at once. */
     protected double postureShare = 0.09;
     /** How likely it goes on with another move where one may follow. */
@@ -638,7 +642,8 @@ public abstract class ActionBoss extends AbstractAetherBoss {
             behind |= fighter.getLocation().toVector().subtract(getBukkitEntity().getLocation().toVector()).setY(0).dot(facing()) < -0.5;
         }
         List<BossMove> possible = form.moves(getCurrentPhase()).stream().filter(this::isRested).toList();
-        BossMove chosen = chooser.choose(possible, new MoveChooser.Situation(distance, behind, crowd, prey.hasActiveItem(), isCornered()));
+        BossMove chosen = chooser.choose(possible, new MoveChooser.Situation(distance, behind, crowd, prey.hasActiveItem(),
+                possible.stream().anyMatch(candidate -> candidate.purpose() == BossMove.Purpose.CORNERED) && isCornered()));
         if (chosen != null) begin(chosen, 5);
     }
 
@@ -847,11 +852,24 @@ public abstract class ActionBoss extends AbstractAetherBoss {
             for (Player player : hostedPlayers.get()) if (player.isValid() && player.getWorld() == getBukkitEntity().getWorld()) result.add(player);
             return result;
         }
-        for (Player player : home.getWorld().getPlayers()) {
+        for (Player player : nearHome()) {
+            if (!player.isOnline() || player.getWorld() != home.getWorld()) continue;
             if (player.isDead() || player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR) continue;
             if (player.getLocation().distanceSquared(home) <= sight * sight && QxlInstanceScope.canInteract(this, (org.bukkit.entity.Entity) player)) result.add(player);
         }
         return result;
+    }
+
+    /** Everybody who could be in its sight. Nobody gets through the margin before it looks again. */
+    private List<Player> nearHome() {
+        if (tickCount < lookAgainAt) return nearHome;
+        lookAgainAt = tickCount + LOOK_TICKS;
+        double reach = sight + LOOK_MARGIN;
+        List<Player> near = new ArrayList<>();
+        for (Player player : home.getWorld().getPlayers()) {
+            if (player.getLocation().distanceSquared(home) <= reach * reach) near.add(player);
+        }
+        return nearHome = near;
     }
 
     private void startAgain() {
