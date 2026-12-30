@@ -836,12 +836,11 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
             if (character == null) {
                 continue;
             }
-            LevelUtil.getCharacterLevel(character).thenAcceptAsync(level -> {
-                long xp = LevelUtil.characterReward(share * contribution, Math.max(1, mobLevel), level);
-                LevelUtil.giveCharacterXp(character, xp);
-                logDebug(() -> "Gave " + xp + " XP for " + participant.getKey().getName().getString()
-                        + " (damage: " + String.format("%.1f", contribution * 100) + "%, level: " + level + ")");
-            }, Bukkit.getScheduler().getMainThreadExecutor(Aether.getInstance()));
+            int level = character.getLevel();
+            long xp = LevelUtil.characterReward(share * contribution, Math.max(1, mobLevel), level);
+            LevelUtil.giveCharacterXp(character, xp);
+            logDebug(() -> "Gave " + xp + " XP for " + participant.getKey().getName().getString()
+                    + " (damage: " + String.format("%.1f", contribution * 100) + "%, level: " + level + ")");
         }
     }
 

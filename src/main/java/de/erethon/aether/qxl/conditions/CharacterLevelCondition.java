@@ -3,7 +3,6 @@ package de.erethon.aether.qxl.conditions;
 import de.erethon.hecate.Hecate;
 import de.erethon.hecate.data.DatabaseManager;
 import de.erethon.hecate.data.HPlayer;
-import de.erethon.hecate.progression.LevelUtil;
 import de.erethon.questsxl.common.Quester;
 import de.erethon.questsxl.common.doc.QLoadableDoc;
 import de.erethon.questsxl.common.doc.QParamDoc;
@@ -11,7 +10,6 @@ import de.erethon.questsxl.common.script.QConfig;
 import de.erethon.questsxl.component.condition.QBaseCondition;
 import de.erethon.questsxl.player.QPlayer;
 
-import java.util.concurrent.CompletableFuture;
 
 @QLoadableDoc(
         value = "character_level",
@@ -42,8 +40,7 @@ public class CharacterLevelCondition extends QBaseCondition {
         if (hPlayer == null || hPlayer.getSelectedCharacter() == null) {
             return fail(quester);
         }
-        CompletableFuture<Integer> levelFuture = LevelUtil.getCharacterLevel(hPlayer.getSelectedCharacter());
-        int level = levelFuture.join();
+        int level = hPlayer.getSelectedCharacter().getLevel();
         if (level >= minLevel && level <= maxLevel) {
             return success(quester);
         }
