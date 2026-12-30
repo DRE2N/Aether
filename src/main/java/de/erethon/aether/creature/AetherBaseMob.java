@@ -197,9 +197,10 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
     /** The burning brazier in whose light the mob stands, if it minds. */
     private @Nullable Vec3 shunnedLight;
     private boolean homeLit;
-    private org.bukkit.entity.Player lastAttackingPlayer;
+    private @Nullable UUID lastAttackingPlayer;
 
-    private final Map<Player, Double> damageTracker = new HashMap<>();
+    /** By player and not by their entity, which is another one after they log in again. */
+    private final Map<UUID, Double> damageTracker = new HashMap<>();
     private final Set<UUID> eventContributors = new HashSet<>();
     private PlayerHit pendingHit;
     private QEvent eventOwner;
@@ -227,7 +228,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         float applied = hit.health - getHealth();
         hit.health = getHealth();
         if (applied <= 0) return;
-        damageTracker.merge(hit.player, (double) applied, Double::sum);
+        damageTracker.merge(hit.player.getUUID(), (double) applied, Double::sum);
         if (hit.characterId != null) eventContributors.add(hit.characterId);
     }
 
@@ -312,8 +313,8 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
 
     protected Set<org.bukkit.entity.Player> getDamageParticipants() {
         return damageTracker.keySet().stream()
-                .map(p -> (org.bukkit.entity.Player) p.getBukkitEntity())
-                .filter(p -> p != null && p.isOnline())
+                .map(Bukkit::getPlayer)
+                .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
     }
 
@@ -583,7 +584,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         }
         UUID characterId = null;
         if (source.getEntity() instanceof Player player) {
-            lastAttackingPlayer = (org.bukkit.entity.Player) player.getBukkitEntity();
+            lastAttackingPlayer = player.getUUID();
             try {
                 QPlayer qPlayer = QuestsXL.get().getDatabaseManager().getCurrentPlayer((org.bukkit.entity.Player) player.getBukkitEntity());
                 AetherHolder qxlHolder = holder;
@@ -750,8 +751,9 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
             Map<Player, Double> nearbyParticipants = new HashMap<>();
             double totalDamage = 0.0;
 
-            for (Map.Entry<Player, Double> entry : damageTracker.entrySet()) {
-                Player player = entry.getKey();
+            for (Map.Entry<UUID, Double> entry : damageTracker.entrySet()) {
+                Player player = MinecraftServer.getServer().getPlayerList().getPlayer(entry.getKey());
+                if (player == null) continue;
                 double damage = entry.getValue();
 
                 // Check if player is still nearby (within 16 blocks)
@@ -1646,8 +1648,9 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         return EncounterSpawnPlacement.isLivingRegion(new Location(level().getWorld(), getX(), getY(), getZ()));
     }
 
-    public org.bukkit.entity.Player getLastAttackingPlayer() {
-        return lastAttackingPlayer;
+    /** @return null if they are not online */
+    public @Nullable org.bukkit.entity.Player getLastAttackingPlayer() {
+        return lastAttackingPlayer == null ? null : Bukkit.getPlayer(lastAttackingPlayer);
     }
 
     public String getInstanceScope() {
