@@ -29,6 +29,7 @@ public class Spiderling extends ModelledMob {
     private static final double DAMAGE = 0.05;
     private static final double HOP = 0.28;
 
+    private final Pursuit pursuit = new Pursuit();
     private @Nullable Player prey;
     private int age;
     /** Ticks since it began to bite. */
@@ -70,7 +71,7 @@ public class Spiderling extends ModelledMob {
             if (bite == BITES_AT && away(prey) <= REACH + 0.4 && mother.nip(prey, DAMAGE)) play(Sound.ENTITY_SPIDER_HURT, 1.9f);
             return;
         }
-        if (away(prey) > REACH - 0.6) getNavigation().moveTo(((CraftPlayer) prey).getHandle(), 1);
+        if (away(prey) > REACH - 0.6) pursuit.follow(this, ((CraftPlayer) prey).getHandle(), 1);
         else getNavigation().stop();
         if (away(prey) > REACH || bite <= BITE_TICKS + REST) return;
         bite = 0;

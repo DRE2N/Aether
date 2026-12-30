@@ -129,7 +129,7 @@ public abstract class StrixPorcelain extends ActionBoss {
     protected void onNobodyLeft() {
         if (isInScene()) return;
         if (isAttacking()) holdBack(0);
-        if (away(middle) > 1) getNavigation().moveTo(middle.getX(), middle.getY(), middle.getZ(), form().speed());
+        if (away(middle) > 1) stroll(middle, form().speed());
         else getNavigation().stop();
     }
 

@@ -93,6 +93,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
 
     protected final ScreenEffects effects = new ScreenEffects();
     protected final Echoes echoes = new Echoes();
+    private final Pursuit pursuit = new Pursuit();
     protected final Omen omen = new Omen();
     protected final Tether tether = new Tether();
     private final List<Tether> lashes = new ArrayList<>();
@@ -250,6 +251,11 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         errand = goal.clone();
         errandLeft = ticks;
         this.arrived = arrived;
+    }
+
+    /** To be called every tick for as long as it should go there. It keeps attacking, unlike with {@link #walkTo}. */
+    protected final void stroll(@NotNull Location goal, double speed) {
+        pursuit.walkTo(this, goal.getX(), goal.getY(), goal.getZ(), speed);
     }
 
     /** Whether another entity belongs to its fight, so that hurting it counts like hurting the boss. */
@@ -616,7 +622,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         if (prey == null || !fighters.contains(prey) || ++preyTicks > RETARGET_TICKS) choosePrey(fighters);
         turnTo(prey, form.turning() * 1.5f);
         double distance = distance(prey);
-        if (distance > form.distance()) getNavigation().moveTo(((CraftPlayer) prey).getHandle(), form.speed());
+        if (distance > form.distance()) pursuit.follow(this, ((CraftPlayer) prey).getHandle(), form.speed());
         else getNavigation().stop();
         if (--pause > 0) return;
         String wanted = nextMove(distance);
@@ -649,7 +655,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         double away = Math.hypot(errand.getX() - getX(), errand.getZ() - getZ());
         if (away > 1 && --errandLeft > 0) {
             turnTo(errand.getX(), errand.getZ(), form.turning() * 1.5f);
-            getNavigation().moveTo(errand.getX(), errand.getY(), errand.getZ(), form.speed() * HURRY);
+            stroll(errand, form.speed() * HURRY);
             return;
         }
         getNavigation().stop();

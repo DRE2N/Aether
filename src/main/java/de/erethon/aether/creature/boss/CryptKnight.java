@@ -28,6 +28,7 @@ public class CryptKnight extends ModelledMob {
     private static final double REACH = 2.6;
     private static final double DAMAGE = 0.06;
 
+    private final Pursuit pursuit = new Pursuit();
     private @Nullable Player prey;
     private int age;
     /** Ticks since it began to strike. */
@@ -67,7 +68,7 @@ public class CryptKnight extends ModelledMob {
             if (slash == HITS_AT && away(prey) <= REACH && master.nip(prey, DAMAGE)) play(Sound.ENTITY_PLAYER_ATTACK_STRONG, 0.7f);
             return;
         }
-        if (away(prey) > REACH - 0.6) getNavigation().moveTo(((CraftPlayer) prey).getHandle(), 1);
+        if (away(prey) > REACH - 0.6) pursuit.follow(this, ((CraftPlayer) prey).getHandle(), 1);
         else getNavigation().stop();
         if (away(prey) > REACH - 0.4 || slash <= SLASH_TICKS + REST) return;
         slash = 0;
