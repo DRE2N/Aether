@@ -47,6 +47,7 @@ public class ModelledMob extends AetherBaseMob {
         String id = data.cfg.getString("modelId");
         if (id == null) {
             Aether.addException("ModelledMob " + data.getID(), "Missing  modelId", "Add a modelId or remove the ModelledMob base class", null);
+            prepare();
             return;
         }
         entityData = DataMappings.getSynchedEntityData(displayType);
@@ -60,8 +61,13 @@ public class ModelledMob extends AetherBaseMob {
         hitboxHeight = model.getSkeletonBlueprint().getHitbox().getHeight() * model.getScaleModifier();
         getBukkitEntity().setVisibleByDefault(false);
         getBukkitEntity().getPersistentDataContainer().set(MARKER_KEY, PersistentDataType.BOOLEAN, true);
-        onLoad();
-        onFirstSpawn();
+        prepare();
+    }
+
+    /** Its attributes, equipment and actions need the entity data of the invisible body, which only exists later. */
+    @Override
+    protected boolean preparesItself() {
+        return true;
     }
 
     @Override
@@ -73,6 +79,7 @@ public class ModelledMob extends AetherBaseMob {
 
     @Override
     public void addToWorld() {
+        if (isRemoved()) return; // Its spawn conditions are not met
         super.addToWorld();
         model.spawn(getBukkitEntity());
         model.setUnderlyingEntity(getBukkitEntity());
@@ -156,6 +163,7 @@ public class ModelledMob extends AetherBaseMob {
     @Override
     public void onRemoval(RemovalReason reason) {
         super.onRemoval(reason);
+        if (model == null) return;
         // The body is gone after a second, but the model still has to finish dying.
         model.setTickedByOwner(false);
         if (reason == RemovalReason.KILLED && model.isDying()) return;
@@ -164,8 +172,8 @@ public class ModelledMob extends AetherBaseMob {
 
     private void syncSkeletonWithEntity() {
         if (isDeadOrDying()) return;
-        model.getSkeleton().setCurrentHeadPitch(getBukkitLivingEntity().getEyeLocation().getPitch());
-        model.getSkeleton().setCurrentHeadYaw(getBukkitLivingEntity().getEyeLocation().getYaw());
+        model.getSkeleton().setCurrentHeadPitch(getXRot());
+        model.getSkeleton().setCurrentHeadYaw(getYHeadRot());
     }
 
     @Override

@@ -339,12 +339,19 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         bukkitLivingEntity.setType(data.getDisplayType());
         applyDisplayData();
         version = data.getCurrentVersion();
+        if (!preparesItself()) prepare();
+    }
+
+    /** Whether a subclass calls {@link #prepare} at the end of its own constructor, so that it does not happen twice. */
+    protected boolean preparesItself() {
+        return false;
+    }
+
+    /** Gives a new mob its goals, attributes and equipment, and runs what its creature does on spawning. */
+    protected final void prepare() {
         onLoad();
         onFirstSpawn();
-        if (holder != null && !holder.checkSpawnConditions()) {
-            remove(Entity.RemovalReason.DISCARDED);
-            return;
-        }
+        if (holder != null && !holder.checkSpawnConditions()) remove(Entity.RemovalReason.DISCARDED);
     }
 
     /** Gives clients the entity data of the displayed type. */
