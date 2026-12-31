@@ -1,7 +1,6 @@
 package de.erethon.aether.ai.tactics;
 
 import de.erethon.aether.creature.AetherBaseMob;
-import de.erethon.aether.creature.RangedFighter;
 import de.erethon.aether.spawning.EncounterSpawnPlacement;
 import de.erethon.papyrus.CraftPDamageType;
 import de.erethon.spellbook.aoe.telegraph.Telegraph;
@@ -94,7 +93,7 @@ public final class MobTactics {
     }
 
     public boolean isRanged() {
-        return EncounterSpawnPlacement.isRanged(mob.getData()) && (mob instanceof RangedFighter || mob.isHolding(Items.BOW) || mob.isHolding(Items.CROSSBOW));
+        return EncounterSpawnPlacement.isRanged(mob.getData()) && (mob.getData().keepsAway() || mob.isHolding(Items.BOW) || mob.isHolding(Items.CROSSBOW));
     }
 
     @Nullable Order order() {
@@ -126,7 +125,7 @@ public final class MobTactics {
     }
 
     /** What the mob is doing apart from its order, for the debug view. */
-    void setAction(@Nullable String action) {
+    public void setAction(@Nullable String action) {
         this.action = action;
     }
 

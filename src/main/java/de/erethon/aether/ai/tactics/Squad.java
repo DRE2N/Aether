@@ -142,6 +142,16 @@ public final class Squad {
         return members;
     }
 
+    /** Everybody of its squad within that many blocks, also the mob itself. Nobody if it has no squad. */
+    public static List<AetherBaseMob> around(AetherBaseMob mob, double range) {
+        Squad squad = mob.getSquad();
+        return squad == null ? List.of() : squad.members.stream().filter(member -> member.isAlive() && member.distanceTo(mob) <= range).toList();
+    }
+
+    public static void enrageAround(AetherBaseMob mob, double range, int ticks) {
+        for (AetherBaseMob member : around(mob, range)) member.getTactics().enrage(ticks);
+    }
+
     public boolean isAnchored() {
         return anchored;
     }

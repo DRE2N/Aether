@@ -1,12 +1,23 @@
 package de.erethon.aether.creature.moves;
 
+import de.erethon.aether.Aether;
+import de.erethon.aether.ai.behavior.AetherAction;
+import de.erethon.aether.ai.behavior.BehaviorContext;
+import de.erethon.aether.ai.behavior.actions.EnrageAction;
 import de.erethon.aether.ai.tactics.Cues;
 import de.erethon.aether.ai.tactics.Tactician;
+import de.erethon.aether.creature.AetherBaseMob;
+import de.erethon.aether.creature.ModelledMob;
 import de.erethon.aether.creature.PlayerCombatTracker;
-import de.erethon.spellbook.aoe.telegraph.Telegraph;
+import de.erethon.spellbook.api.SpellData;
+import de.erethon.spellbook.api.SpellbookAPI;
+import de.erethon.spellbook.spells.SpellbookBaseSpell;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.player.Player;
+import org.bukkit.configuration.ConfigurationSection;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -15,17 +26,24 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Chooses one of the {@link Move}s from time to time and goes through it. The area is shown before. */
-public abstract class MoveGoal<T extends MovesetMob, M extends Move> extends Goal {
+/** Chooses one of the {@link Move}s from time to time and goes through it. What it does to others is up to its spell. */
+public final class MoveGoal extends Goal {
 
     private static final int CHECK_TICKS = 5;
+    /** Degrees per tick. */
+    private static final float TURNING = 14;
 
-    protected final T mob;
-    private final List<M> moves;
+    private final AetherBaseMob mob;
+    private final List<Move> moves;
+    /** Ticks between two moves, at least. */
     private final int pause;
-    private final Map<M, Integer> rested = new HashMap<>();
-    private @Nullable M move;
-    private @Nullable Telegraph area;
+    private final int staggerTicks;
+    private final BehaviorContext context;
+    private final Map<Move, Integer> rested = new HashMap<>();
+    private @Nullable Move move;
+    private @Nullable SpellbookBaseSpell spell;
+    private int actsAt;
+    private int aimsUntil;
     private int tick;
     private int nextCheck;
     private int nextMove;
@@ -34,32 +52,21 @@ public abstract class MoveGoal<T extends MovesetMob, M extends Move> extends Goa
     /** Ticks until it has caught itself, or 0 if nothing has thrown it. */
     private int staggers;
 
-    /** @param pause ticks between two moves, at least */
-    protected MoveGoal(T mob, int pause, List<M> moves) {
+    public MoveGoal(@NotNull AetherBaseMob mob) {
         this.mob = mob;
-        this.pause = pause;
-        this.moves = moves;
+        ConfigurationSection config = mob.getData().getCfg();
+        moves = mob.getData().getMoves();
+        pause = Math.max(1, config.getInt(Move.PAUSE, Move.USUAL_PAUSE));
+        staggerTicks = Math.max(1, config.getInt(Move.STAGGER, Move.USUAL_STAGGER));
+        // Larger mobs also reach farther.
+        context = new BehaviorContext(null, mob) {
+            @Override
+            public double distanceTo(LivingEntity other) {
+                return mob.distanceOnGround(other) / mob.size();
+            }
+        };
         setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK, Flag.JUMP));
     }
-
-    protected abstract int staggerTicks();
-
-    protected abstract void soundStagger();
-
-    /** Whether it makes sense to do that now. */
-    protected abstract boolean fits(M candidate, LivingEntity target, double distance);
-
-    /** @return ticks until somebody can be hurt, or 0 if nobody has to watch it */
-    protected abstract int warning(M chosen, LivingEntity target);
-
-    /** @return the area that is in danger */
-    protected abstract @Nullable Telegraph begin(M chosen, LivingEntity target);
-
-    /** To be called every tick, beginning with 0. */
-    protected abstract void act(M current, int tick, @Nullable LivingEntity target, @Nullable Telegraph area);
-
-    /** Something has thrown it, or it is dead. */
-    protected abstract void breakOff(M current);
 
     @Override
     public boolean canUse() {
@@ -75,18 +82,31 @@ public abstract class MoveGoal<T extends MovesetMob, M extends Move> extends Goa
             nextMove = mob.tickCount + mob.getRandom().nextInt(pause);
         }
         if (!mob.onGround() || Tactician.isStunned(mob) || !mob.getSensing().hasLineOfSight(target)) return false;
-        double distance = mob.distanceOnGround(target) / mob.size();
-        List<M> possible = new ArrayList<>();
-        for (M candidate : moves) {
+        List<Move> possible = new ArrayList<>();
+        for (Move candidate : moves) {
             // Those that keep somebody away do not wait for the others.
             if (mob.tickCount < nextMove && !candidate.isUrgent() || mob.tickCount < rested.getOrDefault(candidate, 0)) continue;
-            if (fits(candidate, target, distance)) possible.add(candidate);
+            if (candidate.conditions().stream().allMatch(condition -> condition.check(context))) possible.add(candidate);
         }
         if (possible.isEmpty()) return false;
-        M chosen = possible.stream().filter(Move::isUrgent).findFirst().orElseGet(() -> possible.get(mob.getRandom().nextInt(possible.size())));
-        if (!reserve(warning(chosen, target), target)) return false;
+        Move chosen = possible.stream().filter(Move::isUrgent).findFirst().orElseGet(() -> possible.get(mob.getRandom().nextInt(possible.size())));
+        SpellData data = data(chosen);
+        if (chosen.spell() != null && data == null) {
+            Aether.addException(mob.getData().getID(), "Unknown spell in " + Move.PATH + "." + chosen.id() + ": " + chosen.spell(), "Use a valid Spellbook spell ID", null);
+            rested.put(chosen, Integer.MAX_VALUE);
+            return false;
+        }
+        int acts = chosen.actsAt() != Move.BY_SPELL ? chosen.actsAt() : data.getInt("castTicks", 0);
+        // Nobody has to watch out for something that only helps its own side.
+        if (data != null && !reserve(acts, target)) return false;
         move = chosen;
+        actsAt = acts;
+        aimsUntil = data == null ? acts / 2 : data.getInt("aimTicks", acts / 2);
         return true;
+    }
+
+    private static @Nullable SpellData data(Move move) {
+        return move.spell() == null ? null : SpellbookAPI.getInstance().getLibrary().getSpellByID(move.spell());
     }
 
     /** Nobody has to watch two warnings at once, unless they belong to an encounter that was made for that. */
@@ -95,9 +115,9 @@ public abstract class MoveGoal<T extends MovesetMob, M extends Move> extends Goa
                 || PlayerCombatTracker.getInstance().tryBeginWindup(player.getUUID(), mob.getUUID(), warning);
     }
 
-    /** Whether it does that right now, and nothing has thrown it out of it. */
-    protected final boolean isDoing(M candidate) {
-        return move == candidate && staggers == 0;
+    /** Whether it is about to make others furious. */
+    public boolean isCalling() {
+        return move != null && staggers == 0 && move.actions().stream().anyMatch(EnrageAction.class::isInstance);
     }
 
     @Override
@@ -117,8 +137,7 @@ public abstract class MoveGoal<T extends MovesetMob, M extends Move> extends Goa
 
     @Override
     public void start() {
-        LivingEntity target = mob.getTarget();
-        if (move == null || target == null) {
+        if (move == null || mob.getTarget() == null) {
             move = null;
             return;
         }
@@ -127,28 +146,41 @@ public abstract class MoveGoal<T extends MovesetMob, M extends Move> extends Goa
         staggers = 0;
         rested.put(move, mob.tickCount + move.rest());
         mob.getNavigation().stop();
-        mob.play(move.animation(), 2);
-        area = begin(move, target);
+        if (move.animation() != null) play(move.animation(), 2);
+        SpellData data = data(move);
+        spell = data != null && data.queue(mob.getBukkitLivingEntity()) instanceof SpellbookBaseSpell cast ? cast : null;
         Cues.flash(mob);
+        mob.getTactics().setAction(move.id());
+    }
+
+    private void play(String animation, int fade) {
+        if (mob instanceof ModelledMob modelled) modelled.play(animation, fade);
     }
 
     @Override
     public void stop() {
         move = null;
-        closeArea();
+        stopSpell();
+        mob.getTactics().setAction(null);
         nextMove = mob.tickCount + pause + mob.getRandom().nextInt(pause);
         PlayerCombatTracker.getInstance().releaseWindup(mob.getUUID());
     }
 
-    /** It is dead or gone. */
-    void abort() {
-        if (move == null) return;
-        if (staggers == 0) breakOff(move);
-        stop();
+    /** What it has already thrown goes on without it. */
+    private void stopSpell() {
+        if (spell != null && spell.isActing()) spell.interrupt();
+        spell = null;
     }
 
-    void onHurt(double damage) {
-        if (move != null && staggers == 0 && tick < move.interruptibleUntil() && damage >= mob.getMaxHealth() * move.heavyBlow()) interrupted = true;
+    /** It is dead or gone. */
+    public void abort() {
+        if (move != null) stop();
+    }
+
+    public void onHurt(double damage) {
+        if (move == null || staggers > 0 || !move.interrupt().isEnough(damage / mob.getMaxHealth())) return;
+        boolean stoppable = move.interruptibleUntil() != Move.BY_SPELL ? tick < move.interruptibleUntil() : tick < actsAt || spell != null && spell.isActing();
+        if (stoppable) interrupted = true;
     }
 
     @Override
@@ -158,33 +190,35 @@ public abstract class MoveGoal<T extends MovesetMob, M extends Move> extends Goa
             if (--staggers == 0) move = null;
             return;
         }
-        if (interrupted || Tactician.isStunned(mob)) {
+        if (interrupted || Tactician.isStunned(mob) || spell != null && spell.isInterrupted()) {
             stagger();
             return;
         }
-        act(move, tick, mob.getTarget(), area);
-        if (tick == move.actsAt()) PlayerCombatTracker.getInstance().releaseWindup(mob.getUUID());
+        LivingEntity target = mob.getTarget();
+        if (target != null && tick < aimsUntil) turnTo(target);
+        if (tick == actsAt) {
+            PlayerCombatTracker.getInstance().releaseWindup(mob.getUUID());
+            for (AetherAction action : move.actions()) action.execute(context);
+        }
         if (++tick >= move.ticks()) move = null;
     }
 
     private void stagger() {
         interrupted = false;
-        staggers = staggerTicks();
-        breakOff(move);
-        closeArea();
+        staggers = staggerTicks;
+        stopSpell();
         PlayerCombatTracker.getInstance().releaseWindup(mob.getUUID());
         mob.setDeltaMovement(0, mob.getDeltaMovement().y, 0);
-        mob.play("stagger", 1);
-        soundStagger();
+        mob.getTactics().setAction(move.id() + " staggers");
+        play("stagger", 1);
+        mob.soundStagger();
     }
 
-    private void closeArea() {
-        if (area != null) area.close();
-        area = null;
-    }
-
-    /** Leaves the area to something that goes on without the mob. */
-    protected void releaseArea() {
-        area = null;
+    private void turnTo(LivingEntity target) {
+        float wanted = (float) Math.toDegrees(Math.atan2(mob.getX() - target.getX(), target.getZ() - mob.getZ()));
+        float yaw = Mth.approachDegrees(mob.getYRot(), wanted, TURNING);
+        mob.setYRot(yaw);
+        mob.setYBodyRot(yaw);
+        mob.setYHeadRot(yaw);
     }
 }

@@ -6,16 +6,16 @@ import net.minecraft.world.entity.LivingEntity;
 
 public class TargetDistanceGtCondition extends AetherCondition {
 
-    private final double minDistanceSquared;
+    private final double minDistance;
 
     public TargetDistanceGtCondition(double minDistance) {
-        this.minDistanceSquared = minDistance * minDistance;
+        this.minDistance = minDistance;
     }
 
     @Override
     public boolean check(BehaviorContext context) {
         LivingEntity target = context.target();
-        return target == null || context.mob().distanceToSqr(target) >= minDistanceSquared;
+        return target == null || context.distanceTo(target) >= minDistance;
     }
 }
 

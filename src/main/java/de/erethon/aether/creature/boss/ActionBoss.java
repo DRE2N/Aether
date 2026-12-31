@@ -494,7 +494,8 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     }
 
     /** All distances of moves are for a model in its normal size, and grow with it. */
-    protected final double size() {
+    @Override
+    public final double size() {
         return getModel().getScaleModifier();
     }
 

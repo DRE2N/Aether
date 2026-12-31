@@ -240,9 +240,7 @@ public final class TechniqueGoal extends Goal {
                 enter(Phase.RECOVERY, 10);
             }
             default -> {
-                for (AetherBaseMob member : mob.getSquad().members()) {
-                    if (member.isAlive() && member.distanceTo(mob) <= CRY_RANGE) member.getTactics().enrage(CRY_FURY);
-                }
+                Squad.enrageAround(mob, CRY_RANGE, CRY_FURY);
                 enter(Phase.RECOVERY, 10);
             }
         }

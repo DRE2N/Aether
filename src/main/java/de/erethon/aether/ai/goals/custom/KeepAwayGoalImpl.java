@@ -1,4 +1,4 @@
-package de.erethon.aether.creature.moves;
+package de.erethon.aether.ai.goals.custom;
 
 import de.erethon.aether.ai.tactics.TerrainSearch;
 import de.erethon.aether.creature.AetherBaseMob;
@@ -9,21 +9,27 @@ import net.minecraft.world.phys.Vec3;
 import java.util.EnumSet;
 
 /** Stays where it can throw something at its opponent, but not where they can reach it. */
-public final class KeepAwayGoal extends Goal {
+public final class KeepAwayGoalImpl extends Goal {
 
-    public static final double FARTHEST = 12;
-    private static final double TOO_CLOSE = 5.5;
     private static final double RETREAT_SPEED = 1.25;
     private static final int RETREAT_PAUSE = 50;
     private static final int PATH_PAUSE = 10;
 
     private final AetherBaseMob mob;
+    private final double closest;
+    private final double farthest;
     private boolean retreating;
     private int nextRetreat;
     private int nextPath;
 
-    public KeepAwayGoal(AetherBaseMob mob) {
+    /**
+     * @param closest  it retreats from whoever is closer than that
+     * @param farthest it follows whoever is farther away
+     */
+    public KeepAwayGoalImpl(AetherBaseMob mob, double closest, double farthest) {
         this.mob = mob;
+        this.closest = closest;
+        this.farthest = farthest;
         setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
     }
 
@@ -60,13 +66,13 @@ public final class KeepAwayGoal extends Goal {
         if (retreating && mob.getNavigation().isDone()) retreating = false;
         if (retreating) return;
         mob.lookAt(target, 30, 30);
-        if (distance < TOO_CLOSE && now >= nextRetreat && TerrainSearch.hasBudget()) {
+        if (distance < closest && now >= nextRetreat && TerrainSearch.hasBudget()) {
             nextRetreat = now + RETREAT_PAUSE;
             Vec3 place = retreat(target, distance);
             if (place != null) retreating = mob.getNavigation().moveTo(place.x, place.y, place.z, 0, RETREAT_SPEED);
             if (retreating) return;
         }
-        if (distance <= FARTHEST && mob.getSensing().hasLineOfSight(target)) {
+        if (distance <= farthest && mob.getSensing().hasLineOfSight(target)) {
             mob.getNavigation().stop();
         } else if (now >= nextPath) {
             nextPath = now + PATH_PAUSE;

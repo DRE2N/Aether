@@ -35,6 +35,7 @@ import de.erethon.aether.combat.MobLevelInfo;
 import de.erethon.aether.combat.MobLevelLoot;
 import de.erethon.aether.combat.MobLootEntry;
 import de.erethon.aether.creature.boss.AbstractAetherBoss;
+import de.erethon.aether.creature.moves.MoveGoal;
 import de.erethon.aether.combat.SpellCastEntry;
 import de.erethon.aether.events.CreatureDeathEvent;
 import de.erethon.aether.events.CreatureInteractEvent;
@@ -76,6 +77,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -192,6 +194,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
     private boolean inSetTarget = false;
     private boolean skipPostTargetSideEffects = false;
     private MobBehaviorController behaviorController;
+    private @Nullable MoveGoal moves;
 
     private UUID provokedBy;
     private int provokedAt;
@@ -278,7 +281,27 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
 
     /** Whether it has special attacks of its own instead of those of its squad. */
     public boolean hasOwnTechniques() {
-        return false;
+        return data != null && !data.getMoves().isEmpty();
+    }
+
+    /** Whether it is about to make its squad furious. */
+    public boolean isCalling() {
+        return moves != null && moves.isCalling();
+    }
+
+    /** How large it is compared to others of its kind, which the distances of its moves and spells grow with. */
+    public double size() {
+        return getScale();
+    }
+
+    public double distanceOnGround(LivingEntity other) {
+        return Math.hypot(other.getX() - getX(), other.getZ() - getZ());
+    }
+
+    /** Something has thrown it out of what it was doing. */
+    public void soundStagger() {
+        SoundEvent sound = getHurtSound(damageSources().generic());
+        if (sound != null) playSound(sound, 1.4f, 0.6f);
     }
 
     /** Whether the mob turns against others on its own, unlike a peaceful one. */
@@ -617,6 +640,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         PlayerHit previousHit = pendingHit;
         recordAppliedDamage(previousHit);
         pendingHit = source.getEntity() instanceof Player player ? new PlayerHit(player, characterId, getHealth()) : null;
+        float healthBefore = getHealth();
         boolean hurt;
         try {
             hurt = super.hurtServer(level, source, exposedAmount, type);
@@ -639,6 +663,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
                 setTarget(player, EntityTargetEvent.TargetReason.TARGET_ATTACKED_ENTITY);
             }
         }
+        if (hurt && isAlive() && moves != null) moves.onHurt(healthBefore - getHealth());
         if (hurt && behaviorController != null) {
             behaviorController.trigger(BehaviorTrigger.DAMAGED);
         }
@@ -703,6 +728,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
     @Override
     public void die(DamageSource damageSource) {
         if (dead || isRemoved()) return;
+        if (moves != null) moves.abort();
         recordAppliedDamage(pendingHit);
         if (bossBreakbar != null) bossBreakbar.close();
         if (data == null) {
@@ -1188,6 +1214,9 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         goalSelector.addGoal(0, new FiringSpotGoal(this));
         goalSelector.addGoal(0, new ManeuverGoal(this));
         goalSelector.addGoal(-1, new TechniqueGoal(this));
+        if (data.getMoves().isEmpty()) return;
+        if (moves == null) moves = new MoveGoal(this);
+        goalSelector.addGoal(-1, moves);
     }
 
     /** Hostile mobs in the open world shun burning braziers. Bosses and mobs of an event stay where they were placed. */
@@ -1240,6 +1269,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
             plugin.getCreatureManager().removeTaggedMob(mobTag, this);
         }
         CombatPerception.forget(getId());
+        if (moves != null) moves.abort();
         if (squad != null) squad.remove(this);
         if (eventOwner != null) {
             eventOwner.forgetMob(getUUID());
@@ -1251,7 +1281,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
     }
 
     private boolean hasConfiguredAttackGoal() {
-        return data.getGoals().stream().anyMatch(goal -> goal instanceof MeleeAttackGoal
+        return data.keepsAway() || data.getGoals().stream().anyMatch(goal -> goal instanceof MeleeAttackGoal
                 || goal instanceof RangedBowAttackGoal
                 || goal instanceof RangedCrossbowAttackGoal);
     }

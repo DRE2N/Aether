@@ -16,12 +16,14 @@ import de.erethon.aether.combat.StrixSettings;
 import de.erethon.aether.creature.ActiveCreatureManager;
 import de.erethon.aether.creature.CreatureManager;
 import de.erethon.aether.creature.MineSkinFetcher;
+import de.erethon.aether.creature.ModelledMob;
 import de.erethon.aether.creature.SkinCache;
 import de.erethon.aether.creature.boss.AlgatusBoss;
 import de.erethon.aether.creature.boss.BroodmotherBoss;
 import de.erethon.aether.creature.boss.GildedBoss;
 import de.erethon.aether.creature.boss.StrixBoss;
 import de.erethon.aether.creature.boss.ZamuelBoss;
+import de.erethon.aether.creature.hellhound.Hellhound;
 import de.erethon.aether.listener.EntityListener;
 import de.erethon.aether.listener.PlayerListener;
 import de.erethon.aether.qxl.actions.HideMobAction;
@@ -239,6 +241,8 @@ public final class Aether extends EPlugin implements Listener {
 
     /** What can be set for single mobs. Hermes shows the fields of everything that is registered here. */
     private void registerMobSettings() {
+        MobSettingsRegistry.register(ModelledMob.class, ModelledMob.MELEE);
+        MobSettingsRegistry.register(Hellhound.class, ModelledMob.MELEE);
         MobSettingsRegistry.register(BroodmotherBoss.class, BroodSettings.SETTINGS);
         MobSettingsRegistry.register(GildedBoss.class, GildedSettings.SETTINGS);
         MobSettingsRegistry.register(ZamuelBoss.class, CryptSettings.ZAMUEL);

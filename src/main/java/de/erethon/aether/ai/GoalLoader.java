@@ -8,6 +8,7 @@ import de.erethon.aether.ai.goals.DoorInteractGoal;
 import de.erethon.aether.ai.goals.FleeSunGoal;
 import de.erethon.aether.ai.goals.FloatGoal;
 import de.erethon.aether.ai.goals.HurtByTarget;
+import de.erethon.aether.ai.goals.KeepAwayGoal;
 import de.erethon.aether.ai.goals.LeapAtTargetGoal;
 import de.erethon.aether.ai.goals.LookAtPlayer;
 import de.erethon.aether.ai.goals.MeleeAttackGoal;
@@ -32,6 +33,7 @@ enum AIGoalType {
     FLEE_SUN,
     FLOAT,
     HURT_TARGET,
+    KEEP_AWAY,
     LEAP_AT,
     LOOK_AT_PLAYERS,
     MELEE_ATTACK,
@@ -93,6 +95,9 @@ public class GoalLoader {
                 }
                 case HURT_TARGET -> {
                     goal = new HurtByTarget();
+                }
+                case KEEP_AWAY -> {
+                    goal = new KeepAwayGoal();
                 }
                 case LEAP_AT -> {
                     goal = new LeapAtTargetGoal();

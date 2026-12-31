@@ -10,11 +10,7 @@ class: de.erethon.aether.creature.AetherBaseMob
 #   - de.erethon.aether.creature.AetherBaseMob (basic mob)
 #   - de.erethon.aether.creature.AetherPlayer (player-like NPC)
 #   - de.erethon.aether.creature.ModelledMob (uses Daedalus)
-#   - de.erethon.aether.creature.hellhound.Hellhound (a hound of the volcano. Its modelId hellhound_gaunt, hellhound_ashwolf or hellhound_brute decides what it can do)
-#   - de.erethon.aether.creature.orc.Orc (a warrior of an orc tribe. His modelId orc_berserker, orc_club, orc_shield or orc_chief decides what he can do)
-#   - de.erethon.aether.creature.orc.OrcShaman (stays behind, heals the others and strikes from afar. Needs modelId orc_shaman)
-#   - de.erethon.aether.creature.mushroom.BrownMushroom (hits, pulls and holds people. Needs a model with the animations of cave_mushroom_brown)
-#   - de.erethon.aether.creature.mushroom.RedMushroom (throws pods full of poison from behind. Needs a model with the animations of cave_mushroom_red)
+#   - de.erethon.aether.creature.hellhound.Hellhound (a ModelledMob that rises from the ashes, runs and does not burn)
 
 displayType: pig
 # The base Minecraft entity type to use for hitbox and basic behavior
@@ -483,6 +479,14 @@ Allows the NPC to open doors.
 - `minDistance` - Minimum attack distance in blocks (e.g., 4)
 - `maxDistance` - Maximum attack distance in blocks (e.g., 20)
 
+**KEEP_AWAY**
+```yaml
+- "1;keep_away;<closest>;<farthest>"
+```
+For mobs that fight from behind with something else than a bow, such as [moves](#moves). Groups treat them like archers.
+- `closest` - It retreats from whoever is closer (default 5.5)
+- `farthest` - It follows whoever is farther away (default 12)
+
 **LEAP_AT_TARGET**
 ```yaml
 - "1;leap_at;<leapMotion>"
@@ -527,6 +531,65 @@ Targets entities that hurt this NPC.
 - `maxDistance` - Distance to start avoiding (e.g., 10)
 - `walkSpeedModifier` - Walking speed when avoiding (e.g., 0.2)
 - `sprintSpeedModifier` - Sprint speed when avoiding (e.g., 0.3)
+
+### Ordinary Blows of Models
+
+```yaml
+ai:
+  melee:
+    reach: 2.4   # blocks from its middle to the farthest place where it hits. Without it, its hitbox decides.
+    height: 2    # how far above or below it somebody can stand and still be hit
+    ticks: 27    # length of its animation "attack", in which the blow has to land after 10 ticks
+```
+
+Without `ticks`, the animation only begins when the blow hits.
+
+### Moves
+
+Special attacks that the mob does from time to time instead of an ordinary blow. Each is an animation together with a
+spell, actions, or both. It needs no class of its own. A mob with moves does not use the attacks of its fighting style.
+
+```yaml
+ai:
+  movePause: 50      # ticks between two moves, at least. Up to twice as long.
+  staggerTicks: 18   # how long it staggers when somebody stops a move. Its model can have an animation "stagger" for that.
+  moves:
+    slam:
+      spell: OrcSlam
+      animation: slam
+      ticks: 46
+      rest: 140
+      conditions: ["target_distance_lt;3.8", "target_height_lt;2"]
+    call:
+      animation: call
+      ticks: 48
+      rest: 500
+      actsAt: 14
+      actions: ["enrage;160;16", "play_sound;minecraft:event.raid.horn;6;0.8"]
+      conditions: ["squad_calm;2;16"]
+```
+
+- `spell` - Cast when the animation begins. Whom it hits, how hard, and the area that is shown before are in the file of the spell.
+- `animation` - Of its model. Can be left out.
+- `ticks` - Length of the animation.
+- `rest` - At least that many ticks until it does the same again.
+- `conditions` - The same as in `ai.behavior`. All of them have to be true. Distances are on the ground and grow with the size of the mob.
+- `actions` - The same as in `ai.behavior`, done at the tick `actsAt`. Without `actsAt`, that is when the spell does something.
+- `urgent: true` - For attacks that keep somebody away. They come before the others and do not wait for `movePause`.
+- `interrupt` - What stops it: `heavy` for a blow of at least 12 % of its health (default), `any`, or `never`. A stun always does.
+- `interruptibleUntil` - Only before this tick. Without it, as long as the spell needs the mob.
+
+`state_time_at_least`, `cooldown_ready`, `set_cooldown` and `cast_spell` only work in `ai.behavior`.
+
+Spells for moves are in `mob/` of SpellbookSpells. They can be used by any mob, and their values are in their files:
+
+- `mob.Strike` - Shows a circle, a lane or a cone, and hits everybody in it once. Can leap there, pull, push away or hop back.
+- `mob.HoldingStrike` - The same, and holds whoever it hits.
+- `mob.Lob` - Throws something in an arc that can leave a cloud behind.
+- `mob.SweepingBreath` - Breathes fire from one side to the other.
+- `mob.MendAlly` - Heals whoever of its side needs it most.
+
+`castTicks` of the spell has to fit the animation, and until `aimTicks` the mob turns to its target.
 
 ---
 
@@ -586,6 +649,11 @@ ai:
 - `health_above_pct;<percent>` - True when current health is at or above the given percent. Useful for returning from defensive states.
 - `target_distance_lt;<blocks>` - True when the current target is closer than the distance. Good for kiting or panic switches.
 - `target_distance_gt;<blocks>` - True when the target is farther away than the distance (or no target exists). Useful to re-enter pressure states.
+- `target_height_lt;<blocks>` - True when the target stands less than that above or below the mob.
+- `target_reachable` - True when the mob can and may go to its target.
+- `target_has_no_effect;<effect>` - True unless the target has this Spellbook effect, for example `Rooted`.
+- `ally_below_pct;<percent>;<blocks>` - True when somebody else of its group has less health than that and can be seen.
+- `squad_calm;<fighting>;<blocks>` - True when at least that many of its group fight and nobody has made them furious yet.
 - `attacker_distance_lt;<blocks>` - True when the last attacking player is within range. Useful for reactive behavior after getting hit.
 - `attacker_distance_gt;<blocks>` - True when the last attacking player is outside range (or missing). Useful for disengage logic.
 - `state_time_at_least;<ticks>` - True after staying in the current state for at least the given ticks. Prevents rapid state thrashing.
@@ -599,6 +667,8 @@ ai:
 - `set_cooldown;<key>;<ticks>`
 - `cast_spell;<spellId>;<mode>;<cooldownTicks>;<range>`
   - `mode`: `TARGET`, `SELF`, `NEAREST`, `LAST_DAMAGE`
+- `enrage;<ticks>;<blocks>` - Faster and stronger for a while. Also everybody of its group within that many blocks, or only itself without them.
+- `play_sound;<sound>;<volume>;<pitch>`
 - `move_to_target;<speed>`
 - `move_away_from_attacker;<distance>;<speed>`
 - `clear_target`

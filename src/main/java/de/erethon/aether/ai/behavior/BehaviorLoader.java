@@ -6,14 +6,17 @@ import de.erethon.aether.ai.behavior.actions.ApplyGoalProfileAction;
 import de.erethon.aether.ai.behavior.actions.CastSpellAction;
 import de.erethon.aether.ai.behavior.actions.ClearMobGoalsAction;
 import de.erethon.aether.ai.behavior.actions.ClearTargetAction;
+import de.erethon.aether.ai.behavior.actions.EnrageAction;
 import de.erethon.aether.ai.behavior.actions.LookAtTargetAction;
 import de.erethon.aether.ai.behavior.actions.MoveAwayFromAttackerAction;
 import de.erethon.aether.ai.behavior.actions.MoveToTargetAction;
 import de.erethon.aether.ai.behavior.actions.OpenBreakbarAction;
+import de.erethon.aether.ai.behavior.actions.PlaySoundAction;
 import de.erethon.aether.ai.behavior.actions.ResetDefaultGoalsAction;
 import de.erethon.aether.ai.behavior.actions.SetCooldownAction;
 import de.erethon.aether.ai.behavior.actions.SetTargetLastAttackerAction;
 import de.erethon.aether.ai.behavior.actions.SetTargetNearestPlayerAction;
+import de.erethon.aether.ai.behavior.conditions.AllyBelowPercentCondition;
 import de.erethon.aether.ai.behavior.conditions.AlwaysCondition;
 import de.erethon.aether.ai.behavior.conditions.AttackerDistanceGtCondition;
 import de.erethon.aether.ai.behavior.conditions.AttackerDistanceLtCondition;
@@ -25,9 +28,13 @@ import de.erethon.aether.ai.behavior.conditions.HealthBelowPercentCondition;
 import de.erethon.aether.ai.behavior.conditions.QxlSpawnCondition;
 import de.erethon.aether.ai.behavior.conditions.QxlVisibilityCondition;
 import de.erethon.aether.ai.behavior.conditions.RandomChanceCondition;
+import de.erethon.aether.ai.behavior.conditions.SquadCalmCondition;
 import de.erethon.aether.ai.behavior.conditions.StateTimeAtLeastCondition;
 import de.erethon.aether.ai.behavior.conditions.TargetDistanceGtCondition;
 import de.erethon.aether.ai.behavior.conditions.TargetDistanceLtCondition;
+import de.erethon.aether.ai.behavior.conditions.TargetHasNoEffectCondition;
+import de.erethon.aether.ai.behavior.conditions.TargetHeightLtCondition;
+import de.erethon.aether.ai.behavior.conditions.TargetReachableCondition;
 import org.bukkit.configuration.ConfigurationSection;
 
 import java.util.ArrayList;
@@ -35,8 +42,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 public final class BehaviorLoader {
+
+    /** They use the clock of a state, and so only make sense in one. */
+    private static final Set<String> NEEDS_STATE = Set.of("state_time_at_least", "cooldown_ready", "set_cooldown", "cast_spell");
 
     private BehaviorLoader() {
     }
@@ -147,7 +158,16 @@ public final class BehaviorLoader {
         return actions;
     }
 
-    private static AetherCondition parseCondition(String raw) {
+    /** Whether an action or condition only works in the states of {@code ai.behavior}. */
+    public static boolean needsState(String raw) {
+        return NEEDS_STATE.contains(raw.split(";")[0].toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * @return null if there is no such condition
+     * @throws IllegalArgumentException if something about it is wrong
+     */
+    public static AetherCondition parseCondition(String raw) {
         String[] args = raw.split(";");
         String type = args[0].toLowerCase(Locale.ROOT);
         return switch (type) {
@@ -157,6 +177,11 @@ public final class BehaviorLoader {
             case "health_above_pct" -> new HealthAbovePercentCondition(parseDouble(args, 1, 0));
             case "target_distance_lt" -> new TargetDistanceLtCondition(parseDouble(args, 1, 8));
             case "target_distance_gt" -> new TargetDistanceGtCondition(parseDouble(args, 1, 8));
+            case "target_height_lt" -> new TargetHeightLtCondition(parseDouble(args, 1, 2));
+            case "target_reachable" -> new TargetReachableCondition();
+            case "target_has_no_effect" -> args.length > 1 ? new TargetHasNoEffectCondition(args[1]) : null;
+            case "ally_below_pct" -> new AllyBelowPercentCondition(parseDouble(args, 1, 65), parseDouble(args, 2, 14));
+            case "squad_calm" -> new SquadCalmCondition(parseInt(args, 1, 2), parseDouble(args, 2, 16));
             case "attacker_distance_lt" -> new AttackerDistanceLtCondition(parseDouble(args, 1, 8));
             case "attacker_distance_gt" -> new AttackerDistanceGtCondition(parseDouble(args, 1, 8));
             case "state_time_at_least" -> new StateTimeAtLeastCondition(parseInt(args, 1, 20));
@@ -170,11 +195,17 @@ public final class BehaviorLoader {
         };
     }
 
-    private static AetherAction parseAction(String raw) {
+    /**
+     * @return null if there is no such action
+     * @throws IllegalArgumentException if something about it is wrong
+     */
+    public static AetherAction parseAction(String raw) {
         String[] args = raw.split(";");
         String type = args[0].toLowerCase(Locale.ROOT);
         return switch (type) {
             case "set_cooldown" -> new SetCooldownAction(args.length > 1 ? args[1] : "default", parseInt(args, 2, 20));
+            case "enrage" -> new EnrageAction(parseInt(args, 1, 140), parseDouble(args, 2, 0));
+            case "play_sound" -> args.length > 1 ? new PlaySoundAction(args[1], (float) parseDouble(args, 2, 1), (float) parseDouble(args, 3, 1)) : null;
             case "open_breakbar" -> new OpenBreakbarAction();
             case "cast_spell" -> {
                 if (args.length < 2 || args[1].isBlank()) {

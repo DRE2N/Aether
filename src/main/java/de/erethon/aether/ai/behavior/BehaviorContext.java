@@ -32,6 +32,11 @@ public class BehaviorContext {
         return mob.getTarget();
     }
 
+    /** For conditions about the target. */
+    public double distanceTo(LivingEntity other) {
+        return mob.distanceTo(other);
+    }
+
     public Player lastAttacker() {
         return mob.getLastAttackingPlayer();
     }

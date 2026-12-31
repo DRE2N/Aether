@@ -4,20 +4,25 @@ import com.magmaguy.freeminecraftmodels.animation.AnimationStateType;
 import com.magmaguy.freeminecraftmodels.customentity.ModeledEntity;
 import com.magmaguy.freeminecraftmodels.utils.DataMappings;
 import de.erethon.aether.Aether;
+import de.erethon.aether.combat.MobSettings;
 import de.erethon.aether.qxl.QxlInstanceScope;
 import de.erethon.hecate.Hecate;
 import de.erethon.hecate.ui.EntityStatusDisplay;
 import de.erethon.papyrus.CraftPDamageType;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Sound;
 import org.bukkit.World;
+import org.bukkit.craftbukkit.CraftSound;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.persistence.PersistentDataType;
@@ -27,15 +32,27 @@ import java.util.function.Predicate;
 
 public class ModelledMob extends AetherBaseMob {
 
+    private static final String REACH = "ai.melee.reach", HEIGHT = "ai.melee.height", BLOW_TICKS = "ai.melee.ticks";
+    public static final MobSettings MELEE = MobSettings.builder().group("Ordinary blows")
+            .number(REACH, "Reach (blocks)", 0, 0, 10, 0.1, "From the middle of its body to the farthest place where its weapon or its jaws hit. With 0, it is the reach of the hitbox.")
+            .number(HEIGHT, "Height (blocks)", 2, 0.5, 10, 0.1, "How far above or below it somebody can stand and still be hit. Only used together with a reach.")
+            .whole(BLOW_TICKS, "Length of the blow (ticks)", 0, 0, 100, "Length of its animation called attack, in which the blow has to land after 10 ticks. With 0, the animation only begins when it hits.")
+            .build();
+
     private static final NamespacedKey MARKER_KEY = new NamespacedKey("erethon", "no_nametag");
 
     private ModeledEntity model;
 
     private EntityStatusDisplay display;
     private double hitboxHeight;
+    private final double reach;
+    private final double reachHeight;
+    private final int blowTicks;
+    private int struckAt = -100;
 
     public ModelledMob(EntityType<? extends Mob> type, Level world) {
         super(type, world);
+        reach = reachHeight = blowTicks = 0;
     }
 
     public ModelledMob(NPCData data, World world) {
@@ -44,6 +61,9 @@ public class ModelledMob extends AetherBaseMob {
 
     public ModelledMob(NPCData data, World world, Integer overrideLevel) {
         super(data, world, overrideLevel);
+        reach = MELEE.number(data.cfg, REACH);
+        reachHeight = MELEE.number(data.cfg, HEIGHT);
+        blowTicks = MELEE.whole(data.cfg, BLOW_TICKS);
         displayType = net.minecraft.world.entity.EntityTypes.PIG; // Hardcode this for now
         String id = data.cfg.getString("modelId");
         if (id == null) {
@@ -108,11 +128,53 @@ public class ModelledMob extends AetherBaseMob {
         return super.doHurtTarget(level, target);
     }
 
+    /** From its middle to the farthest place where it hits, or 0 if that is up to its hitbox. */
+    protected double reach() {
+        return reach * size();
+    }
+
+    @Override
+    public boolean isWithinMeleeAttackRange(LivingEntity target) {
+        if (reach == 0) return super.isWithinMeleeAttackRange(target);
+        return distanceOnGround(target) <= reach() + target.getBbWidth() / 2 && Math.abs(target.getY() - getY()) <= reachHeight * size();
+    }
+
+    @Override
+    public @Nullable SoundEvent getAmbientSound() {
+        return sound(data.getAmbientSound(), super.getAmbientSound());
+    }
+
+    @Override
+    public @Nullable SoundEvent getHurtSound(DamageSource source) {
+        return sound(data.getHurtSound(), super.getHurtSound(source));
+    }
+
+    @Override
+    public @Nullable SoundEvent getDeathSound() {
+        return sound(data.getDeathSound(), super.getDeathSound());
+    }
+
+    private static @Nullable SoundEvent sound(@Nullable Sound chosen, @Nullable SoundEvent usual) {
+        return chosen == null ? usual : CraftSound.bukkitToMinecraft(chosen);
+    }
+
+    public void play(String animation, int fade) {
+        model.getAnimationComponent().playAnimation(animation, false, fade);
+    }
+
     /** It is about to strike, for models whose animation begins before the blow. */
     public void onAttackWindup() {
+        if (blowTicks == 0) return;
+        struckAt = tickCount;
+        play("attack", 2);
     }
 
     public void playAttackAnimation() {
+        if (blowTicks > 0) {
+            // Usually it has already begun with the windup.
+            if (tickCount - struckAt > blowTicks) onAttackWindup();
+            return;
+        }
         if (model.hasAnimation("attack")) {
             model.playAnimation("attack", false, false);
         }

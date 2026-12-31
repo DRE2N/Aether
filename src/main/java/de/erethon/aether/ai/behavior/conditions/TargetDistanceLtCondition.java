@@ -6,16 +6,16 @@ import net.minecraft.world.entity.LivingEntity;
 
 public class TargetDistanceLtCondition extends AetherCondition {
 
-    private final double maxDistanceSquared;
+    private final double maxDistance;
 
     public TargetDistanceLtCondition(double maxDistance) {
-        this.maxDistanceSquared = maxDistance * maxDistance;
+        this.maxDistance = maxDistance;
     }
 
     @Override
     public boolean check(BehaviorContext context) {
         LivingEntity target = context.target();
-        return target != null && context.mob().distanceToSqr(target) <= maxDistanceSquared;
+        return target != null && context.distanceTo(target) <= maxDistance;
     }
 }
 

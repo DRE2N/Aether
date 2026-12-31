@@ -6,6 +6,7 @@ import de.erethon.aether.ai.behavior.BehaviorLoader;
 import de.erethon.aether.ai.GoalLoader;
 import de.erethon.aether.ai.goals.AEPathfinderGoal;
 import de.erethon.aether.qxl.AetherScript;
+import de.erethon.aether.ai.goals.KeepAwayGoal;
 import de.erethon.aether.ai.goals.MeleeAttackGoal;
 import de.erethon.aether.ai.goals.RangedBowAttackGoal;
 import de.erethon.aether.ai.goals.RangedCrossbowAttackGoal;
@@ -17,6 +18,7 @@ import de.erethon.aether.combat.Weakness;
 import de.erethon.aether.combat.MobLootEntry;
 import de.erethon.aether.combat.MobXPRange;
 import de.erethon.aether.combat.SpellCastEntry;
+import de.erethon.aether.creature.moves.Move;
 import de.erethon.hephaestus.items.HItem;
 import de.erethon.hephaestus.items.HItemLibrary;
 import de.erethon.hephaestus.utils.HRandom;
@@ -135,6 +137,7 @@ public class NPCData {
     private @Nullable Boolean ranged;
     private boolean goalsConfigured;
     private boolean targetsConfigured;
+    private List<Move> moves = List.of();
     private BehaviorDefinition behaviorDefinition;
     private final Map<String, GoalProfile> behaviorGoalProfiles = new HashMap<>();
 
@@ -375,10 +378,19 @@ public class NPCData {
 
     public boolean isRanged() {
         if (ranged == null) {
-            ranged = entityClass != null && RangedFighter.class.isAssignableFrom(entityClass)
-                    || goals.stream().anyMatch(goal -> goal instanceof RangedBowAttackGoal || goal instanceof RangedCrossbowAttackGoal);
+            ranged = keepsAway() || goals.stream().anyMatch(goal -> goal instanceof RangedBowAttackGoal || goal instanceof RangedCrossbowAttackGoal);
         }
         return ranged;
+    }
+
+    /** Whether it fights from behind with something else than a bow. */
+    public boolean keepsAway() {
+        return goals.stream().anyMatch(KeepAwayGoal.class::isInstance);
+    }
+
+    /** Its special attacks. */
+    public List<Move> getMoves() {
+        return moves;
     }
 
     public Set<AEPathfinderGoal> getGoals() {
@@ -644,6 +656,7 @@ public class NPCData {
                 Aether.addException(ID, "Error loading targets for " + ID, "Ensure the targets are properly configured", e);
             }
         }
+        moves = Move.load(cfg, problem -> Aether.addException(ID, problem, "See ai.moves in docs/npc-configuration.md", null));
         if (cfg.contains("ai.behavior")) {
             behaviorDefinition = BehaviorLoader.load(ID, cfg.getConfigurationSection("ai.behavior"));
         }
