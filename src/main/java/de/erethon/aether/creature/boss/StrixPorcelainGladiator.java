@@ -30,7 +30,7 @@ public abstract class StrixPorcelainGladiator extends StrixPorcelain {
     static final int SPAWN_TICKS = 30;
     static final int SHATTERS_AT = 26;
     /** One player has to break it alone. */
-    private static final double POSTURE = 0.2;
+    private static final double POSTURE = 0.3;
     /** Whoever comes next is not attacked at once. */
     private static final int BREATHER = 20;
 
@@ -46,6 +46,7 @@ public abstract class StrixPorcelainGladiator extends StrixPorcelain {
     protected StrixPorcelainGladiator(NPCData data, World world, Integer overrideLevel, BossForm form) {
         super(data, world, overrideLevel, form);
         postureShare = POSTURE;
+        chainChance = StrixPorcelainMoves.SECOND_ATTACK;
         // With several duels at once nobody could tell whose bar is whose. Its health floats above it.
         hideBossBar();
     }

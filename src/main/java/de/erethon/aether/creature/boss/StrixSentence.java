@@ -14,15 +14,15 @@ import java.util.List;
 
 /**
  * The end of her verdict: a circle with a skull follows somebody, stands still and kills whoever is inside. They have to
- * carry it away from the others and roll out at the last moment.
+ * carry it away from the others. Whoever keeps running gets out of it without a roll, and whoever stands still has to roll.
  */
 final class StrixSentence {
 
     private static final Key LANDS = Key.key("item.mace.smash_ground_heavy");
     private static final Key STOPS = Key.key("block.bell.use");
     static final int FOLLOWS = 50;
-    static final int STAYS = 12;
-    private static final double RADIUS = 4.5;
+    static final int STAYS = 14;
+    static final double RADIUS = 3;
     /** More than anybody has. */
     private static final double DEADLY = 5;
 

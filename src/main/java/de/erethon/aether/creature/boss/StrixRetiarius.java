@@ -72,6 +72,8 @@ public class StrixRetiarius extends StrixPorcelainGladiator {
 
     @Override
     protected void onMove(@NotNull BossMove move, int frame) {
+        // What follows a throw depends on whether the net catches somebody.
+        if (frame == 0) chainChance = move.animation().equals("net") ? 0 : SECOND_ATTACK;
         switch (move.animation()) {
             case "net" -> throwNet(frame);
             case "hurl" -> {
@@ -91,10 +93,7 @@ public class StrixRetiarius extends StrixPorcelainGladiator {
     }
 
     private void throwNet(int frame) {
-        if (frame == 0) {
-            caught = null;
-            chainChance = 0;
-        }
+        if (frame == 0) caught = null;
         if (frame < NET_AIMS) keepDistance();
         if (frame == NET_AIMS) halt();
         if (frame == NET_THROWS) sound(NET_THROWN, 1.6f, 0.6f);

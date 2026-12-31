@@ -42,20 +42,23 @@ public record StrixSettings(Trials trials, Dictation dictation, Scales scales, G
 
     /**
      * @param everyTicks     from one gaze to the next while she fights herself
+     * @param warningTicks   from the tone to the moment that counts
      * @param angle          whoever looks at her head closer than this many degrees is caught
      * @param porcelainTicks how long whoever is caught stands still
      * @param porcelainMore  how much more damage they take in that time, as a share
-     * @param damage         what it costs in the finale before {@link Finale#damage}, as a share of the health of a player
+     * @param damage         what all feathers together take that she throws at whoever is caught, as a share of their health. The
+     *                       porcelain multiplies it, and in the finale {@link Finale#damage} as well
      */
-    public record Gaze(int everyTicks, double angle, int porcelainTicks, double porcelainMore, double damage) {
+    public record Gaze(int everyTicks, int warningTicks, double angle, int porcelainTicks, double porcelainMore, double damage) {
     }
 
     /**
      * What her porcelain can take, as shares of her own health.
      *
+     * @param damage          multiplies the damage of the Bailiff and the Figurine
      * @param gladiatorDamage multiplies the damage of the gladiators, in their duels and in the finale
      */
-    public record Guardians(double bailiffHealth, double figurineHealth, double gladiatorHealth, double gladiatorDamage) {
+    public record Guardians(double bailiffHealth, double figurineHealth, double gladiatorHealth, double damage, double gladiatorDamage) {
     }
 
     /** What a lost trial costs in the next part of the fight. */
@@ -104,7 +107,7 @@ public record StrixSettings(Trials trials, Dictation dictation, Scales scales, G
             .number("boss.scales.neededTimePercent", "Time to carry the weights (%)", 60, 20, 95, 5,
                     "How much of a round is over when a group is done that knows the solution and never hesitates. The riddle and the way to the weights decide how long that is. Lower it to give everybody more time.")
             .group("Arena: the Games")
-            .number("boss.games.seconds", "Time for all duels (seconds)", 100, 10, 300, 5,
+            .number("boss.games.seconds", "Time for all duels (seconds)", 130, 10, 300, 5,
                     "The trial is passed if every gladiator is broken by then.")
             .number("boss.games.damagePercent", "All won duels cost her (%)", 15, 0, 33, 1,
                     "Share of the health of Strix. Each won duel costs her an equal part of it.")
@@ -113,23 +116,27 @@ public record StrixSettings(Trials trials, Dictation dictation, Scales scales, G
             .group("Her gaze")
             .number("boss.gaze.everySeconds", "Gazes every (seconds)", 25, 8, 120, 1,
                     "Only in the finale. Before that she gazes at fixed moments.")
+            .number("boss.gaze.warningSeconds", "Time to look away (seconds)", 0.6, 0.3, 1.6, 0.1,
+                    "From the tone to the moment in which whoever looks at her turns to porcelain.")
             .number("boss.gaze.angle", "Catches players who look closer than (degrees)", 55, 10, 120, 5,
                     "Measured from her head. The larger it is, the further players have to turn away.")
             .number("boss.gaze.porcelainSeconds", "Players are porcelain for (seconds)", 3, 0.5, 5, 0.5,
                     "They cannot move in that time.")
             .number("boss.gaze.porcelainDamagePercent", "More damage taken as porcelain (%)", 50, 0, 300, 10,
                     "On top of all damage they take in that time.")
-            .number("boss.gaze.damagePercent", "Damage of the gaze (%)", 30, 0, 95, 5,
-                    "Share of the health of each player it catches. Only in the finale, where the damage of the finale multiplies it. From her perch it does not hurt.")
+            .number("boss.gaze.damagePercent", "Damage of the feathers after her gaze (%)", 35, 0, 95, 5,
+                    "Share of the health of whoever is porcelain that her three feathers take together, wherever they stand. The extra damage as porcelain multiplies it, and in the finale the damage of the finale as well.")
             .group("Porcelain figures")
-            .number("boss.guardians.bailiffHealthPercent", "Health of the Bailiff (%)", 35, 0.1, 200, 1,
+            .number("boss.guardians.bailiffHealthPercent", "Health of the Bailiff (%)", 50, 0.1, 200, 1,
                     "Share of the health of Strix. He fights after the library and again after the court.")
-            .number("boss.guardians.figurineHealthPercent", "Health of the Figurine (%)", 25, 0.1, 200, 1,
+            .number("boss.guardians.figurineHealthPercent", "Health of the Figurine (%)", 35, 0.1, 200, 1,
                     "Share of the health of Strix. She fights beside the Bailiff after the court.")
-            .number("boss.guardians.gladiatorHealthPercent", "Health of a gladiator (%)", 16, 0.1, 200, 1,
+            .number("boss.guardians.gladiatorHealthPercent", "Health of a gladiator (%)", 25, 0.1, 200, 1,
                     "Share of the health of Strix against four players. In the duels of a smaller group it is a larger share.")
-            .number("boss.guardians.gladiatorDamagePercent", "Damage of a gladiator (%)", 150, 10, 400, 10,
-                    "Multiplies the damage of all attacks of the gladiators, in their duels and in the finale.")
+            .number("boss.guardians.damagePercent", "Damage of the Bailiff and the Figurine (%)", 200, 10, 400, 5,
+                    "Multiplies the damage of all of their attacks and of their shards. A single hit never takes more than 90 % of the health of a player.")
+            .number("boss.guardians.gladiatorDamagePercent", "Damage of a gladiator (%)", 225, 10, 400, 5,
+                    "Multiplies the damage of all attacks of the gladiators, in their duels and in the finale. A single hit never takes more than 90 % of the health of a player.")
             .group("What a lost trial costs")
             .toggle("boss.penalties.ink", "Library: ink over the eyes", true,
                     "Ink covers part of the screen during the fight against the Bailiff.")
@@ -147,7 +154,7 @@ public record StrixSettings(Trials trials, Dictation dictation, Scales scales, G
             .group("Finale: attacks she keeps after a lost trial")
             .number("boss.finale.nightEverySeconds", "Night falls every (seconds)", 45, 15, 300, 5,
                     "Only if the trial in the library was lost.")
-            .number("boss.finale.nightSeconds", "Night lasts (seconds)", 10, 2, 60, 1,
+            .number("boss.finale.nightSeconds", "Night lasts (seconds)", 15, 2, 60, 1,
                     "Her attacks are marked later while it is dark.")
             .number("boss.finale.verdictEverySeconds", "Verdict every (seconds)", 30, 10, 300, 5,
                     "Three blows with her hammer, then the sentence on one player. Only if the trial in the court was lost.")
@@ -160,10 +167,10 @@ public record StrixSettings(Trials trials, Dictation dictation, Scales scales, G
                 new Dictation(SETTINGS.share(mob, "boss.dictation.neededTimePercent"), SETTINGS.share(mob, "boss.dictation.splashDamagePercent"), SETTINGS.share(mob, "boss.dictation.dropDamagePercent")),
                 new Scales(SETTINGS.share(mob, "boss.scales.neededTimePercent")),
                 new Games(SETTINGS.ticks(mob, "boss.games.seconds"), SETTINGS.share(mob, "boss.games.damagePercent"), SETTINGS.share(mob, "boss.games.healthPerPlayerPercent")),
-                new Gaze(SETTINGS.ticks(mob, "boss.gaze.everySeconds"), SETTINGS.number(mob, "boss.gaze.angle"), SETTINGS.ticks(mob, "boss.gaze.porcelainSeconds"),
+                new Gaze(SETTINGS.ticks(mob, "boss.gaze.everySeconds"), SETTINGS.ticks(mob, "boss.gaze.warningSeconds"), SETTINGS.number(mob, "boss.gaze.angle"), SETTINGS.ticks(mob, "boss.gaze.porcelainSeconds"),
                         SETTINGS.share(mob, "boss.gaze.porcelainDamagePercent"), SETTINGS.share(mob, "boss.gaze.damagePercent")),
                 new Guardians(SETTINGS.share(mob, "boss.guardians.bailiffHealthPercent"), SETTINGS.share(mob, "boss.guardians.figurineHealthPercent"), SETTINGS.share(mob, "boss.guardians.gladiatorHealthPercent"),
-                        SETTINGS.share(mob, "boss.guardians.gladiatorDamagePercent")),
+                        SETTINGS.share(mob, "boss.guardians.damagePercent"), SETTINGS.share(mob, "boss.guardians.gladiatorDamagePercent")),
                 new Penalties(SETTINGS.isOn(mob, "boss.penalties.ink"), SETTINGS.isOn(mob, "boss.penalties.chains"), SETTINGS.isOn(mob, "boss.penalties.gladiators")),
                 new Finale(SETTINGS.share(mob, "boss.finale.damagePercent"), SETTINGS.ticks(mob, "boss.finale.rainEverySeconds"), SETTINGS.ticks(mob, "boss.finale.beamEverySeconds"),
                         SETTINGS.ticks(mob, "boss.finale.nightEverySeconds"), SETTINGS.ticks(mob, "boss.finale.nightSeconds"), SETTINGS.ticks(mob, "boss.finale.verdictEverySeconds")));

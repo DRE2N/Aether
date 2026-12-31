@@ -894,20 +894,22 @@ boss:
   scales:
     neededTimePercent: 60       # 20 to 95, the same for carrying the weights in the court
   games:
-    seconds: 100                # 10 to 300, time for all duels in the arena
+    seconds: 130                # 10 to 300, time for all duels in the arena
     damagePercent: 15           # 0 to 33, share of her health that all won duels cost together
     healthPerPlayerPercent: 20  # 0 to 300, what each further player adds to her health in the dungeon
   gaze:
     everySeconds: 25            # 8 to 120, while she fights herself
+    warningSeconds: 0.6         # 0.3 to 1.6, from the tone to the moment that counts
     angle: 55                   # 10 to 120, whoever looks closer at her head than that is caught
     porcelainSeconds: 3         # 0.5 to 5, how long they cannot move
     porcelainDamagePercent: 50  # 0 to 300, how much more damage they take meanwhile
-    damagePercent: 30           # 0 to 95, only while she fights herself, multiplied by finale.damagePercent
+    damagePercent: 35           # 0 to 95, what her three feathers take together from whoever is caught. The line above multiplies it, and in the finale finale.damagePercent as well
   guardians:                    # shares of the health of Strix
-    bailiffHealthPercent: 35    # 0.1 to 200
-    figurineHealthPercent: 25   # 0.1 to 200
-    gladiatorHealthPercent: 16  # 0.1 to 200, against four players, and more in a small group
-    gladiatorDamagePercent: 150 # 10 to 400, multiplies the damage of the gladiators, in duels and in the finale
+    bailiffHealthPercent: 50    # 0.1 to 200
+    figurineHealthPercent: 35   # 0.1 to 200
+    gladiatorHealthPercent: 25  # 0.1 to 200, against four players, and more in a small group
+    damagePercent: 200          # 10 to 400, multiplies the damage of the Bailiff and the Figurine, up to 90 % of a player's health per hit
+    gladiatorDamagePercent: 225 # 10 to 400, multiplies the damage of the gladiators, in duels and in the finale
   penalties:                    # what a lost trial costs in the next part of the fight
     ink: true                   # library: ink on the screen
     chains: true                # court: only one dodge
@@ -917,7 +919,7 @@ boss:
     rainEverySeconds: 35        # 12 to 300, feathers fall on every player
     beamEverySeconds: 40        # 12 to 300, a ray from her eyes turns once around her
     nightEverySeconds: 45       # 15 to 300, only if the trial of the library was lost
-    nightSeconds: 10            # 2 to 60
+    nightSeconds: 15            # 2 to 60
     verdictEverySeconds: 30     # 10 to 300, only if the trial of the court was lost
 ```
 

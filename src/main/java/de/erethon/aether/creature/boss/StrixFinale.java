@@ -45,6 +45,8 @@ final class StrixFinale extends StrixSection {
     private static final int FEATHER_FLIGHT = 6;
     private static final double RING_DAMAGE = 0.35;
     private static final int RING_AHEAD = 14;
+    /** Whoever is that high above the ground, in blocks, has jumped over a ring. */
+    private static final double JUMPED = 0.4;
     /** She has lifted her hammer again after the last blow. */
     private static final int SENTENCE_AT = 78;
     private static final double JUMP_ARCH = 2.5;
@@ -310,7 +312,7 @@ final class StrixFinale extends StrixSection {
                 verdictIn = Math.max(verdictIn, APART);
                 rainIn = Math.max(rainIn, APART);
                 beamIn = Math.max(beamIn, APART);
-                her.gaze().begin(StrixGaze.TICKS, gazes.damage());
+                her.gaze().begin(StrixGaze.TICKS);
             }
             case "night" -> {
                 if (frame == NIGHT_AT) fallNight();
@@ -422,8 +424,13 @@ final class StrixFinale extends StrixSection {
     private void ring(Set<Player> caught, int ring, int ticks) {
         Blasts.Area area = ring == 0 ? Blasts.Area.circle(goal, RING) : Blasts.Area.ring(goal, ring * RING, (ring + 1) * RING);
         blows.strike(her.getBukkitLivingEntity(), area, TelegraphStyle.STEEL, ticks, TelegraphVolume.NONE, hit -> {
-            for (Player player : hit) if (caught.add(player)) her.hurt(player, RING_DAMAGE, 0.3);
+            for (Player player : hit) if (!isOver(player.getY() - goal.getY()) && caught.add(player)) her.hurt(player, RING_DAMAGE, 0.3);
         });
+    }
+
+    /** @param up how high somebody is above the ground when a ring passes below them */
+    static boolean isOver(double up) {
+        return up >= JUMPED;
     }
 
     private void summon() {

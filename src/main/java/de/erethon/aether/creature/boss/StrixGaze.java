@@ -32,25 +32,32 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 /**
- * Her gaze. Her eyes glow, three tones sound, and at the third one whoever looks at her turns to porcelain for a while: they
- * cannot move and everything hurts more. Turning away is enough.
+ * Her gaze. She raises her head, a tone sounds, her eyes glow, and a moment later whoever looks at her turns to porcelain for
+ * a while: they cannot move, everything hurts more, and she throws feathers at them, however far away they are. Turning away
+ * is enough.
  */
 final class StrixGaze implements Listener {
 
     /** From the beginning of her animation to the moment that counts. */
     static final int TICKS = 40;
-    /** Ticks before that at which the tones sound. The last one is the moment itself. */
-    private static final int TONE_GAP = 16;
-    private static final Key[] TONES = {Key.key("aether", "strix.tone_3"), Key.key("aether", "strix.tone_2"), Key.key("aether", "strix.tone_1")};
+    private static final Key WARNS = Key.key("aether", "strix.tone_1");
+    private static final Key COUNTS = Key.key("aether", "strix.tone_3");
     private static final Key EYES = Key.key("aether", "strix_gaze");
     private static final Key GLAZE = Key.key("aether", "strix_porcelain");
     private static final Key CAUGHT = Key.key("block.amethyst_block.place");
     private static final Key SHATTER = Key.key("block.decorated_pot.shatter");
+    private static final Key THROWS = Key.key("entity.breeze.shoot");
+    private static final Key PIERCES = Key.key("item.trident.hit");
     /** What keeps players from moving, dodging and casting. */
     private static final String STUN = "Stun";
     private static final int RAY_TICKS = 10;
+    /** Thrown at everybody who is caught, evenly over the time they stand still. */
+    private static final int FEATHERS = 3;
+    private static final int FEATHER_FLIGHT = 6;
+    private static final double CHEST = 1.1;
     private static final Color EMBER = Color.fromRGB(0xFF9A1E);
 
     /** Somebody who is made of porcelain. */
@@ -67,7 +74,7 @@ final class StrixGaze implements Listener {
     private final StrixBoss her;
     private final StrixSettings.Gaze settings;
     private final Map<UUID, Figure> figures = new HashMap<>();
-    private double damage;
+    private final Shots shots = new Shots();
     /** Ticks until the moment that counts, or 0 if she does not gaze. */
     private int left;
 
@@ -77,13 +84,9 @@ final class StrixGaze implements Listener {
         Bukkit.getPluginManager().registerEvents(this, Aether.getInstance());
     }
 
-    /**
-     * @param ticks  until the moment that counts
-     * @param damage what it costs whoever is caught, as a share of their health
-     */
-    void begin(int ticks, double damage) {
+    /** @param ticks until the moment that counts */
+    void begin(int ticks) {
         left = ticks;
-        this.damage = damage;
     }
 
     boolean isComing() {
@@ -97,19 +100,27 @@ final class StrixGaze implements Listener {
 
     /** To be called every tick with everybody who takes part, after everything else has been written at the top of the screen. */
     void tick(@NotNull List<Player> players) {
+        shots.tick();
+        List<Player> pierced = new ArrayList<>();
         figures.entrySet().removeIf(entry -> {
             Player player = Bukkit.getPlayer(entry.getKey());
             if (player != null && players.contains(player) && --entry.getValue().left > 0) {
+                if (settings.damage() > 0 && arrives(player, settings.porcelainTicks() - entry.getValue().left)) pierced.add(player);
                 her.omen.tell(player, Component.translatable("aether.strix.porcelain"), OmenBar.Mood.DANGER, (double) entry.getValue().left / settings.porcelainTicks());
                 return false;
             }
             free(player, entry.getValue());
             return true;
         });
+        // Whoever falls to one of them may end the fight.
+        pierced.forEach(this::pierce);
         if (left <= 0) return;
         left--;
-        if (left % TONE_GAP == 0 && left / TONE_GAP < TONES.length) her.play(TONES[left / TONE_GAP], 1.6f, 1);
-        double share = Math.min(1, (double) left / TICKS);
+        // Until then only her head tells what is coming.
+        if (left > settings.warningTicks()) return;
+        if (left == settings.warningTicks()) her.play(WARNS, 2, 1);
+        if (left == 0) her.play(COUNTS, 1.4f, 1);
+        double share = (double) left / settings.warningTicks();
         glow(1 - share);
         for (Player player : players) {
             if (figures.containsKey(player.getUniqueId())) continue;
@@ -150,10 +161,30 @@ final class StrixGaze implements Listener {
         return way.lengthSquared() < 1e-6 || Math.toDegrees(look.angle(way)) < angle;
     }
 
+    /** @return the ticks after somebody has turned to porcelain at which a feather hits them */
+    static @NotNull List<Integer> feathers(int porcelainTicks) {
+        return IntStream.rangeClosed(1, FEATHERS).mapToObj(feather -> porcelainTicks * feather / (FEATHERS + 1)).toList();
+    }
+
+    /** She throws each feather a little before it arrives. */
+    private boolean arrives(Player player, int age) {
+        List<Integer> feathers = feathers(settings.porcelainTicks());
+        if (feathers.contains(age + FEATHER_FLIGHT)) {
+            shots.fly(Shots.Kind.FEATHER, her.eyes(), player.getLocation().add(0, CHEST, 0), FEATHER_FLIGHT, 0);
+            her.play(THROWS, 1.2f, 1.2f);
+        }
+        return feathers.contains(age);
+    }
+
+    private void pierce(Player player) {
+        if (player.isDead() || !player.isValid()) return;
+        her.nip(player, settings.damage() / FEATHERS);
+        player.getWorld().playSound(Sound.sound(PIERCES, Sound.Source.HOSTILE, 1.4f, 0.8f), player);
+        player.getWorld().spawnParticle(Particle.BLOCK, player.getLocation().add(0, CHEST, 0), 20, 0.3, 0.4, 0.3, Material.SMOOTH_QUARTZ.createBlockData());
+    }
+
     private void turn(Player player) {
         EffectData stun = Bukkit.getServer().getSpellbookAPI().getLibrary().getEffectByID(STUN);
-        if (damage > 0) her.hurt(player, damage, 0);
-        if (player.isDead() || !player.isValid()) return;
         if (stun != null) {
             player.addEffect(her.getBukkitLivingEntity(), stun, settings.porcelainTicks(), 1);
             // They have rolled through it, or nothing can stop them right now.
@@ -163,6 +194,7 @@ final class StrixGaze implements Listener {
         her.rays().stare(her.eyes(), player.getEyeLocation(), RAY_TICKS);
         her.effects.show(player, GLAZE, settings.porcelainTicks());
         her.play(CAUGHT, 1.2f, 0.6f);
+        her.chase(player);
         figures.put(player.getUniqueId(), new Figure(shell(player), settings.porcelainTicks()));
     }
 
@@ -214,6 +246,7 @@ final class StrixGaze implements Listener {
         stop();
         figures.forEach((id, figure) -> free(Bukkit.getPlayer(id), figure));
         figures.clear();
+        shots.clear();
     }
 
     void close() {

@@ -1,5 +1,6 @@
 package de.erethon.aether.creature.boss;
 
+import de.erethon.aether.combat.StrixSettings;
 import org.bukkit.Location;
 import org.bukkit.util.Vector;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,36 @@ class StrixBossTest {
         assertFalse(StrixGaze.isCaught(north, new Vector(0, 0, 1), 55));
         // Looking at the ground helps as well, if her head is high enough above it.
         assertFalse(StrixGaze.isCaught(new Vector(0, -1, -0.2), new Vector(0, 3, -8), 55));
+    }
+
+    @Test
+    void feathersOnlyHitWhoeverIsStillPorcelain() {
+        assertEquals(List.of(15, 30, 45), StrixGaze.feathers(60));
+        for (int ticks = 10; ticks <= 100; ticks++) assertTrue(StrixGaze.feathers(ticks).getLast() < ticks);
+        // Her head warns before the tone does.
+        assertTrue(StrixSettings.of(null).gaze().warningTicks() < StrixGaze.TICKS);
+    }
+
+    /** A jump of a player, tick by tick, without any skill. */
+    @Test
+    void aJumpLeadsOverARing() {
+        double up = 0, speed = 0.42;
+        int over = 0;
+        for (int tick = 0; tick < 20 && up >= 0; tick++) {
+            up += speed;
+            speed = (speed - 0.08) * 0.98;
+            if (StrixFinale.isOver(up)) over++;
+        }
+        assertTrue(over >= 8, "only " + over);
+        assertFalse(StrixFinale.isOver(0));
+    }
+
+    /** Not every class has a skill that carries it out of there, and the rolls may be used up. */
+    @Test
+    void whoeverKeepsRunningGetsOutOfTheSentence() {
+        double sprint = 0.28;
+        assertTrue(StrixSentence.STAYS * sprint > StrixSentence.RADIUS + 2 * sprint, "too large");
+        assertTrue(8 * sprint < StrixSentence.RADIUS, "nobody has to hurry");
     }
 
     @Test

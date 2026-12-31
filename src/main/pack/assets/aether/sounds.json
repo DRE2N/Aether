@@ -13,13 +13,6 @@
    }
   ]
  },
- "strix.tone_2": {
-  "sounds": [
-   {
-    "name": "aether:strix/tone_2"
-   }
-  ]
- },
  "strix.tone_3": {
   "sounds": [
    {

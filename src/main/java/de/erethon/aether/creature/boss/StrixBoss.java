@@ -216,7 +216,7 @@ public class StrixBoss extends ActionBoss {
 
     /** One of her creatures only fights these players, and as hard as she does. */
     final void enlist(@NotNull ActionBoss boss, @NotNull Supplier<? extends Collection<Player>> opponents) {
-        boss.host(opponents, boss instanceof StrixPorcelainGladiator ? gladiatorDamage() : damageFactor());
+        boss.host(opponents, boss instanceof StrixPorcelainGladiator ? gladiatorDamage() : damageFactor() * settings.guardians().damage());
     }
 
     /** What the damage of her gladiators is multiplied with. */
@@ -265,12 +265,11 @@ public class StrixBoss extends ActionBoss {
         scheduleMechanic(GAVEL_AT, () -> play(GAVEL_SOUND, 1.4f, 0.5f));
     }
 
-    /** From up there it does not hurt. */
     final void gazeFromPerch() {
         if (!perched) return;
         perch("perch_gaze", GAZE);
         // Gestures are shown one tick later, and this tick is counted as well.
-        gaze.begin(StrixGaze.TICKS + 2, 0);
+        gaze.begin(StrixGaze.TICKS + 2);
     }
 
     /** A solved riddle strikes back at her. */
