@@ -11,6 +11,8 @@ class: de.erethon.aether.creature.AetherBaseMob
 #   - de.erethon.aether.creature.AetherPlayer (player-like NPC)
 #   - de.erethon.aether.creature.ModelledMob (uses Daedalus)
 #   - de.erethon.aether.creature.hellhound.Hellhound (a hound of the volcano. Its modelId hellhound_gaunt, hellhound_ashwolf or hellhound_brute decides what it can do)
+#   - de.erethon.aether.creature.orc.Orc (a warrior of an orc tribe. His modelId orc_berserker, orc_club, orc_shield or orc_chief decides what he can do)
+#   - de.erethon.aether.creature.orc.OrcShaman (stays behind, heals the others and strikes from afar. Needs modelId orc_shaman)
 #   - de.erethon.aether.creature.mushroom.BrownMushroom (hits, pulls and holds people. Needs a model with the animations of cave_mushroom_brown)
 #   - de.erethon.aether.creature.mushroom.RedMushroom (throws pods full of poison from behind. Needs a model with the animations of cave_mushroom_red)
 

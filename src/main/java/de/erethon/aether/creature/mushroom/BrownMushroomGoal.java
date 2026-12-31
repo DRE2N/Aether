@@ -37,39 +37,39 @@ final class BrownMushroomGoal extends MushroomGoal {
     }
 
     @Override
-    int staggerTicks() {
+    protected int staggerTicks() {
         return STAGGER_TICKS;
     }
 
     @Override
-    boolean fits(MushroomMove candidate, LivingEntity target, double distance) {
+    protected boolean fits(MushroomMove candidate, LivingEntity target, double distance) {
         return switch (candidate) {
             case LASH -> distance > LASH_FROM && distance < MushroomMove.LASH_REACH && Math.abs(target.getY() - mob.getY()) < LASH_HEIGHT;
-            case ROOTS -> distance > ROOTS_FROM && distance < ROOTS_FARTHEST && Props.ground(mob, target.position()) != null && !Roots.isHeld(target);
+            case ROOTS -> distance > ROOTS_FROM && distance < ROOTS_FARTHEST && mob.ground(target.position()) != null && !Roots.isHeld(target);
             default -> false;
         };
     }
 
     @Override
-    int warning(MushroomMove chosen, LivingEntity target) {
+    protected int warning(MushroomMove chosen, LivingEntity target) {
         return chosen.actsAt();
     }
 
     @Override
-    @Nullable Telegraph begin(MushroomMove chosen, LivingEntity target) {
+    protected @Nullable Telegraph begin(MushroomMove chosen, LivingEntity target) {
         if (chosen == MushroomMove.LASH) {
             mob.sound(Sound.ENTITY_HOGLIN_ANGRY, 0.8f, 0.7f);
             return Telegraph.lane(feet(), mob.facing(), MushroomMove.LASH_REACH * mob.size(), MushroomMove.LASH_WIDTH * mob.size())
                     .style(TelegraphStyle.QUAKE).by(mob.getBukkitLivingEntity()).charge(chosen.actsAt()).show();
         }
-        place = Props.ground(mob, target.position());
+        place = mob.ground(target.position());
         if (place == null) place = target.position();
         mob.sound(Sound.BLOCK_ROOTED_DIRT_BREAK, 1.2f, 0.6f);
         return Telegraph.circle(mob.location(place), Roots.RADIUS).style(TelegraphStyle.QUAKE).by(mob.getBukkitLivingEntity()).charge(chosen.actsAt()).show();
     }
 
     @Override
-    void act(MushroomMove current, int tick, @Nullable LivingEntity target, @Nullable Telegraph area) {
+    protected void act(MushroomMove current, int tick, @Nullable LivingEntity target, @Nullable Telegraph area) {
         if (current == MushroomMove.LASH) lash(tick, target, area);
         else root(tick, target, area);
     }
@@ -108,7 +108,7 @@ final class BrownMushroomGoal extends MushroomGoal {
     private void root(int tick, @Nullable LivingEntity target, @Nullable Telegraph area) {
         if (target != null && tick < MushroomMove.ROOTS_AIM_UNTIL) {
             mob.turnTo(target);
-            Vec3 below = Props.ground(mob, target.position());
+            Vec3 below = mob.ground(target.position());
             if (below != null) {
                 place = below;
                 if (area != null) area.move(mob.location(below));
@@ -132,7 +132,7 @@ final class BrownMushroomGoal extends MushroomGoal {
 
     /** Without its threads in the ground, the roots let go. */
     @Override
-    void breakOff(MushroomMove current) {
+    protected void breakOff(MushroomMove current) {
         if (roots != null) roots.sink();
         roots = null;
     }

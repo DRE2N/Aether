@@ -3,11 +3,6 @@ package de.erethon.aether.creature.mushroom;
 import com.magmaguy.freeminecraftmodels.customentity.ModeledEntity;
 import com.magmaguy.freeminecraftmodels.dataconverter.FileModelConverter;
 import de.erethon.aether.Aether;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
 import org.bukkit.Location;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
@@ -15,9 +10,6 @@ import org.jetbrains.annotations.Nullable;
 
 /** A model without a body that belongs to an attack and goes on even if its mushroom is dead by then. */
 abstract class Props extends BukkitRunnable {
-
-    /** How far below somebody in the air the ground may be. */
-    private static final double DEEPEST = 3;
 
     protected final @NotNull CaveMushroom owner;
     protected @NotNull Location place;
@@ -80,13 +72,5 @@ abstract class Props extends BukkitRunnable {
     void move(Location to) {
         place = to;
         if (model != null) model.setSpawnLocation(to.clone());
-    }
-
-    /** @return the ground at or below that place, or null if there is none */
-    static @Nullable Vec3 ground(@NotNull LivingEntity mob, @NotNull Vec3 place) {
-        Vec3 from = place.add(0, 0.5, 0);
-        if (!mob.level().hasChunkAt(BlockPos.containing(from))) return null;
-        var hit = mob.level().clip(new ClipContext(from, from.subtract(0, DEEPEST + 0.5, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mob));
-        return hit.getType() == HitResult.Type.MISS ? null : hit.getLocation();
     }
 }

@@ -1,6 +1,7 @@
-package de.erethon.aether.creature.mushroom;
+package de.erethon.aether.creature.moves;
 
 import de.erethon.aether.ai.tactics.TerrainSearch;
+import de.erethon.aether.creature.AetherBaseMob;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.phys.Vec3;
@@ -8,20 +9,20 @@ import net.minecraft.world.phys.Vec3;
 import java.util.EnumSet;
 
 /** Stays where it can throw something at its opponent, but not where they can reach it. */
-final class KeepAwayGoal extends Goal {
+public final class KeepAwayGoal extends Goal {
 
-    static final double FARTHEST = 12;
+    public static final double FARTHEST = 12;
     private static final double TOO_CLOSE = 5.5;
     private static final double RETREAT_SPEED = 1.25;
     private static final int RETREAT_PAUSE = 50;
     private static final int PATH_PAUSE = 10;
 
-    private final RedMushroom mob;
+    private final AetherBaseMob mob;
     private boolean retreating;
     private int nextRetreat;
     private int nextPath;
 
-    KeepAwayGoal(RedMushroom mob) {
+    public KeepAwayGoal(AetherBaseMob mob) {
         this.mob = mob;
         setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
     }

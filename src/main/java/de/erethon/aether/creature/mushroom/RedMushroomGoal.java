@@ -1,5 +1,6 @@
 package de.erethon.aether.creature.mushroom;
 
+import de.erethon.aether.creature.moves.KeepAwayGoal;
 import de.erethon.papyrus.CraftPDamageType;
 import de.erethon.spellbook.aoe.telegraph.Telegraph;
 import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
@@ -38,33 +39,33 @@ final class RedMushroomGoal extends MushroomGoal {
     }
 
     @Override
-    int staggerTicks() {
+    protected int staggerTicks() {
         return STAGGER_TICKS;
     }
 
     @Override
-    boolean fits(MushroomMove candidate, LivingEntity target, double distance) {
+    protected boolean fits(MushroomMove candidate, LivingEntity target, double distance) {
         return switch (candidate) {
             case THROW -> distance > THROW_FROM && distance < KeepAwayGoal.FARTHEST + 2 && Math.abs(target.getY() - mob.getY()) < THROW_HEIGHT
-                    && Props.ground(mob, target.position()) != null;
+                    && mob.ground(target.position()) != null;
             case PUFF -> distance < PUFF_RADIUS && Math.abs(target.getY() - mob.getY()) < 1.5;
             default -> false;
         };
     }
 
     @Override
-    int warning(MushroomMove chosen, LivingEntity target) {
+    protected int warning(MushroomMove chosen, LivingEntity target) {
         return chosen == MushroomMove.THROW ? chosen.actsAt() + MushroomMove.flight(mob.distanceOnGround(target)) : chosen.actsAt();
     }
 
     @Override
-    Telegraph begin(MushroomMove chosen, LivingEntity target) {
+    protected Telegraph begin(MushroomMove chosen, LivingEntity target) {
         if (chosen == MushroomMove.PUFF) {
             mob.sound(Sound.ENTITY_PUFFER_FISH_BLOW_UP, 1.2f, 0.7f);
             return Telegraph.circle(mob.getBukkitEntity().getLocation(), PUFF_RADIUS * mob.size()).style(TelegraphStyle.BLOOD).by(mob.getBukkitLivingEntity())
                     .charge(chosen.actsAt()).show();
         }
-        Vec3 below = Props.ground(mob, target.position());
+        Vec3 below = mob.ground(target.position());
         impact = below == null ? target.position() : below;
         flight = MushroomMove.flight(mob.distanceOnGround(target));
         mob.sound(Sound.BLOCK_FUNGUS_PLACE, 1.4f, 0.6f);
@@ -72,14 +73,14 @@ final class RedMushroomGoal extends MushroomGoal {
     }
 
     @Override
-    void act(MushroomMove current, int tick, @Nullable LivingEntity target, @Nullable Telegraph area) {
+    protected void act(MushroomMove current, int tick, @Nullable LivingEntity target, @Nullable Telegraph area) {
         if (current == MushroomMove.PUFF) {
             puff(tick);
             return;
         }
         if (target != null && tick < MushroomMove.THROW.actsAt()) mob.turnTo(target);
         if (target != null && tick < MushroomMove.THROW_AIMS_UNTIL) {
-            Vec3 below = Props.ground(mob, target.position());
+            Vec3 below = mob.ground(target.position());
             if (below != null) {
                 impact = below;
                 if (area != null) area.move(mob.location(below));
@@ -114,6 +115,6 @@ final class RedMushroomGoal extends MushroomGoal {
     }
 
     @Override
-    void breakOff(MushroomMove current) {
+    protected void breakOff(MushroomMove current) {
     }
 }

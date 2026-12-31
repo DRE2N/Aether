@@ -1,7 +1,9 @@
 package de.erethon.aether.creature.mushroom;
 
+import de.erethon.aether.creature.moves.Move;
+
 /** What the mushrooms of the caves can do. The ticks are those of the animations. */
-enum MushroomMove {
+enum MushroomMove implements Move {
 
     /** Whips its threads over the cap, and pulls whoever they catch. */
     LASH("lash", 34, 14, 110, 14),
@@ -39,28 +41,34 @@ enum MushroomMove {
         this.interruptibleUntil = interruptibleUntil;
     }
 
-    String animation() {
+    @Override
+    public String animation() {
         return animation;
     }
 
-    /** Length of the animation. */
-    int ticks() {
+    @Override
+    public int ticks() {
         return ticks;
     }
 
-    /** The tick at which it does something to others. Everything before that is a warning. */
-    int actsAt() {
+    @Override
+    public int actsAt() {
         return actsAt;
     }
 
-    /** At least that many ticks until it does the same again. */
-    int rest() {
+    @Override
+    public int rest() {
         return rest;
     }
 
-    /** Before this tick, a heavy blow stops it. */
-    int interruptibleUntil() {
+    @Override
+    public int interruptibleUntil() {
         return interruptibleUntil;
+    }
+
+    @Override
+    public boolean isUrgent() {
+        return this == PUFF;
     }
 
     static int flight(double distance) {

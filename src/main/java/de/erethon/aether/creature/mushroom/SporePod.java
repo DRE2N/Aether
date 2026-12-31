@@ -81,7 +81,7 @@ final class SporePod extends Props {
         place.getWorld().playSound(place, Sound.ENTITY_SLIME_SQUISH, SoundCategory.HOSTILE, 1.4f, 0.7f);
         place.getWorld().playSound(place, Sound.BLOCK_FUNGUS_BREAK, SoundCategory.HOSTILE, 1.6f, 0.6f);
         SporeCloud.dust(place.clone().add(0, 0.4, 0), 40, 0.6, 0.3);
-        Vec3 ground = Props.ground(owner, position);
+        Vec3 ground = owner.ground(position);
         if (ground == null) return;
         for (LivingEntity victim : owner.enemies(ground, RADIUS, 1.8)) owner.hurt(victim, DAMAGE, CraftPDamageType.MAGIC, 0);
         SporeCloud.spread(owner, ground);

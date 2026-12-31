@@ -2,6 +2,7 @@ package de.erethon.aether.creature.mushroom;
 
 import de.erethon.aether.creature.NPCData;
 import de.erethon.aether.creature.RangedFighter;
+import de.erethon.aether.creature.moves.KeepAwayGoal;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
