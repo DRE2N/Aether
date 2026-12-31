@@ -155,6 +155,7 @@ public class AEMeleeAttackGoal extends Goal {
             }
         }
         if (seen && mob instanceof AetherBaseMob base) Cues.flash(base);
+        if (mob instanceof ModelledMob modelled) modelled.onAttackWindup();
         return true;
     }
 

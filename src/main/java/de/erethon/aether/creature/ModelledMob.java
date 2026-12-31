@@ -108,6 +108,10 @@ public class ModelledMob extends AetherBaseMob {
         return super.doHurtTarget(level, target);
     }
 
+    /** It is about to strike, for models whose animation begins before the blow. */
+    public void onAttackWindup() {
+    }
+
     public void playAttackAnimation() {
         if (model.hasAnimation("attack")) {
             model.playAnimation("attack", false, false);

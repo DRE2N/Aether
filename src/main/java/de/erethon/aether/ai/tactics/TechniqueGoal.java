@@ -56,7 +56,7 @@ public final class TechniqueGoal extends Goal {
         nextCheck = mob.tickCount + CHECK_TICKS;
         Squad squad = mob.getSquad();
         LivingEntity target = mob.getTarget();
-        if (squad == null || target == null || !mob.usesTactics() || mob.shouldSuppressCombatGoalsFromBehavior()) return false;
+        if (squad == null || target == null || !mob.usesTactics() || mob.hasOwnTechniques() || mob.shouldSuppressCombatGoalsFromBehavior()) return false;
         technique = squad.tactician().technique();
         if (technique == null || technique.pause() == 0 || !squad.tactician().mayUseTechnique() || mob.getTactics().isOutOfReach()
                 || mob.getTactics().isManeuvering() && mob.getTactics().order().resolute() || !mob.onGround()

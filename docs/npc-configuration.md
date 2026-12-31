@@ -10,6 +10,7 @@ class: de.erethon.aether.creature.AetherBaseMob
 #   - de.erethon.aether.creature.AetherBaseMob (basic mob)
 #   - de.erethon.aether.creature.AetherPlayer (player-like NPC)
 #   - de.erethon.aether.creature.ModelledMob (uses Daedalus)
+#   - de.erethon.aether.creature.hellhound.Hellhound (a hound of the volcano. Its modelId hellhound_gaunt, hellhound_ashwolf or hellhound_brute decides what it can do)
 
 displayType: pig
 # The base Minecraft entity type to use for hitbox and basic behavior

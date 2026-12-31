@@ -204,7 +204,7 @@ public final class Tactician {
         return squad.members().stream().mapToInt(AetherBaseMob::getMobLevel).max().orElse(1);
     }
 
-    static boolean isStunned(AetherBaseMob mob) {
+    public static boolean isStunned(AetherBaseMob mob) {
         return mob.getBukkitLivingEntity().getEffects().stream().anyMatch(StunEffect.class::isInstance);
     }
 

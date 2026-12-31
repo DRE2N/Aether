@@ -133,7 +133,7 @@ public final class MobTactics {
         return action;
     }
 
-    boolean isFurious() {
+    public boolean isFurious() {
         return furyUntil > 0;
     }
 
@@ -178,7 +178,7 @@ public final class MobTactics {
     }
 
     /** Faster and stronger for a while. */
-    void enrage(int ticks) {
+    public void enrage(int ticks) {
         if (furyUntil == 0) Cues.sound(mob, Sound.ENTITY_RAVAGER_ROAR, 0.5f, 1.5f);
         furyUntil = mob.tickCount + ticks;
         if (furyArea != null) furyArea.close();
@@ -219,7 +219,7 @@ public final class MobTactics {
     }
 
     /** Mobs only do physical or magical damage. */
-    CraftPDamageType damageType() {
+    public CraftPDamageType damageType() {
         return mob.attackDamageType == CraftPDamageType.MAGIC ? CraftPDamageType.MAGIC : CraftPDamageType.PHYSICAL;
     }
 

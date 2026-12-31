@@ -276,6 +276,11 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
                 && EncounterSpawnPlacement.isHostile(data);
     }
 
+    /** Whether it has special attacks of its own instead of those of its squad. */
+    public boolean hasOwnTechniques() {
+        return false;
+    }
+
     /** Whether the mob turns against others on its own, unlike a peaceful one. */
     public boolean looksForEnemies() {
         return !targetSelector.getAvailableGoals().isEmpty();
@@ -640,6 +645,11 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         return hurt;
     }
 
+    /** Where players can hit it with a weapon. */
+    protected org.bukkit.util.BoundingBox meleeBounds() {
+        return getBukkitLivingEntity().getBoundingBox();
+    }
+
     private static boolean isMeleeHit() {
         CombatSource combatSource = CombatContext.capture();
         return combatSource == null || combatSource.type() == CombatSource.Type.BASIC_ATTACK;
@@ -651,7 +661,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
                 bukkitPlayer.getAttribute(org.bukkit.attribute.Attribute.ENTITY_INTERACTION_RANGE);
         double range = attribute == null ? 3.0 : attribute.getValue();
         org.bukkit.util.Vector eye = bukkitPlayer.getEyeLocation().toVector();
-        org.bukkit.util.BoundingBox bounds = getBukkitLivingEntity().getBoundingBox();
+        org.bukkit.util.BoundingBox bounds = meleeBounds();
         double dx = Math.max(Math.max(bounds.getMinX() - eye.getX(), 0.0), eye.getX() - bounds.getMaxX());
         double dy = Math.max(Math.max(bounds.getMinY() - eye.getY(), 0.0), eye.getY() - bounds.getMaxY());
         double dz = Math.max(Math.max(bounds.getMinZ() - eye.getZ(), 0.0), eye.getZ() - bounds.getMaxZ());
