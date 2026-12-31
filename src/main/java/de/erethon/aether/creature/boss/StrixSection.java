@@ -3,6 +3,7 @@ package de.erethon.aether.creature.boss;
 import de.erethon.aether.creature.AetherBaseMob;
 import de.erethon.spellbook.aoe.telegraph.Telegraph;
 import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
+import de.erethon.spellbook.spells.vfx.ModelProp;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.sound.Sound;
 import net.minecraft.world.entity.Entity;
@@ -31,7 +32,7 @@ abstract class StrixSection {
     /** Areas that warn and then strike. They are ticked and cleared by the section. */
     protected final Blasts blasts = new Blasts();
     private final List<Later> plans = new ArrayList<>();
-    private final List<StrixProp> props = new ArrayList<>();
+    private final List<ModelProp> props = new ArrayList<>();
     private final List<Telegraph> marks = new ArrayList<>();
     private final List<AetherBaseMob> mobs = new ArrayList<>();
     private final Map<UUID, DodgeCue> cues = new HashMap<>();
@@ -56,7 +57,7 @@ abstract class StrixSection {
         for (Later plan : List.copyOf(plans)) if (!closed && plan.at <= age && plans.remove(plan)) plan.what.run();
         if (closed) return false;
         blasts.tick(players());
-        for (StrixProp prop : List.copyOf(props)) if (!prop.tick()) props.remove(prop);
+        for (ModelProp prop : List.copyOf(props)) if (!prop.tick()) props.remove(prop);
         marks.removeIf(Telegraph::isOver);
         cues.values().removeIf(cue -> {
             boolean over = cue.tick();
@@ -71,7 +72,7 @@ abstract class StrixSection {
         closed = true;
         onClose();
         quiet();
-        props.forEach(StrixProp::remove);
+        props.forEach(ModelProp::remove);
         props.clear();
         List.copyOf(mobs).forEach(this::remove);
         blocks.restore();
@@ -121,8 +122,8 @@ abstract class StrixSection {
     }
 
     /** A model without a creature, which looks where the place looks. Null if there is no such model. */
-    protected final @Nullable StrixProp prop(@NotNull String model, @NotNull Location place, double size) {
-        StrixProp prop = StrixProp.show(model, place, size);
+    protected final @Nullable ModelProp prop(@NotNull String model, @NotNull Location place, double size) {
+        ModelProp prop = ModelProp.show(model, place, size);
         if (prop != null) props.add(prop);
         return prop;
     }

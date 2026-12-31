@@ -1,5 +1,6 @@
 package de.erethon.aether.creature.boss;
 
+import de.erethon.spellbook.spells.vfx.ModelProp;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -48,7 +49,7 @@ final class StrixGamesWalls {
     private final StrixGamesPlan plan;
     private final Location middle;
     private final List<StrixGamesPlan.Cell> stone;
-    private final List<StrixProp> grates = new ArrayList<>();
+    private final List<ModelProp> grates = new ArrayList<>();
     /** Blocks that belong to a wall right now, without those of open doors. */
     private final Map<Block, BlockData> walls = new HashMap<>();
     private final Set<UUID> watchers = new HashSet<>();
@@ -132,7 +133,7 @@ final class StrixGamesWalls {
             for (StrixGamesPlan.Spot spot : plan.grates(wall)) {
                 Location place = middle.clone().add(spot.x(), StrixGamesPlan.HEIGHT, spot.z());
                 place.setRotation((float) (walls.get(wall) + 90), 0);
-                StrixProp grate = games.prop(GRATE, place, 1);
+                ModelProp grate = games.prop(GRATE, place, 1);
                 // It has been written down by then.
                 if (grate == null) return;
                 grate.play("rise", GRATE_TICKS, "idle");
@@ -149,7 +150,7 @@ final class StrixGamesWalls {
         watchers.clear();
         grates.forEach(grate -> grate.play("sink", GRATE_TICKS, "idle"));
         games.later(GRATE_GONE, () -> {
-            grates.forEach(StrixProp::remove);
+            grates.forEach(ModelProp::remove);
             grates.clear();
         });
         games.play(GRINDS, 1.2f, 0.6f);

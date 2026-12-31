@@ -5,6 +5,7 @@ import de.erethon.hecate.ui.OmenBar;
 import de.erethon.spellbook.aoe.telegraph.Telegraph;
 import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
 import de.erethon.spellbook.aoe.telegraph.TelegraphVolume;
+import de.erethon.spellbook.spells.vfx.ModelProp;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
@@ -88,7 +89,7 @@ final class StrixDictation extends StrixTrial {
     private final class Desk {
         private final Location circle;
         private final Location above;
-        private final @Nullable StrixProp model;
+        private final @Nullable ModelProp model;
         private Sign sign = Sign.HEART;
         private boolean open = true;
         private @Nullable ItemDisplay shown;

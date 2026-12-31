@@ -1,5 +1,6 @@
 package de.erethon.aether.creature.boss;
 
+import de.erethon.spellbook.spells.vfx.ModelProp;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.util.Vector;
@@ -44,7 +45,7 @@ final class StrixScalesBeam {
         private final int spot;
         /** What the weights below it add up to. */
         private final double up;
-        private @Nullable StrixProp model;
+        private @Nullable ModelProp model;
         private boolean veiled;
 
         private Piece(StrixScalesPuzzle.Weight weight, int spot, double up) {
@@ -55,8 +56,8 @@ final class StrixScalesBeam {
     }
 
     private final Location foot;
-    private final BiFunction<String, Location, StrixProp> models;
-    private final @Nullable StrixProp scales;
+    private final BiFunction<String, Location, ModelProp> models;
+    private final @Nullable ModelProp scales;
     private final List<Piece> pieces = new ArrayList<>();
     /** The side that is down: -1 left, 1 right, 0 neither. */
     private int from;
@@ -65,7 +66,7 @@ final class StrixScalesBeam {
     private double shown;
 
     /** @param models shows a model in the size of the scales at a place, or gives null if there is none */
-    StrixScalesBeam(@NotNull Location foot, @NotNull BiFunction<String, Location, StrixProp> models) {
+    StrixScalesBeam(@NotNull Location foot, @NotNull BiFunction<String, Location, ModelProp> models) {
         this.foot = foot.clone();
         this.foot.setRotation(0, 0);
         this.models = models;
@@ -112,7 +113,7 @@ final class StrixScalesBeam {
         for (Piece piece : pieces) {
             if (!piece.veiled) continue;
             piece.veiled = false;
-            StrixProp cloth = piece.model;
+            ModelProp cloth = piece.model;
             if (cloth != null) cloth.play("unveil", UNVEIL_TICKS, "idle");
             later.accept(UNVEILED, () -> {
                 piece.model = models.apply(model(piece.weight), place(piece));

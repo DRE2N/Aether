@@ -3,6 +3,7 @@ package de.erethon.aether.creature.boss;
 import de.erethon.hecate.combat.DodgeLimits;
 import de.erethon.spellbook.aoe.telegraph.Telegraph;
 import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
+import de.erethon.spellbook.spells.vfx.ModelProp;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -50,7 +51,7 @@ final class StrixScalesFloor {
     private static final class Piece {
         private final int pips;
         private final Location place;
-        private @Nullable StrixProp model;
+        private @Nullable ModelProp model;
         private @Nullable Telegraph circle;
         private @Nullable UUID carrier;
 
