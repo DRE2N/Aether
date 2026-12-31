@@ -94,6 +94,7 @@ public final class Aether extends EPlugin implements Listener {
     private Map<Holder<Attribute>, MobAttributeCurve> mobAttributeCurves = Map.of();
     private MobRanks mobRanks = MobRanks.NONE;
     private static final String MOB_ATTRIBUTE_CURVES_FILE = "mob-attribute-curves.yml";
+    private static final int ERRORS_IN_CHAT = 10;
 
     private Hephaestus hephaestusPlugin;
     private HItemLibrary hitemLibrary;
@@ -266,8 +267,9 @@ public final class Aether extends EPlugin implements Listener {
             return;
         }
         MessageUtil.broadcastMessageIf("<red>Encountered errors during Aether reload: ", player -> player.hasPermission("aether.admin"));
-        for (ErrorEntry error : errors) {
-            sendNiceErrorToAdmins(error);
+        errors.stream().limit(ERRORS_IN_CHAT).forEach(this::sendNiceErrorToAdmins);
+        if (errors.size() > ERRORS_IN_CHAT) {
+            MessageUtil.broadcastMessageIf("<gray>" + (errors.size() - ERRORS_IN_CHAT) + " more are in the console.", player -> player.hasPermission("aether.admin"));
         }
     }
 
