@@ -1,7 +1,9 @@
 package de.erethon.aether.creature.hellhound;
 
+import de.erethon.aether.creature.moves.Move;
+
 /** What a {@link Hellhound} can do besides biting. The ticks are those of the animations, which are the same for all kinds. */
-enum HellhoundMove {
+enum HellhoundMove implements Move {
 
     /** Crouches and leaps at the place where its prey stood a moment ago. */
     POUNCE("pounce", 32, 21, 130),
@@ -35,23 +37,35 @@ enum HellhoundMove {
         this.rest = rest;
     }
 
-    String animation() {
+    @Override
+    public String animation() {
         return animation;
     }
 
-    /** Length of the animation. */
-    int ticks() {
+    @Override
+    public int ticks() {
         return ticks;
     }
 
-    /** The tick at which it does something to others. Everything before that is a warning. */
-    int actsAt() {
+    @Override
+    public int actsAt() {
         return actsAt;
     }
 
-    /** At least that many ticks until it does the same again. */
-    int rest() {
+    @Override
+    public int rest() {
         return rest;
+    }
+
+    /** It has to be hit before it howls. Nothing else stops it but a stun. */
+    @Override
+    public int interruptibleUntil() {
+        return this == HOWL ? actsAt : 0;
+    }
+
+    @Override
+    public double heavyBlow() {
+        return 0;
     }
 
     /** @return where the head points in that tick of the breath, in degrees to its right */

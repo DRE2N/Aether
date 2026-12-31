@@ -19,8 +19,6 @@ import java.util.Map;
 public abstract class MoveGoal<T extends MovesetMob, M extends Move> extends Goal {
 
     private static final int CHECK_TICKS = 5;
-    /** A blow that takes this share of its health away throws it out of what it is about to do. */
-    private static final double HEAVY_BLOW = 0.12;
 
     protected final T mob;
     private final List<M> moves;
@@ -51,7 +49,7 @@ public abstract class MoveGoal<T extends MovesetMob, M extends Move> extends Goa
     /** Whether it makes sense to do that now. */
     protected abstract boolean fits(M candidate, LivingEntity target, double distance);
 
-    /** @return ticks until somebody can be hurt */
+    /** @return ticks until somebody can be hurt, or 0 if nobody has to watch it */
     protected abstract int warning(M chosen, LivingEntity target);
 
     /** @return the area that is in danger */
@@ -93,8 +91,13 @@ public abstract class MoveGoal<T extends MovesetMob, M extends Move> extends Goa
 
     /** Nobody has to watch two warnings at once, unless they belong to an encounter that was made for that. */
     private boolean reserve(int warning, LivingEntity target) {
-        return mob.isEncounterMob() || !(target instanceof Player player)
+        return warning <= 0 || mob.isEncounterMob() || !(target instanceof Player player)
                 || PlayerCombatTracker.getInstance().tryBeginWindup(player.getUUID(), mob.getUUID(), warning);
+    }
+
+    /** Whether it does that right now, and nothing has thrown it out of it. */
+    protected final boolean isDoing(M candidate) {
+        return move == candidate && staggers == 0;
     }
 
     @Override
@@ -145,7 +148,7 @@ public abstract class MoveGoal<T extends MovesetMob, M extends Move> extends Goa
     }
 
     void onHurt(double damage) {
-        if (move != null && staggers == 0 && tick < move.interruptibleUntil() && damage >= mob.getMaxHealth() * HEAVY_BLOW) interrupted = true;
+        if (move != null && staggers == 0 && tick < move.interruptibleUntil() && damage >= mob.getMaxHealth() * move.heavyBlow()) interrupted = true;
     }
 
     @Override
