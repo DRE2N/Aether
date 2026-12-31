@@ -66,7 +66,52 @@ class StrixBossTest {
         }
         assertTrue(StrixSentence.STAYS >= 10 && StrixSentence.STAYS <= 14);
         assertTrue(StrixDive.STAYS >= 10 && StrixDive.STAYS <= 14);
+        assertTrue(StrixRain.STAYS >= 10 && StrixRain.STAYS <= 14);
+        int begins = StrixMoves.BEAM_FROM - StrixMoves.BEAM_AIMS;
+        assertTrue(begins >= 10 && begins <= LONGEST_STILL);
         assertTrue(StrixFinale.DARK_AHEAD <= BlowMarks.AHEAD);
+    }
+
+    @Test
+    void herBeamReachesEverybodyOnce() {
+        // To the south she looks along z, and clockwise it goes on to the west.
+        assertEquals(0, StrixBeam.arrives(0, 8, 0, 1, 0));
+        int west = StrixBeam.arrives(-8, 0, 0, 1, 0), east = StrixBeam.arrives(8, 0, 0, 1, 0);
+        assertEquals(StrixBeam.TURNS / 4.0, west, 2);
+        assertEquals(StrixBeam.TURNS * 3 / 4.0, east, 2);
+        assertEquals(west, StrixBeam.arrives(8, 0, 0, -1, 0));
+        assertEquals(west - 5, StrixBeam.arrives(-8, 0, 0, 1, 5));
+        assertEquals(west + 10, StrixBeam.arrives(-8, 0, 0, 1, -10));
+        assertEquals(0, StrixBeam.arrives(-8, 0, 0, 1, west));
+        assertEquals(0, StrixBeam.arrives(-StrixBeam.LENGTH - 1, 0, 0, 1, 0));
+    }
+
+    @Test
+    void theRingOfHerWingsIsSafeCloseToHer() {
+        List<Strike> whirl = StrixMoves.OWL.move("whirl").strikes();
+        Strike circle = whirl.getFirst(), ring = whirl.getLast();
+        for (double away = 0; away < 12; away += 0.25) {
+            assertTrue(!circle.hits(away, 0) || !ring.hits(away, 0) || Math.abs(away - ring.size()) < 0.5, "no way out at " + away);
+        }
+        assertTrue(ring.hits(0, -8));
+        assertFalse(ring.hits(3, 3));
+    }
+
+    @Test
+    void whoStandsAtHerSideIsNeitherInFrontNorBehind() {
+        Vector south = new Vector(0, 0, 1);
+        assertTrue(StrixFinale.isBeside(south, new Vector(3, 0, 0)));
+        assertTrue(StrixFinale.isBeside(south, new Vector(-3, 1, 1)));
+        assertFalse(StrixFinale.isBeside(south, new Vector(1, 0, 3)));
+        assertFalse(StrixFinale.isBeside(south, new Vector(-1, 0, -3)));
+        assertFalse(StrixFinale.isBeside(south, new Vector()));
+    }
+
+    /** What comes at its own time must not be over later than the next one is allowed to begin. */
+    @Test
+    void feathersAreGoneBeforeSheGazes() {
+        assertTrue(StrixMoves.RAIN_AT + StrixRain.TICKS + StrixRain.WARNING <= StrixFinale.APART);
+        assertTrue(StrixMoves.BEAM_UNTIL <= StrixFinale.APART);
     }
 
     @Test

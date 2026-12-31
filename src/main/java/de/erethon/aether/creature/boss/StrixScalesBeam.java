@@ -8,6 +8,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 
 /**
@@ -26,11 +27,31 @@ final class StrixScalesBeam {
     private static final double TILT = 14;
     private static final double PAN_DOWN = -42;
     private static final double SPOT = 9.75;
+    /** The quarters of a pan between its chains. Further weights stand on top of these, and no chain is in the way there. */
     private static final double[][] SPOTS = {{1, -1}, {-1, 1}, {-1, -1}, {1, 1}};
+    /** Height of a weight by its pips. */
+    private static final double[] TALL = {0, 12.5, 14.5, 16.5, 19};
+    /** The weight whose value nobody can read. */
+    private static final String VEILED = "strix_weight_veiled";
+    private static final int UNVEIL_TICKS = 14;
+    /** From this tick on nothing is to be seen below the cloth. */
+    private static final int UNVEILED = 8;
     /** Share of the way at a tick of the animation. Linear in between. */
     private static final double[][] SWING = {{0, 0}, {2, 0.22}, {4, 0.72}, {6, 1.16}, {8, 0.95}, {10, 1.02}, {11, 1}, {12, 1}};
 
-    private record Piece(StrixScalesPuzzle.Weight weight, int spot, @Nullable StrixProp model) {
+    private static final class Piece {
+        private final StrixScalesPuzzle.Weight weight;
+        private final int spot;
+        /** What the weights below it add up to. */
+        private final double up;
+        private @Nullable StrixProp model;
+        private boolean veiled;
+
+        private Piece(StrixScalesPuzzle.Weight weight, int spot, double up) {
+            this.weight = weight;
+            this.spot = spot;
+            this.up = up;
+        }
     }
 
     private final Location foot;
@@ -61,17 +82,51 @@ final class StrixScalesBeam {
         return pieces.stream().filter(piece -> piece.weight.left() == left).mapToInt(piece -> piece.weight.pips()).sum();
     }
 
-    void drop(@NotNull StrixScalesPuzzle.Weight weight) {
-        int spot = (int) pieces.stream().filter(piece -> piece.weight.left() == weight.left()).count();
-        if (spot >= SPOTS.length) return;
-        StrixProp model = models.apply("strix_weight_" + weight.pips(), place(weight.left(), spot));
-        if (model != null) model.play("drop", DROP_TICKS, "idle");
-        pieces.add(new Piece(weight, spot, model));
+    /** @param veiled whether nobody can see what it weighs until {@link #unveil} */
+    void drop(@NotNull StrixScalesPuzzle.Weight weight, boolean veiled) {
+        List<Piece> pan = pieces.stream().filter(piece -> piece.weight.left() == weight.left()).toList();
+        int spot = pan.size() % SPOTS.length;
+        double up = pan.stream().filter(piece -> piece.spot == spot).mapToDouble(StrixScalesBeam::tall).sum();
+        Piece piece = new Piece(weight, spot, up);
+        piece.veiled = veiled;
+        piece.model = models.apply(veiled ? VEILED : model(weight), place(piece));
+        if (piece.model != null) piece.model.play("drop", DROP_TICKS, "idle");
+        pieces.add(piece);
+    }
+
+    private static String model(StrixScalesPuzzle.Weight weight) {
+        return "strix_weight_" + weight.pips();
+    }
+
+    private static double tall(Piece piece) {
+        // The cloth always lies over a weight of the same size.
+        return piece.veiled ? TALL[3] : TALL[piece.weight.pips()];
+    }
+
+    /**
+     * The cloth flies off, and everybody sees what was below it.
+     *
+     * @param later does something after that many ticks
+     */
+    void unveil(@NotNull BiConsumer<Integer, Runnable> later) {
+        for (Piece piece : pieces) {
+            if (!piece.veiled) continue;
+            piece.veiled = false;
+            StrixProp cloth = piece.model;
+            if (cloth != null) cloth.play("unveil", UNVEIL_TICKS, "idle");
+            later.accept(UNVEILED, () -> {
+                piece.model = models.apply(model(piece.weight), place(piece));
+                if (piece.model != null) piece.model.pose("idle");
+            });
+            later.accept(UNVEIL_TICKS - 1, () -> {
+                if (cloth != null) cloth.remove();
+            });
+        }
     }
 
     void empty() {
         for (Piece piece : pieces) {
-            StrixPorcelainShards.dust(place(piece.weight.left(), piece.spot).add(0, 0.8, 0), 25, 0.5);
+            StrixPorcelainShards.dust(place(piece).add(0, 0.8, 0), 25, 0.5);
             if (piece.model != null) piece.model.remove();
         }
         pieces.clear();
@@ -88,7 +143,7 @@ final class StrixScalesBeam {
         double angle = angle();
         if (angle == shown) return;
         shown = angle;
-        for (Piece piece : pieces) if (piece.model != null) piece.model.move(place(piece.weight.left(), piece.spot));
+        for (Piece piece : pieces) if (piece.model != null) piece.model.move(place(piece));
     }
 
     /** From one side to the other it always comes past the middle. */
@@ -118,17 +173,25 @@ final class StrixScalesBeam {
         return 1;
     }
 
-    /** Where something stands on a pan right now. */
-    @NotNull Location place(boolean left, int spot) {
-        return foot.clone().add(spot(left, spot, angle()));
+    /** Where the floor of a pan is right now. */
+    @NotNull Location place(boolean left) {
+        return foot.clone().add(spot(left, 0, 0, angle()));
     }
 
-    /** The front of the model is its north, but it looks to the south. */
-    static @NotNull Vector spot(boolean left, int spot, double angle) {
+    private Location place(Piece piece) {
+        return foot.clone().add(spot(piece.weight.left(), piece.spot, piece.up, angle()));
+    }
+
+    /**
+     * The front of the model is its north, but it looks to the south.
+     *
+     * @param up above the floor of the pan, in units of the model
+     */
+    static @NotNull Vector spot(boolean left, int spot, double up, double angle) {
         int side = left ? 1 : -1;
         double a = Math.toRadians(angle);
         double x = side * ARM * Math.cos(a) + SPOTS[spot][0] * SPOT;
-        double y = PIVOT + side * ARM * Math.sin(a) + PAN_DOWN;
+        double y = PIVOT + side * ARM * Math.sin(a) + PAN_DOWN + up;
         double z = SPOTS[spot][1] * SPOT;
         return new Vector(-x, y, -z).multiply(UNIT);
     }

@@ -54,6 +54,24 @@ final class StrixProp {
         if (model.hasAnimation(animation)) model.getAnimationComponent().playAnimation(animation, false, FADE_TICKS);
     }
 
+    void resize(double size) {
+        model.setScaleModifier(size);
+    }
+
+    /** Takes a part of it away, together with everything that hangs on it. */
+    void hide(@NotNull String bone) {
+        model.hideBones(bone::equals);
+    }
+
+    void show(@NotNull String bone) {
+        model.showBones(bone::equals);
+    }
+
+    /** Leaves nothing of it but this part. */
+    void showOnly(@NotNull String bone) {
+        model.showOnly(bone::equals);
+    }
+
     void move(@NotNull Location place) {
         model.setSpawnLocation(place.clone());
     }

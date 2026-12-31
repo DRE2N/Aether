@@ -1,5 +1,6 @@
 package de.erethon.aether.creature.boss;
 
+import org.bukkit.util.Vector;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -48,6 +49,27 @@ class StrixPorcelainTest {
                 assertTrue(reach * GLADIATOR_SIZE <= 8, move.animation() + " reaches " + reach * GLADIATOR_SIZE);
             }
         }
+    }
+
+    @Test
+    void theShieldOnlyCoversHisFront() {
+        Vector south = new Vector(0, 0, 1);
+        assertTrue(isCovered(south, 0, 3));
+        assertTrue(isCovered(south, 3, 1));
+        assertFalse(isCovered(south, 3, 0));
+        assertFalse(isCovered(south, 0, -2));
+        // And behind him the slash that follows does not land either.
+        assertFalse(MURMILLO.move("guard").strikes().getLast().hits(-2, 0));
+    }
+
+    @Test
+    void theNetPassesOverWhoeverIsClose() {
+        Strike net = RETIARIUS.move("whirl").strikes().getFirst();
+        assertFalse(net.hits(1.2, 1));
+        assertTrue(net.hits(-3, 0));
+        assertFalse(net.hits(0, 6.2));
+        // Two bodies side by side are closer to each other than that.
+        assertTrue(NET_SAFE * GLADIATOR_SIZE > 0.7 + 0.3);
     }
 
     @Test

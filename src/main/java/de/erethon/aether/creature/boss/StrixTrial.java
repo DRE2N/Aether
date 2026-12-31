@@ -164,6 +164,13 @@ abstract class StrixTrial extends StrixSection {
         if (solved) play(SOLVED, 1.2f, 1.4f);
     }
 
+    /** Gives them at least that much time, for example because there are fewer of them now. */
+    protected final void atLeast(int ticks) {
+        if (!isRunning() || left >= ticks) return;
+        left = ticks;
+        total = Math.max(total, ticks);
+    }
+
     /** Hurts her with a bolt, without deciding anything. For trials in which a round is won bit by bit. */
     protected final void wound(@NotNull Location from, double share) {
         her.wound(from, share);

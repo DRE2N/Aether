@@ -12,6 +12,8 @@ import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -200,7 +202,11 @@ final class StrixGaze implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
-        if (figures.containsKey(event.getEntity().getUniqueId())) event.setDamage(event.getDamage() * (1 + settings.porcelainMore()));
+        if (!(event.getEntity() instanceof Player player) || !figures.containsKey(player.getUniqueId())) return;
+        AttributeInstance health = player.getAttribute(Attribute.MAX_HEALTH);
+        double most = health == null ? Double.MAX_VALUE : health.getValue() * StrixSettings.Finale.MOST;
+        // Nobody falls at once only because they are porcelain.
+        event.setDamage(Math.max(event.getDamage(), Math.min(most, event.getDamage() * (1 + settings.porcelainMore()))));
     }
 
     /** Everybody is free again. */

@@ -2,7 +2,8 @@ package de.erethon.aether.creature.boss;
 
 import de.erethon.aether.creature.boss.StrixScalesPuzzle.Weight;
 import de.erethon.hecate.ui.OmenBar;
-import de.erethon.spellbook.aoe.telegraph.TelegraphVolume;
+import de.erethon.spellbook.aoe.telegraph.Telegraph;
+import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
@@ -12,42 +13,56 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * The trial of the court. She throws weights onto the great scales, and everybody who stands in one of the two pans in the
- * floor weighs as well. When her hammer falls, the beam has to be level. In the second and third round somebody is heavier
- * than the others, and in the third she throws one more weight shortly before the end.
+ * The trial of the court. She throws weights onto the great scales, and more of them around the hall. The players carry those
+ * to the two pans in the floor, where they stay, and everybody who stands in a pan weighs as well. When her hammer falls, the
+ * beam has to be level. It falls when the time is up, or earlier once the beam has been level for a while.
  *
- * <p>{@link StrixScalesPuzzle} only makes riddles that can be solved with everybody in a pan. Nobody has to stand outside,
- * but whoever does simply does not count, and a level beam is level.
+ * <p>In the first round the sums stand beside the pans, later only the beam tells which side is heavier. In the second round
+ * somebody is heavier than the others. In the third nobody can see what one of her weights weighs, and she throws one more
+ * as soon as the beam is level, or shortly before the end.
+ *
+ * <p>{@link StrixScalesPuzzle} only makes riddles that can be solved, and {@link StrixScalesFloor} knows who carries what.
  */
 final class StrixScales extends StrixTrial {
 
-    private static final double PAN_AWAY = 9;
+    static final double PAN_AWAY = 9;
     static final double PAN = 5;
     private static final int PLINTH_REACH = 2;
 
     /** The old weights are gone before the first new one falls. */
     private static final int LEAD = 30;
     private static final int PER_WEIGHT = 14;
+    /** Those on the floor come faster, because everybody has the whole round to look at them. */
+    private static final int PER_LOOSE = 6;
     private static final int TAIL = 24;
     /** She lets go, and it takes that long until it is above the pan. */
     private static final int THROW_TICKS = 8;
     /** Ticks before the hammer. */
-    static final int LAST_WEIGHT = 100;
-    /** From then on nobody could react to another weight any more. */
-    private static final int LAST_MEND = 60;
+    static final int LAST_WEIGHT = 120;
+    /** The beam is level and not only on its way from one side to the other. */
+    private static final int SETTLED = 10;
+    /** Her hammer falls once the beam has been level for that long. */
+    static final int HOLD = 60;
+    /** Ticks from the moment she lifts it, which everybody only sees one tick later. */
+    private static final int GAVEL_TICKS = StrixMoves.GAVEL_AT + 1;
+    /** Time enough to pick something up first. */
+    private static final int GAZE_FROM = 40;
+    private static final int GAZE_BEFORE_END = StrixGaze.TICKS + 20;
     static final int VERDICT_TICKS = 20;
+    private static final int LAST = StrixScalesPuzzle.LAST_ROUND;
 
     private static final double TOTAL_AWAY = 13;
     private static final double TOTAL_UP = 3.4;
     private static final float TOTAL_SIZE = 6;
     private static final double HEAD_UP = 2.5;
+    /** Above a weight that somebody carries. */
+    private static final double LOAD_UP = 2.8;
     private static final float ONE_SIZE = 2;
     private static final float BURDEN_SIZE = 4;
     private static final TextColor PLAIN = TextColor.color(0xF2F5FA);
@@ -70,12 +85,37 @@ final class StrixScales extends StrixTrial {
     private int heavy;
     private boolean begun;
     private boolean lastThrown;
-    /** Everything she has thrown in this round or is about to throw. */
-    private List<Weight> thrown = List.of();
+    private boolean gazed;
+    /** Everything that lies on the scales or is about to fall onto them. */
+    private List<Weight> thrown = new ArrayList<>();
+    private final StrixScalesFloor floor;
+    private int loose;
+    /** How many weights they have put onto the pans. */
+    private int carried;
+    /** Ticks for which the beam has been level. */
+    private int level;
+    /** Ticks until her hammer falls, or 0 while she does not lift it. */
+    private int falls;
+    private int group = 1;
+    private boolean mending;
+    /** Ticks since they may carry. */
+    private int open;
+    private boolean judged;
 
     StrixScales(@NotNull StrixBoss her) {
         super(her);
         raisePlinth();
+        floor = new StrixScalesFloor(this, new StrixScalesFloor.Pans() {
+            @Override
+            public int sideOf(@NotNull Player player) {
+                return StrixScales.this.sideOf(player);
+            }
+
+            @Override
+            public void put(@NotNull Player player, boolean left, int pips) {
+                StrixScales.this.put(left, pips);
+            }
+        });
         beam = new StrixScalesBeam(middle().add(0, 1, 0), (model, place) -> prop(model, place, StrixScalesBeam.SIZE));
         later(1, this::watch);
     }
@@ -105,7 +145,8 @@ final class StrixScales extends StrixTrial {
 
     @Override
     protected @NotNull Component task(int round) {
-        if (round == 2 && isRunning()) return Component.translatable("aether.strix.scales." + (lastThrown ? "again" : "more"));
+        if (round == LAST && isRunning()) return Component.translatable("aether.strix.scales." + (lastThrown ? "again" : "more"));
+        if (!isRunning() && round > 0) return Component.translatable("aether.strix.scales." + (round == LAST ? "veiled" : "count"));
         Player loaded = carrier();
         if (loaded != null) return Component.translatable("aether.strix.scales.burden", loaded.name(), Component.text(burden));
         return Component.translatable("aether.strix.scales.task");
@@ -113,44 +154,58 @@ final class StrixScales extends StrixTrial {
 
     @Override
     protected int time(int round) {
-        return settings().scales().ticks();
+        group = size();
+        List<StrixScalesTime.Load> loads = floor.loads();
+        int needed = StrixScalesTime.needed(promised(), loads, weights(), StrixScalesPuzzle.MOST_CARRIES * group);
+        // Because of the last weight somebody usually has to walk once more.
+        if (round == LAST && !lastThrown) needed += StrixScalesTime.LAST_WEIGHT + StrixScalesTime.oneMore(loads);
+        // What is left after a group without mistakes is through is the same share for every group and every riddle.
+        return (int) Math.round(needed / settings().scales().needed());
     }
 
     // -- She accuses
 
     @Override
     protected int prelude(int round) {
-        return LEAD + thrown.size() * PER_WEIGHT + TAIL;
+        return LEAD + thrown.size() * PER_WEIGHT + loose * PER_LOOSE + TAIL;
     }
 
     @Override
     protected void begin(int round) {
         begun = true;
-        lastThrown = false;
+        lastThrown = gazed = mending = judged = false;
+        level = falls = carried = open = 0;
         if (beam.load(true) + beam.load(false) > 0) play(CLEARS, 1, 0.8f);
         beam.empty();
-        List<Player> group = new ArrayList<>(players());
-        Collections.shuffle(group, random());
-        int[] stands = group.isEmpty() ? new int[1] : group.stream().mapToInt(this::sideOf).toArray();
-        StrixScalesPuzzle.Riddle riddle = StrixScalesPuzzle.create(round, stands, random());
+        floor.clear();
+        StrixScalesPuzzle.Riddle riddle = StrixScalesPuzzle.create(round, size(), random());
         burden = riddle.burden();
-        carrier = burden > 1 && !group.isEmpty() ? group.getFirst().getUniqueId() : null;
+        carrier = burden > 1 && !players().isEmpty() ? players().get(random().nextInt(players().size())).getUniqueId() : null;
         thrown = new ArrayList<>(riddle.weights());
-        Collections.shuffle(thrown, random());
         for (int i = 0; i < thrown.size(); i++) {
             Weight weight = thrown.get(i);
-            later(LEAD + i * PER_WEIGHT, () -> toss(weight));
+            boolean hidden = i == riddle.veiled();
+            later(LEAD + i * PER_WEIGHT, () -> toss(weight, hidden));
+        }
+        floor.lay(riddle.floor());
+        loose = riddle.floor().size();
+        for (int i = 0; i < loose; i++) {
+            int number = i;
+            later(LEAD + thrown.size() * PER_WEIGHT + i * PER_LOOSE, () -> floor.land(number));
         }
     }
 
     /** Porcelain flies from her to the pan, and the weight falls onto it. */
-    private void toss(Weight weight) {
-        StrixPorcelainShards.volley(her.eyes(), beam.place(weight.left(), 0).add(0, 4, 0), 3, THROW_TICKS);
+    private void toss(Weight weight, boolean hidden) {
+        StrixPorcelainShards.volley(her.eyes(), beam.place(weight.left()).add(0, 4, 0), 3, THROW_TICKS);
         play(THROW, 1.2f, 0.6f);
-        later(THROW_TICKS, () -> {
-            beam.drop(weight);
-            play(LANDS, 1.6f, 1.1f - 0.12f * weight.pips());
-        });
+        later(THROW_TICKS, () -> drop(weight, hidden));
+    }
+
+    private void drop(Weight weight, boolean hidden) {
+        beam.drop(weight, hidden);
+        // The sound would give away what is below the cloth.
+        play(LANDS, 1.6f, 1.1f - 0.12f * (hidden ? StrixScalesPuzzle.MOST_PIPS / 2 : weight.pips()));
     }
 
     // -- They level it
@@ -159,46 +214,78 @@ final class StrixScales extends StrixTrial {
     protected void start(int round) {
         here(pan(true), PAN);
         here(pan(false), PAN);
+        floor.open();
+    }
+
+    /** Somebody has brought a weight. It stays, so too much on one side can only be balanced on the other. */
+    private void put(boolean left, int pips) {
+        Weight weight = new Weight(left, pips);
+        thrown.add(weight);
+        carried++;
+        drop(weight, false);
     }
 
     @Override
     protected void during(int round, int left) {
-        if (left > LAST_MEND && left % 10 == 0) mend();
-        if (round == 2 && !lastThrown && left <= LAST_WEIGHT + THROW_TICKS) throwLast();
-        // Gestures are shown one tick later than she decides to make them.
-        if (left == StrixMoves.GAVEL_AT + 1) gavel();
-        if (heavy == 0) {
-            // Not while another weight is still to come.
-            boolean stays = beam.difference() == promised() && (round != 2 || lastThrown);
-            if (stays) players().forEach(player -> tell(player, Component.translatable("aether.strix.scales.level"), OmenBar.Mood.DONE));
+        open++;
+        floor.tick(players());
+        if (size() < group) {
+            mending = true;
+            mend();
+            atLeast(time(round));
         }
-        Player loaded = carrier();
-        if (loaded != null && heavy != 0 && (round != 2 || !lastThrown)) tell(loaded, Component.translatable("aether.strix.scales.burden.you", Component.text(burden)), OmenBar.Mood.CHANCE);
+        group = size();
+        if (mending) mend();
+        level = difference() == 0 && beam.difference() == promised() ? level + 1 : 0;
+        if (round == LAST && !lastThrown && (left <= LAST_WEIGHT + THROW_TICKS || level >= SETTLED)) throwLast();
+        if (round > 0 && !gazed && open >= GAZE_FROM && left > GAZE_BEFORE_END && floor.isAnybodyCarrying()) {
+            gazed = true;
+            gaze();
+        }
+        strike(round, left);
+        for (Player player : players()) advise(round, player);
+    }
+
+    private void advise(int round, Player player) {
+        // Not while another weight is still to come.
+        if (level > 0 && (round != LAST || lastThrown)) tell(player, Component.translatable("aether.strix.scales.level"), OmenBar.Mood.DONE);
+        else if (floor.isCarrying(player.getUniqueId())) tell(player, Component.translatable("aether.strix.scales.carry"), OmenBar.Mood.CHANCE);
+        else if (player.getUniqueId().equals(carrier)) tell(player, Component.translatable("aether.strix.scales.burden.you", Component.text(burden)), OmenBar.Mood.CHANCE);
+    }
+
+    /** Her hammer falls at the end, or as soon as the beam has been level for long enough. If it tilts again before that, nothing happens. */
+    private void strike(int round, int left) {
+        boolean stays = level >= HOLD - GAVEL_TICKS && (round != LAST || lastThrown);
+        if (falls == 0 && left >= GAVEL_TICKS && (left == GAVEL_TICKS || stays)) {
+            gavel();
+            falls = GAVEL_TICKS;
+        } else if (falls > 0 && --falls == 0 && level >= HOLD) {
+            solve(beam.top());
+        }
     }
 
     private void throwLast() {
         lastThrown = true;
-        add(StrixScalesPuzzle.last(weights(), promised(), standing(), this::hasRoom, random()));
+        int carries = Math.max(0, StrixScalesPuzzle.MOST_CARRIES * size() - carried);
+        add(StrixScalesPuzzle.last(weights(), promised(), standing(), floor.left(), carries, random()));
     }
 
-    /** Somebody has fallen, or is back. */
+    /** Somebody has fallen. She does not make it easier for those who have only made mistakes. */
     private void mend() {
-        add(StrixScalesPuzzle.mend(weights(), promised(), this::hasRoom));
+        Weight weight = StrixScalesPuzzle.mend(weights(), promised(), floor.left(), StrixScalesPuzzle.MOST_CARRIES * size());
+        if (weight == null) mending = false;
+        else if (promised() == beam.difference()) add(weight);
     }
 
-    private void add(@Nullable Weight weight) {
-        if (weight == null) return;
+    private void add(Weight weight) {
         thrown.add(weight);
-        toss(weight);
+        level = 0;
+        toss(weight, false);
     }
 
     /** What the weights will weigh once all of them have landed. */
     private int promised() {
         return thrown.stream().mapToInt(Weight::difference).sum();
-    }
-
-    private boolean hasRoom(boolean left) {
-        return thrown.stream().filter(weight -> weight.left() == left).count() < StrixScalesPuzzle.PLACES;
     }
 
     @Override
@@ -207,18 +294,18 @@ final class StrixScales extends StrixTrial {
         else fail();
     }
 
-    /** The verdict strikes both pans. It is quick, because her hammer has been in the air for a while. */
+    /** The verdict strikes everybody, wherever they stand. It is quick, because her hammer has been in the air for a while. */
     @Override
     protected int punish(int round) {
-        for (boolean left : List.of(true, false)) {
-            Location pan = pan(left);
-            for (Player player : players()) if (away(player, pan) <= PAN) cue(player, VERDICT_TICKS);
-            blasts.strike(her.getBukkitLivingEntity(), Blasts.Area.circle(pan, PAN), VERDICT_TICKS, TelegraphVolume.PILLAR, hit -> {
-                play(pan, VERDICT, 2, 0.7f);
-                StrixPorcelainShards.dust(pan.clone().add(0, 0.5, 0), 60, 2.5);
-                hit.forEach(player -> her.hurt(player, settings().trials().failDamage(), 0.4));
-            });
-        }
+        players().forEach(player -> cue(player, VERDICT_TICKS));
+        later(VERDICT_TICKS, () -> {
+            play(VERDICT, 1.6f, 0.7f);
+            for (boolean left : List.of(true, false)) {
+                mark(Telegraph.circle(pan(left), PAN).by(her.getBukkitLivingEntity()).style(TelegraphStyle.PYRE).strike(12));
+                StrixPorcelainShards.dust(pan(left).add(0, 0.5, 0), 60, 2.5);
+            }
+            for (Player player : players()) her.hurt(player, settings().trials().failDamage(), 0.4);
+        });
         return VERDICT_TICKS + 10;
     }
 
@@ -234,19 +321,25 @@ final class StrixScales extends StrixTrial {
             if (side != 0 && old != null && old != side) play(pan(side < 0), STEPS_IN, 1.6f, side < 0 ? 0.7f : 1.1f);
             boolean loaded = player.getUniqueId().equals(carrier);
             // A burden can be seen before its carrier has chosen a side.
-            if (begun && (side != 0 || loaded)) {
-                numbers.show(player.getUniqueId(), player.getLocation().add(0, player.getHeight() - 1.8 + HEAD_UP, 0), weightOf(player), loaded ? BURDEN : PLAIN, loaded ? BURDEN_SIZE : ONE_SIZE);
+            if (begun && (side != 0 && showsSums() || loaded)) {
+                double up = player.getHeight() - 1.8 + HEAD_UP + (floor.isCarrying(player.getUniqueId()) ? LOAD_UP : 0);
+                numbers.show(player.getUniqueId(), player.getLocation().add(0, up, 0), weightOf(player), loaded ? BURDEN : PLAIN, loaded ? BURDEN_SIZE : ONE_SIZE);
             }
         }
         sides.keySet().removeIf(id -> players().stream().noneMatch(player -> player.getUniqueId().equals(id)));
         heavy = Integer.signum(-difference());
         beam.tick(heavy);
-        if (begun) {
+        if (showsSums()) {
             TextColor color = heavy == 0 ? LEVEL : PLAIN;
             for (boolean left : List.of(true, false)) numbers.show(left, middle().add(left ? -TOTAL_AWAY : TOTAL_AWAY, TOTAL_UP, 0), total(left), color, TOTAL_SIZE);
         }
         numbers.tick();
         if (before != heavy && isRunning()) play(heavy == 0 ? IS_LEVEL : TILTS, heavy == 0 ? 1.6f : 1, heavy == 0 ? 1.2f : 0.7f);
+    }
+
+    /** After her hammer has fallen everybody may see why it was right or wrong. */
+    private boolean showsSums() {
+        return begun && (round() == 0 || judged);
     }
 
     private Location pan(boolean left) {
@@ -288,12 +381,16 @@ final class StrixScales extends StrixTrial {
     /** The plans are gone, but the scales go on. Everything on them stays until the next round, or they would tilt again. */
     @Override
     protected void clear(int round) {
+        floor.close();
+        judged = true;
+        beam.unveil(this::later);
         later(1, this::watch);
     }
 
     @Override
     protected void onClose() {
         super.onClose();
+        floor.close();
         numbers.clear();
     }
 }

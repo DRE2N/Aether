@@ -36,6 +36,8 @@ public abstract class StrixPorcelainGladiator extends StrixPorcelain {
 
     private boolean dueling;
     private @Nullable Player opponent;
+    /** Until then it cannot defend itself. */
+    private int openUntil;
 
     protected StrixPorcelainGladiator(EntityType<? extends Mob> type, Level world) {
         super(type, world);
@@ -69,6 +71,16 @@ public abstract class StrixPorcelainGladiator extends StrixPorcelain {
     }
 
     // -- The duel
+
+    /** What its opponent should do right now, as the key of a text, or null if there is nothing special. */
+    @Nullable String advice() {
+        return isAttacking() && tickCount < openUntil ? "aether.strix.games.open" : null;
+    }
+
+    /** It cannot defend itself for that long, and its opponent reads that. */
+    final void lieOpen(int ticks) {
+        openUntil = tickCount + ticks;
+    }
 
     /**
      * From now on it fights only this player.

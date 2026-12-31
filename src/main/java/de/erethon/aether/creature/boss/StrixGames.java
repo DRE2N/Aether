@@ -201,7 +201,7 @@ final class StrixGames extends StrixTrial {
             duel.gladiator = mob(creature, StrixPorcelainGladiator.class, place, most);
             if (duel.gladiator == null) continue;
             duel.gladiator.guard(place(plan.guards(duel.sector)), plan.leash());
-            duel.gladiator.duel(duel.fighter(players()), her.damageFactor());
+            duel.gladiator.duel(duel.fighter(players()), her.gladiatorDamage());
         }
     }
 
@@ -327,8 +327,13 @@ final class StrixGames extends StrixTrial {
         walls.shut(door);
     }
 
-    /** Whoever does not fight right now reads something else than the others. */
+    /** Whoever does not fight right now, or has to do something special, reads something else than the others. */
     private void advise() {
+        for (StrixGamesDuel duel : duels) {
+            StrixPorcelainGladiator gladiator = duel.over ? null : duel.gladiator;
+            if (gladiator == null || gladiator.opponent() == null || gladiator.advice() == null) continue;
+            tell(gladiator.opponent(), Component.translatable(gladiator.advice()), OmenBar.Mood.CHANCE);
+        }
         for (Player player : players()) {
             if (!isFree(player)) continue;
             StrixGamesDuel open = duels.stream().filter(duel -> isGuest(player, duel)).findFirst().orElse(null);

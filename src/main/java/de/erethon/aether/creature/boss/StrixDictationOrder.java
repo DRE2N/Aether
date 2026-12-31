@@ -3,13 +3,20 @@ package de.erethon.aether.creature.boss;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Arrays;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
- * Watches in which order desks are stepped on. Somebody has to stand at a desk for a moment before it counts. A wrong desk
+ * Watches in which order players step on desks. Somebody has to stand at a desk for a moment before it counts. A wrong desk
  * starts the order again. Whoever stands somewhere at that moment, or when it begins, has to leave before their desk can be
  * wrong, so that one mistake never causes the next one.
+ *
+ * <p>If they take turns, whoever has set a sign has to wait until somebody else has set the next one. Until then it does not
+ * matter where they stand.
  */
 final class StrixDictationOrder {
 
@@ -20,21 +27,37 @@ final class StrixDictationOrder {
     record Answer(int desk, boolean right) {
     }
 
+    private static final class Stand {
+        private final int desk;
+        private int ticks;
+        /** This desk cannot be wrong until they have left it. */
+        private boolean excused;
+
+        private Stand(int desk) {
+            this.desk = desk;
+        }
+    }
+
     private final List<Integer> order;
-    private final int[] stood;
-    private final boolean[] excused;
+    private final Map<UUID, Stand> stands = new LinkedHashMap<>();
+    private boolean turns;
+    private @Nullable UUID last;
     private int done;
 
-    /** @param occupied at which desks somebody already stands */
-    StrixDictationOrder(@NotNull List<Integer> order, boolean @NotNull [] occupied) {
+    /** @param standing who already stands at which desk */
+    StrixDictationOrder(@NotNull List<Integer> order, @NotNull Map<UUID, Integer> standing) {
         this.order = List.copyOf(order);
-        stood = new int[occupied.length];
-        excused = occupied.clone();
+        standing.forEach((player, desk) -> stands.put(player, new Stand(desk)));
+        excuse();
     }
 
     /** How many desks of the order have been right so far. */
     int done() {
         return done;
+    }
+
+    @NotNull List<Integer> left() {
+        return order.subList(done, order.size());
     }
 
     boolean isDone(int desk) {
@@ -45,40 +68,60 @@ final class StrixDictationOrder {
         return done == order.size();
     }
 
+    /** Whether somebody has to let the others go first. */
+    boolean waits(@NotNull UUID player) {
+        return turns && player.equals(last);
+    }
+
     /** Ticks for which somebody has been standing there, 0 if it does not count right now. */
     int stood(int desk) {
-        return stood[desk];
+        return stands.values().stream().filter(stand -> stand.desk == desk).mapToInt(stand -> stand.ticks).max().orElse(0);
     }
 
     /**
      * To be called every tick.
      *
+     * @param standing who stands at which desk
+     * @param turns    whether nobody may set two signs in a row right now
      * @return the desk that has just been decided, if there is one
      */
-    @Nullable Answer tick(boolean @NotNull [] occupied) {
+    @Nullable Answer tick(@NotNull Map<UUID, Integer> standing, boolean turns) {
+        this.turns = turns;
         if (isComplete()) return null;
-        for (int desk = 0; desk < stood.length; desk++) {
-            if (!occupied[desk]) excused[desk] = false;
-            stood[desk] = occupied[desk] && !isDone(desk) && (!excused[desk] || desk == next()) ? stood[desk] + 1 : 0;
-        }
+        stands.entrySet().removeIf(entry -> !Integer.valueOf(entry.getValue().desk).equals(standing.get(entry.getKey())));
+        standing.forEach((player, desk) -> stands.computeIfAbsent(player, any -> new Stand(desk)));
+        int next = order.get(done);
+        stands.forEach((player, stand) -> {
+            if (waits(player)) stand.excused = true;
+            boolean counts = !waits(player) && !isDone(stand.desk) && (!stand.excused || stand.desk == next);
+            stand.ticks = counts ? stand.ticks + 1 : 0;
+        });
         // The right one comes first if somebody else is wrong in the same tick.
-        if (stood[next()] >= STAND) {
-            int desk = next();
-            stood[desk] = 0;
+        UUID right = longest(stand -> stand.desk == next);
+        if (right != null) {
             done++;
-            return new Answer(desk, true);
+            last = right;
+            stands.values().stream().filter(stand -> stand.desk == next).forEach(stand -> stand.ticks = 0);
+            return new Answer(next, true);
         }
-        for (int desk = 0; desk < stood.length; desk++) {
-            if (stood[desk] < STAND) continue;
-            done = 0;
-            Arrays.fill(stood, 0);
-            System.arraycopy(occupied, 0, excused, 0, occupied.length);
-            return new Answer(desk, false);
-        }
-        return null;
+        UUID wrong = longest(stand -> true);
+        if (wrong == null) return null;
+        done = 0;
+        last = null;
+        excuse();
+        return new Answer(stands.get(wrong).desk, false);
     }
 
-    private int next() {
-        return order.get(done);
+    /** Who has stood long enough at one of these desks, and longer than all others. */
+    private @Nullable UUID longest(Predicate<Stand> where) {
+        return stands.entrySet().stream().filter(entry -> entry.getValue().ticks >= STAND && where.test(entry.getValue()))
+                .max(Comparator.comparingInt(entry -> entry.getValue().ticks)).map(Map.Entry::getKey).orElse(null);
+    }
+
+    private void excuse() {
+        for (Stand stand : stands.values()) {
+            stand.ticks = 0;
+            stand.excused = true;
+        }
     }
 }

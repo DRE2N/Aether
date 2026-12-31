@@ -782,15 +782,13 @@ boss:
     roundsToPass: 2             # 1 to 3, solved rounds that pass a trial
     failDamagePercent: 40       # 0 to 95, share of the health of every player that a lost round costs
   dictation:
-    firstSeconds: 20            # 5 to 120, time for the first round in the library
-    moreSeconds: 4              # 0 to 60, how much longer every further round is
-    aloneMoreSeconds: 10        # 0 to 60, how much longer every round is for one player. Two get two thirds of it, three a third
+    neededTimePercent: 60       # 20 to 95, share of the time that a group needs in the library if it makes no mistake and never hesitates
     splashDamagePercent: 30     # 0 to 95, share of the health of whoever stands at a wrong desk
-    dropDamagePercent: 30       # 0 to 95, share of the health of whoever a drop of ink hits in the last round
+    dropDamagePercent: 30       # 0 to 95, share of the health of whoever a drop of ink hits from the second round on
   scales:
-    seconds: 14                 # 5 to 120, time for a round in the court
+    neededTimePercent: 60       # 20 to 95, the same for carrying the weights in the court
   games:
-    seconds: 70                 # 10 to 300, time for all duels in the arena
+    seconds: 100                # 10 to 300, time for all duels in the arena
     damagePercent: 15           # 0 to 33, share of her health that all won duels cost together
     healthPerPlayerPercent: 20  # 0 to 300, what each further player adds to her health in the dungeon
   gaze:
@@ -798,16 +796,20 @@ boss:
     angle: 55                   # 10 to 120, whoever looks closer at her head than that is caught
     porcelainSeconds: 3         # 0.5 to 5, how long they cannot move
     porcelainDamagePercent: 50  # 0 to 300, how much more damage they take meanwhile
-    damagePercent: 30           # 0 to 95, only while she fights herself
+    damagePercent: 30           # 0 to 95, only while she fights herself, multiplied by finale.damagePercent
   guardians:                    # shares of the health of Strix
     bailiffHealthPercent: 35    # 0.1 to 200
     figurineHealthPercent: 25   # 0.1 to 200
-    gladiatorHealthPercent: 8   # 0.1 to 200, against four players, and more in a small group
+    gladiatorHealthPercent: 16  # 0.1 to 200, against four players, and more in a small group
+    gladiatorDamagePercent: 150 # 10 to 400, multiplies the damage of the gladiators, in duels and in the finale
   penalties:                    # what a lost trial costs in the next part of the fight
     ink: true                   # library: ink on the screen
     chains: true                # court: only one dodge
     gladiators: true            # arena: whoever still stands fights on her side
   finale:
+    damagePercent: 150          # 10 to 400, multiplies the damage of everything she does herself, up to 90 % of a player's health per hit
+    rainEverySeconds: 35        # 12 to 300, feathers fall on every player
+    beamEverySeconds: 40        # 12 to 300, a ray from her eyes turns once around her
     nightEverySeconds: 45       # 15 to 300, only if the trial of the library was lost
     nightSeconds: 10            # 2 to 60
     verdictEverySeconds: 30     # 10 to 300, only if the trial of the court was lost
@@ -820,6 +822,12 @@ the lowest one, the others are 20 and 40 blocks above it, and `StrixHalls` has a
 further measures. North is where she sits. She opens and closes the door in the
 south and brings everybody from hall to hall. If a group falls, the next Strix at
 the same place within a minute goes on where they were.
+
+The time for a round in the library and in the court is not fixed. It follows from
+the ways to the desks and to the weights, from the riddle and from how many players
+there are. `neededTimePercent` says how much of it a perfect group needs, so 60
+leaves 40 % for everything else. The court also needs the models
+`strix_weight_1` to `strix_weight_4` and `strix_weight_veiled`.
 
 `/aether debug boss <part>` starts the trials `library`, `court` and `arena`, the
 fights `bailiff` and `pair` against her figures, or `finale`, `finale_won` and

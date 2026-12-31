@@ -24,17 +24,16 @@ public record StrixSettings(Trials trials, Dictation dictation, Scales scales, G
     }
 
     /**
-     * @param firstTicks time for the first round with a full group
-     * @param moreTicks  how much more each further round gets
-     * @param aloneMoreTicks how much more somebody alone gets, two or three players get a part of it
+     * @param needed       how much of the time a group needs that makes no mistake and never hesitates, as a share. The way to
+     *                     the desks decides how long that is
      * @param splashDamage what a wrong desk costs whoever stands there, as a share of their health
-     * @param dropDamage what a drop of ink costs in the last round, as a share of the health of a player
+     * @param dropDamage   what a drop of ink costs from the second round on, as a share of the health of a player
      */
-    public record Dictation(int firstTicks, int moreTicks, int aloneMoreTicks, double splashDamage, double dropDamage) {
+    public record Dictation(double needed, double splashDamage, double dropDamage) {
     }
 
-    /** @param ticks time for a round */
-    public record Scales(int ticks) {
+    /** @param needed like that of {@link Dictation}, for carrying the weights */
+    public record Scales(double needed) {
     }
 
     /**
@@ -51,21 +50,44 @@ public record StrixSettings(Trials trials, Dictation dictation, Scales scales, G
      * @param angle          whoever looks at her head closer than this many degrees is caught
      * @param porcelainTicks how long whoever is caught stands still
      * @param porcelainMore  how much more damage they take in that time, as a share
-     * @param damage         what it costs in the finale, as a share of the health of a player
+     * @param damage         what it costs in the finale before {@link Finale#damage}, as a share of the health of a player
      */
     public record Gaze(int everyTicks, double angle, int porcelainTicks, double porcelainMore, double damage) {
     }
 
-    /** What her porcelain can take, as shares of her own health. */
-    public record Guardians(double bailiffHealth, double figurineHealth, double gladiatorHealth) {
+    /**
+     * What her porcelain can take, as shares of her own health.
+     *
+     * @param gladiatorDamage multiplies the damage of the gladiators, in their duels and in the finale
+     */
+    public record Guardians(double bailiffHealth, double figurineHealth, double gladiatorHealth, double gladiatorDamage) {
     }
 
     /** What a lost trial costs in the next part of the fight. */
     public record Penalties(boolean ink, boolean chains, boolean gladiators) {
     }
 
-    /** The attacks she only has if a trial was lost, and how often they come. */
-    public record Finale(int nightEveryTicks, int nightTicks, int verdictEveryTicks) {
+    /**
+     * How she fights herself. Night and verdict only come if their trial was lost.
+     *
+     * @param damage multiplies the damage of everything that she does herself in the finale
+     */
+    public record Finale(double damage, int rainEveryTicks, int beamEveryTicks, int nightEveryTicks, int nightTicks, int verdictEveryTicks) {
+
+        /** Nobody at full health falls to a single hit, however high the damage is set. */
+        public static final double MOST = 0.9;
+        /** From there on a hit is meant to kill. */
+        private static final double DEADLY = 1;
+
+        /**
+         * What a hit of hers takes in the finale, as a share of the health of a player.
+         *
+         * @param share  what the attack is made for
+         * @param factor what the damage is multiplied with after that, for example by a dungeon
+         */
+        public double hit(double share, double factor) {
+            return share >= DEADLY || factor <= 0 ? share : Math.min(MOST / factor, share * damage);
+        }
     }
 
     private record Range(double usual, double min, double max, boolean whole) {
@@ -79,13 +101,11 @@ public record StrixSettings(Trials trials, Dictation dictation, Scales scales, G
         RANGES.put("boss.trials.roundDamagePercent", new Range(5, 0, 11, false));
         RANGES.put("boss.trials.roundsToPass", new Range(2, 1, 3, true));
         RANGES.put("boss.trials.failDamagePercent", new Range(40, 0, 95, false));
-        RANGES.put("boss.dictation.firstSeconds", new Range(20, 5, 120, false));
-        RANGES.put("boss.dictation.moreSeconds", new Range(4, 0, 60, false));
-        RANGES.put("boss.dictation.aloneMoreSeconds", new Range(10, 0, 60, false));
+        RANGES.put("boss.dictation.neededTimePercent", new Range(60, 20, 95, false));
         RANGES.put("boss.dictation.splashDamagePercent", new Range(30, 0, 95, false));
         RANGES.put("boss.dictation.dropDamagePercent", new Range(30, 0, 95, false));
-        RANGES.put("boss.scales.seconds", new Range(14, 5, 120, false));
-        RANGES.put("boss.games.seconds", new Range(70, 10, 300, false));
+        RANGES.put("boss.scales.neededTimePercent", new Range(60, 20, 95, false));
+        RANGES.put("boss.games.seconds", new Range(100, 10, 300, false));
         RANGES.put("boss.games.damagePercent", new Range(15, 0, 33, false));
         RANGES.put("boss.games.healthPerPlayerPercent", new Range(20, 0, 300, false));
         RANGES.put("boss.gaze.everySeconds", new Range(25, 8, 120, false));
@@ -95,7 +115,11 @@ public record StrixSettings(Trials trials, Dictation dictation, Scales scales, G
         RANGES.put("boss.gaze.damagePercent", new Range(30, 0, 95, false));
         RANGES.put("boss.guardians.bailiffHealthPercent", new Range(35, 0.1, 200, false));
         RANGES.put("boss.guardians.figurineHealthPercent", new Range(25, 0.1, 200, false));
-        RANGES.put("boss.guardians.gladiatorHealthPercent", new Range(8, 0.1, 200, false));
+        RANGES.put("boss.guardians.gladiatorHealthPercent", new Range(16, 0.1, 200, false));
+        RANGES.put("boss.guardians.gladiatorDamagePercent", new Range(150, 10, 400, false));
+        RANGES.put("boss.finale.damagePercent", new Range(150, 10, 400, false));
+        RANGES.put("boss.finale.rainEverySeconds", new Range(35, 12, 300, false));
+        RANGES.put("boss.finale.beamEverySeconds", new Range(40, 12, 300, false));
         RANGES.put("boss.finale.nightEverySeconds", new Range(45, 15, 300, false));
         RANGES.put("boss.finale.nightSeconds", new Range(10, 2, 60, false));
         RANGES.put("boss.finale.verdictEverySeconds", new Range(30, 10, 300, false));
@@ -105,15 +129,16 @@ public record StrixSettings(Trials trials, Dictation dictation, Scales scales, G
     public static StrixSettings of(ConfigurationSection mob) {
         return new StrixSettings(
                 new Trials(share(mob, "boss.trials.roundDamagePercent"), (int) value(mob, "boss.trials.roundsToPass"), share(mob, "boss.trials.failDamagePercent")),
-                new Dictation(ticks(mob, "boss.dictation.firstSeconds"), ticks(mob, "boss.dictation.moreSeconds"), ticks(mob, "boss.dictation.aloneMoreSeconds"),
-                        share(mob, "boss.dictation.splashDamagePercent"), share(mob, "boss.dictation.dropDamagePercent")),
-                new Scales(ticks(mob, "boss.scales.seconds")),
+                new Dictation(share(mob, "boss.dictation.neededTimePercent"), share(mob, "boss.dictation.splashDamagePercent"), share(mob, "boss.dictation.dropDamagePercent")),
+                new Scales(share(mob, "boss.scales.neededTimePercent")),
                 new Games(ticks(mob, "boss.games.seconds"), share(mob, "boss.games.damagePercent"), share(mob, "boss.games.healthPerPlayerPercent")),
                 new Gaze(ticks(mob, "boss.gaze.everySeconds"), value(mob, "boss.gaze.angle"), ticks(mob, "boss.gaze.porcelainSeconds"),
                         share(mob, "boss.gaze.porcelainDamagePercent"), share(mob, "boss.gaze.damagePercent")),
-                new Guardians(share(mob, "boss.guardians.bailiffHealthPercent"), share(mob, "boss.guardians.figurineHealthPercent"), share(mob, "boss.guardians.gladiatorHealthPercent")),
+                new Guardians(share(mob, "boss.guardians.bailiffHealthPercent"), share(mob, "boss.guardians.figurineHealthPercent"), share(mob, "boss.guardians.gladiatorHealthPercent"),
+                        share(mob, "boss.guardians.gladiatorDamagePercent")),
                 new Penalties(isOn(mob, "boss.penalties.ink"), isOn(mob, "boss.penalties.chains"), isOn(mob, "boss.penalties.gladiators")),
-                new Finale(ticks(mob, "boss.finale.nightEverySeconds"), ticks(mob, "boss.finale.nightSeconds"), ticks(mob, "boss.finale.verdictEverySeconds")));
+                new Finale(share(mob, "boss.finale.damagePercent"), ticks(mob, "boss.finale.rainEverySeconds"), ticks(mob, "boss.finale.beamEverySeconds"),
+                        ticks(mob, "boss.finale.nightEverySeconds"), ticks(mob, "boss.finale.nightSeconds"), ticks(mob, "boss.finale.verdictEverySeconds")));
     }
 
     private static int ticks(ConfigurationSection mob, String path) {

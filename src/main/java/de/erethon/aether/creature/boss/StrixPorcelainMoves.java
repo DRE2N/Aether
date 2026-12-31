@@ -1,5 +1,8 @@
 package de.erethon.aether.creature.boss;
 
+import org.bukkit.util.Vector;
+import org.jetbrains.annotations.NotNull;
+
 /** What the porcelain figures of Strix can do. The animations are made for exactly these ticks. */
 final class StrixPorcelainMoves {
 
@@ -69,12 +72,40 @@ final class StrixPorcelainMoves {
     private static final double BASH_PUSH = 0.9;
     private static final int GLADIATOR_KNEELS = 60;
 
+    static final int RUSH_FROM = 20;
+    static final int RUSH_AT = 34;
+    /** Whoever steps aside later than that is not followed any more. */
+    private static final int RUSH_AIMS = 16;
+    /** Blocks per tick. Together with his shield he comes less than eight blocks far in the game. */
+    private static final double RUSH_SPEED = 0.385;
+    private static final double RUSH_SHIELD = 1.2;
+    private static final double RUSH_PUSH = 0.9;
+    /** He slips if he has run into nobody, and has caught himself in the last frame. */
+    static final int RUSH_SLIPS = 40;
+    static final int RUSH_TICKS = 70;
+
+    /** The shield stands in the sand in front of him. */
+    static final int GUARD_FROM = 10;
+    static final int GUARD_UNTIL = 60;
+    /** Opening in degrees that it covers. */
+    private static final double GUARD_COVERS = 150;
+
+    /** @return whether the shield is between the murmillo and that place, seen from him */
+    static boolean isCovered(@NotNull Vector facing, double x, double z) {
+        Vector way = new Vector(x, 0, z);
+        return way.lengthSquared() < 1e-6 || Math.toDegrees(way.angle(facing)) <= GUARD_COVERS / 2;
+    }
+
     static final BossForm MURMILLO = BossForm.of("strix_murmillo",
                     BossMove.of("bash", 50, 1.5, 4.2, 10, new Strike(BASH_AT, Strike.Shape.SWEEP, 2.5, 120, 0, 0.25, BASH_PUSH))
                             .dash(BASH_FROM, BASH_AT, BASH_SPEED).rests(110),
                     BossMove.of("thrust", 40, 0, 3.1, 5, Strike.line(16, 3, 1.6, 0.2)).often(3),
-                    BossMove.of("slash", 60, 0, 3, 16, Strike.sweep(28, 3, 160, 0.35)))
-            .walks(1, 2.1, 9).pauses(26).staggers(GLADIATOR_KNEELS).sounds("minecraft:entity.player.attack.sweep", "minecraft:block.decorated_pot.hit");
+                    BossMove.of("slash", 60, 0, 3, 16, Strike.sweep(28, 3, 160, 0.35)),
+                    BossMove.of("rush", RUSH_TICKS, 3.4, 6.4, RUSH_AIMS, new Strike(RUSH_AT, Strike.Shape.LINE, RUSH_SHIELD, 2.2, 0, 0.4, RUSH_PUSH))
+                            .dash(RUSH_FROM, RUSH_AT, RUSH_SPEED).tramples().often(3).rests(170),
+                    // What bounces off meanwhile is up to StrixMurmillo.
+                    BossMove.of("guard", 80, 0, 4, GUARD_FROM, Strike.sweep(68, 3.3, 200, 0.367)).often(1.5).rests(240))
+            .walks(1, 2.1, 9).pauses(18).staggers(GLADIATOR_KNEELS).sounds("minecraft:entity.player.attack.sweep", "minecraft:block.decorated_pot.hit");
 
     // -- The retiarius
 
@@ -91,14 +122,25 @@ final class StrixPorcelainMoves {
     /** How long it holds somebody. They have to be free again some time before the thrust lands. */
     static final int HOLD_TICKS = 38;
     static final int LONG_THRUST_AT = 28;
+    /** The trident leaves his hand, and he does not aim any more some time before that. */
+    static final int HURL_AT = 26;
+    private static final int HURL_AIMS = 16;
+    /** From then on he hauls it in on its rope and has nothing to defend himself with. */
+    static final int HURL_HAULS = 30;
+    static final int HURL_ARMED = 56;
+    /** The net hangs down behind his arm, so it passes over whoever stands right in front of him. */
+    static final int NET_WHIRLS = 30;
+    static final double NET_SAFE = 2;
 
     static final BossForm RETIARIUS = BossForm.of("strix_retiarius",
                     BossMove.of("thrust", 56, 2.4, 5.2, 16, Strike.line(LONG_THRUST_AT, 5, 1.6, 0.35)).often(3),
                     // The thrust begins in its last frame, but only if it has caught somebody.
                     BossMove.of("net", NET_TICKS, 3, 6.4, NET_AIMS, new Strike(NET_AT, Strike.Shape.CIRCLE, NET_RADIUS, 0, NET_AHEAD, NET_DAMAGE, 0))
                             .often(3).rests(220).then(NET_TICKS - 1, "thrust"),
-                    BossMove.of("sweep", 54, 0, 4.2, 12, Strike.sweep(24, 4.2, 180, 0.28)))
-            .walks(1, 3.7, 9).pauses(28).staggers(GLADIATOR_KNEELS).sounds("minecraft:entity.player.attack.sweep", "minecraft:item.trident.hit");
+                    BossMove.of("sweep", 54, 0, 4.2, 12, Strike.sweep(24, 4.2, 180, 0.28)),
+                    BossMove.of("hurl", 64, 3, 6.6, HURL_AIMS, Strike.line(HURL_AT, 6.6, 1.4, 0.4)).often(2.5).rests(150),
+                    BossMove.of("whirl", 66, NET_SAFE, 6, 0, Strike.ring(NET_WHIRLS, NET_SAFE, 5.8, 0.333)).rests(180))
+            .walks(1, 3.7, 9).pauses(18).staggers(GLADIATOR_KNEELS).sounds("minecraft:entity.player.attack.sweep", "minecraft:item.trident.hit");
 
     private StrixPorcelainMoves() {
     }

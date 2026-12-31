@@ -8,6 +8,7 @@ import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
 import de.erethon.spellbook.aoe.telegraph.TelegraphVolume;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.entity.Player;
@@ -24,8 +25,9 @@ import java.util.Set;
 import static de.erethon.aether.creature.boss.StrixMoves.*;
 
 /**
- * She comes down and fights herself. Everything that she still wears gives her one more attack: her book makes it dark,
- * her hammer speaks the verdict, and her laurel calls gladiators.
+ * She comes down and fights herself. A rain of feathers, a ray from her eyes and her gaze come at their own times, and
+ * everything that she still wears gives her one more attack: her book makes it dark, her hammer speaks the verdict, and
+ * her laurel calls gladiators. When half of what she had is gone, she becomes furious.
  */
 final class StrixFinale extends StrixSection {
 
@@ -46,10 +48,22 @@ final class StrixFinale extends StrixSection {
     /** She has lifted her hammer again after the last blow. */
     private static final int SENTENCE_AT = 78;
     private static final double JUMP_ARCH = 2.5;
+    /** Her second peck comes even if her target has gone a few steps. */
+    private static final double PECKS_AFTER = 2;
     /** In the dark marks appear that late. */
     static final int DARK_AHEAD = 12;
     /** What needs all attention must not come at the same time as something else that does. */
-    private static final int APART = 140;
+    static final int APART = 140;
+    /** Share of what she has when she comes down below which she is furious. */
+    private static final double WRATH = 0.5;
+    private static final int WRATH_SHOWN = 60;
+    private static final int WRATH_GLOWS = 4;
+    private static final double BODY_UP = 2.4;
+    /** Whoever is that close, in blocks for the model in its normal size, is in reach of her wings when she turns. */
+    private static final double CLOSE = 5;
+    /** How often she turns when that would hit somebody. */
+    private static final double WHIRLS = 0.45;
+    private static final Color EMBER = Color.fromRGB(0xFF9A1E);
     /** She does not land in the wall. */
     private static final double INSIDE = 19;
 
@@ -65,13 +79,26 @@ final class StrixFinale extends StrixSection {
     private final List<Set<Player>> struck = List.of(new HashSet<>(), new HashSet<>(), new HashSet<>());
     private boolean landed;
     private int gazeIn;
+    private int rainIn;
+    private int beamIn;
     private int nightIn;
     private int verdictIn;
+    /** Health below which she is furious. */
+    private double half;
+    private boolean wrath;
+    private int wrathShown;
+    /** Whether she has already attacked a second time, and jumped a second time, since her last pause. */
+    private boolean chained;
+    private boolean jumpedAgain;
     /** Ticks for which it is still dark. */
     private int dark;
     private int summoned;
     private @Nullable StrixDive dive;
     private @Nullable StrixSentence sentence;
+    private @Nullable StrixRain rain;
+    private @Nullable StrixBeam beam;
+    /** When the ray has last moved. It only burns for as long as she stares. */
+    private int beamAt;
     private Location from;
     private Location goal;
     private @Nullable Telegraph landing;
@@ -81,7 +108,10 @@ final class StrixFinale extends StrixSection {
         this.progress = progress;
         settings = her.settings().finale();
         gazes = her.settings().gaze();
+        her.pauseFactor = 1;
         gazeIn = gazes.everyTicks() / 2;
+        rainIn = settings.rainEveryTicks() / 4;
+        beamIn = settings.beamEveryTicks() / 2;
         nightIn = settings.nightEveryTicks() / 3;
         verdictIn = settings.verdictEveryTicks() / 2;
     }
@@ -98,9 +128,19 @@ final class StrixFinale extends StrixSection {
             descend();
             return false;
         }
+        if (!wrath && her.getHealth() <= half) rage();
+        if (wrath) glow();
         if (dark > 0) {
             dark--;
             her.omen.show(Component.translatable("aether.strix.night"), OmenBar.Mood.DANGER, (double) dark / settings.nightTicks());
+        }
+        if (rain != null) {
+            her.omen.show(Component.translatable("aether.strix.rain"), OmenBar.Mood.DANGER, 1);
+            if (rain.tick(players())) rain = null;
+        }
+        if (beam != null) {
+            if (age() - beamAt > 1) stopBeam();
+            else tellBeam();
         }
         if (sentence != null && sentence.tick(players())) sentence = null;
         if (dive != null) {
@@ -109,10 +149,12 @@ final class StrixFinale extends StrixSection {
         }
         if (!her.isInScene() && !her.isBreakbarBroken()) {
             gazeIn--;
+            rainIn--;
+            beamIn--;
             nightIn--;
             verdictIn--;
         }
-        if ("dive".equals(due.peek()) && her.isFree()) {
+        if ("dive".equals(due.peek()) && rain == null && her.isFree()) {
             due.poll();
             dive = new StrixDive(her, her.marksAhead());
         }
@@ -143,6 +185,7 @@ final class StrixFinale extends StrixSection {
         }
         if (age < TOUCHES - LAND_AT + LAND) return;
         landed = true;
+        half = WRATH * her.getHealth();
         her.fight();
     }
 
@@ -150,6 +193,22 @@ final class StrixFinale extends StrixSection {
         play(place, IMPACT, 3, 0.6f);
         Telegraph.circle(place, radius).by(her.getBukkitLivingEntity()).aura().style(TelegraphStyle.QUAKE).volume(TelegraphVolume.WAVE).strike(12).show();
         place.getWorld().spawnParticle(Particle.BLOCK, place.clone().add(0, 0.3, 0), 160, radius / 2, 0.2, radius / 2, place.clone().subtract(0, 0.5, 0).getBlock().getBlockData());
+    }
+
+    /** From now on she hardly rests, and some of her attacks get longer. */
+    private void rage() {
+        wrath = true;
+        wrathShown = WRATH_SHOWN;
+        her.pauseFactor = (double) PAUSE_IN_WRATH / PAUSE;
+        her.screech();
+    }
+
+    private void glow() {
+        if (wrathShown > 0) her.omen.show(Component.translatable("aether.strix.wrath"), OmenBar.Mood.DANGER, (double) --wrathShown / WRATH_SHOWN);
+        if (age() % WRATH_GLOWS != 0) return;
+        // Her head goes everywhere while she attacks, but her body stays about here.
+        Location body = her.getBukkitEntity().getLocation().add(0, BODY_UP * her.size(), 0);
+        body.getWorld().spawnParticle(Particle.DUST, body, 6, 0.9, 0.7, 0.9, 0, new Particle.DustOptions(EMBER, 1.8f), true);
     }
 
     // -- What comes when
@@ -162,13 +221,74 @@ final class StrixFinale extends StrixSection {
     }
 
     @Nullable String nextMove() {
+        chained = false;
+        jumpedAgain = false;
         String next = due.peek();
         if (next != null) return next.equals("dive") ? null : due.poll();
-        // One thing at a time: nobody can look away and carry the circle to somebody else.
+        String timed = timed();
+        return timed == null && wantsToWhirl() ? "whirl" : timed;
+    }
+
+    /** What comes at its own time, or null if it is not time for anything. */
+    private @Nullable String timed() {
+        // One thing at a time: nobody can look away and carry the circle to somebody else, or away from the feathers.
         if (sentence != null || her.gaze().isComing()) return null;
         if (has(StrixHalls.LIBRARY) && nightIn <= 0) return "night";
+        if (rain != null) return null;
         if (gazeIn <= 0) return "gaze";
+        if (beamIn <= 0) return "beam";
+        if (rainIn <= 0) return "rain";
         return has(StrixHalls.COURT) && verdictIn <= 0 ? "verdict" : null;
+    }
+
+    /** Several are close to her, or somebody stands at her side, where nothing else reaches them. */
+    private boolean wantsToWhirl() {
+        if (!her.isRested("whirl") || random().nextDouble() >= WHIRLS) return false;
+        List<Player> close = players().stream().filter(player -> her.distance(player) <= CLOSE).toList();
+        return close.size() > 1 || close.stream().anyMatch(player -> isBeside(her.facing(), player.getLocation().toVector().subtract(her.getBukkitEntity().getLocation().toVector())));
+    }
+
+    /** @return whether that way leads neither to the front nor to the back */
+    static boolean isBeside(@NotNull Vector facing, @NotNull Vector way) {
+        Vector flat = way.clone().setY(0);
+        return flat.lengthSquared() > 1e-6 && Math.abs(flat.normalize().dot(facing)) < 0.5;
+    }
+
+    /**
+     * She pecks twice, and then often attacks a second time. Her wrath adds a look behind her and another jump.
+     *
+     * @param distance to her target, as if the model had its normal size
+     */
+    @Nullable String nextInChain(@NotNull BossMove move, double distance) {
+        switch (move.animation()) {
+            case "peck" -> {
+                return distance <= her.form().move("peck2").far() + PECKS_AFTER ? "peck2" : null;
+            }
+            case "peck2" -> {
+                if (wrath) return "lookback";
+            }
+            case "pounce" -> {
+                if (!wrath || jumpedAgain || !due.isEmpty()) return null;
+                jumpedAgain = true;
+                her.chase(players().get(random().nextInt(players().size())));
+                return "pounce";
+            }
+            default -> { }
+        }
+        // What is due does not wait for the end of a chain.
+        if (chained || !due.isEmpty() || timed() != null || random().nextDouble() >= her.chainChance) return null;
+        List<String> fitting = move.next().stream().filter(next -> {
+            BossMove following = her.form().move(next);
+            return her.isRested(next) && distance >= following.near() && distance <= following.far() && (!next.equals("lookback") || isSomebodyBehind());
+        }).toList();
+        if (fitting.isEmpty()) return null;
+        chained = true;
+        return fitting.get(random().nextInt(fitting.size()));
+    }
+
+    private boolean isSomebodyBehind() {
+        return players().stream().anyMatch(player -> her.distance(player) <= CLOSE
+                && player.getLocation().toVector().subtract(her.getBukkitEntity().getLocation().toVector()).setY(0).dot(her.facing()) < -0.5);
     }
 
     boolean isDark() {
@@ -188,11 +308,18 @@ final class StrixFinale extends StrixSection {
                 if (frame != 0) return;
                 gazeIn = gazes.everyTicks();
                 verdictIn = Math.max(verdictIn, APART);
+                rainIn = Math.max(rainIn, APART);
+                beamIn = Math.max(beamIn, APART);
                 her.gaze().begin(StrixGaze.TICKS, gazes.damage());
             }
             case "night" -> {
                 if (frame == NIGHT_AT) fallNight();
             }
+            case "whirl" -> whirl(frame);
+            case "rain" -> {
+                if (frame == RAIN_AT) rain();
+            }
+            case "beam" -> beam(frame);
             case "verdict" -> speak(frame);
             case "summon" -> {
                 if (frame == SUMMON_AT) summon();
@@ -207,6 +334,64 @@ final class StrixFinale extends StrixSection {
         }
     }
 
+    private void whirl(int frame) {
+        if (frame != WHIRL_AT && frame != WHIRL_RING_AT) return;
+        Location middle = her.getBukkitEntity().getLocation();
+        play(middle, WINGS, 2.5f, frame == WHIRL_AT ? 1.1f : 0.8f);
+        double radius = her.size() * (frame == WHIRL_AT ? 3.5 : 8);
+        for (int angle = 0; angle < 360; angle += 20) {
+            Vector way = StrixHalls.way(angle);
+            middle.getWorld().spawnParticle(Particle.CLOUD, middle.clone().add(way.clone().multiply(radius)).add(0, 0.4, 0), 0, way.getX(), 0.1, way.getZ(), 0.45);
+        }
+    }
+
+    private void rain() {
+        rainIn = settings.rainEveryTicks();
+        gazeIn = Math.max(gazeIn, APART);
+        beamIn = Math.max(beamIn, APART);
+        verdictIn = Math.max(verdictIn, APART);
+        if (rain != null) rain.close();
+        rain = new StrixRain(her, shots, her.marksAhead());
+        her.screech();
+        Location above = her.eyes().add(0, 1, 0);
+        above.getWorld().spawnParticle(Particle.CLOUD, above, 40, 1.5, 1, 1.5, 0.15);
+    }
+
+    private void beam(int frame) {
+        if (frame == 0) {
+            stopBeam();
+            beamIn = settings.beamEveryTicks();
+            gazeIn = Math.max(gazeIn, APART);
+            rainIn = Math.max(rainIn, APART);
+            verdictIn = Math.max(verdictIn, APART);
+            beam = new StrixBeam(her, random().nextBoolean() ? 1 : -1, her.marksAhead());
+        }
+        if (beam == null) return;
+        beamAt = age();
+        beam.tick(frame, players());
+        if (frame >= BEAM_UNTIL) beam = null;
+    }
+
+    private void stopRain() {
+        if (rain != null) rain.close();
+        rain = null;
+    }
+
+    private void tellBeam() {
+        her.omen.show(Component.translatable("aether.strix.beam"), OmenBar.Mood.DANGER, 1);
+        for (Player player : players()) {
+            int left = beam.left(player);
+            if (left <= 0) continue;
+            boolean now = DodgeCue.isNow(left);
+            her.omen.tell(player, Component.translatable(now ? "aether.strix.beam.now" : "aether.strix.beam.soon"), now ? OmenBar.Mood.CHANCE : OmenBar.Mood.DANGER, (double) left / DodgeCue.TICKS);
+        }
+    }
+
+    private void stopBeam() {
+        if (beam != null) beam.close();
+        beam = null;
+    }
+
     private void fallNight() {
         nightIn = settings.nightEveryTicks();
         dark = settings.nightTicks();
@@ -218,6 +403,8 @@ final class StrixFinale extends StrixSection {
         if (frame == 0) {
             verdictIn = settings.verdictEveryTicks();
             gazeIn = Math.max(gazeIn, APART);
+            rainIn = Math.max(rainIn, APART);
+            beamIn = Math.max(beamIn, APART);
             goal = her.getBukkitEntity().getLocation();
         }
         if (frame < SENTENCE_AT) her.omen.show(Component.translatable("aether.strix.verdict"), OmenBar.Mood.DANGER, 1 - (double) frame / SENTENCE_AT);
@@ -297,6 +484,8 @@ final class StrixFinale extends StrixSection {
     /** She kneels, and whatever she was about to do does not come any more. */
     void onBreak() {
         blows.clear();
+        stopRain();
+        stopBeam();
         her.gaze().stop();
         if (landing != null) landing.close();
         landing = null;
@@ -305,6 +494,9 @@ final class StrixFinale extends StrixSection {
 
     @Override
     protected void onClose() {
+        her.pauseFactor = 1;
+        stopRain();
+        stopBeam();
         if (dive != null) dive.close();
         if (sentence != null) sentence.close();
         if (landing != null) landing.close();

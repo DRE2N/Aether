@@ -37,9 +37,13 @@ final class StrixMoves {
 
     // -- On the ground
 
+    /** Between two attacks, and when less than half of her is left. */
+    static final int PAUSE = 16;
+    static final int PAUSE_IN_WRATH = 10;
     static final int POUNCE_FOLLOWS = 18;
     static final int POUNCE_AT = 28;
     static final double POUNCE_RADIUS = 3;
+    static final int POUNCE_FREE = 58;
     /** Longer jumps would look as if somebody pulled her. */
     static final double POUNCE_FAR = 14;
     static final int FAN_AIMS = 14;
@@ -58,27 +62,48 @@ final class StrixMoves {
     /** How far beside the middle a dive passes at most. */
     static final double DIVE_ASIDE = 12;
     static final int STAGGER = 90;
+    /** She turns twice: first the circle around her, then the ring outside of it. */
+    static final int WHIRL_AT = 24;
+    static final int WHIRL_RING_AT = 44;
+    private static final double WHIRL_INNER = 5.5;
+    private static final double WHIRL_OUTER = 10.9;
+    /** She screeches, and the feathers begin to fall. */
+    static final int RAIN_AT = 20;
+    /** From then on the beginning of the ray does not follow anybody any more. */
+    static final int BEAM_AIMS = 10;
+    /** The ray burns from one frame to the other. */
+    static final int BEAM_FROM = 30;
+    static final int BEAM_UNTIL = 90;
 
     /** The rings of the hammer: how wide they are, and how many ticks each needs to get to the next. */
     static final double RING = 3;
     static final int RING_TICKS = 4;
     static final int RINGS = 8;
 
-    /** Distances are for the model in its normal size, and she is drawn 1.15 times as large. What comes at its own time is never chosen by chance. */
+    /**
+     * Distances are for the model in its normal size, and she is drawn 1.15 times as large. What comes at its own time is
+     * never chosen by chance. Damage is what the attacks are made for, and the finale multiplies it. Whether something
+     * follows is up to StrixFinale.
+     */
     static final BossForm OWL = BossForm.of("strix",
-                    BossMove.of("sweep", 64, 0, 5.2, 22, Strike.sweep(34, 5.7, 170, 0.4)).often(3),
+                    BossMove.of("sweep", 64, 0, 5.2, 22, Strike.sweep(34, 5.7, 170, 0.4)).often(3).then(50, "peck", "lookback", "pounce", "fan"),
                     BossMove.of("peck", 44, 0, 3.6, 10, Strike.line(18, 3.2, 1.8, 0.3)).often(3).then(26, "peck2"),
-                    BossMove.of("peck2", 44, 0, 3.6, 5, Strike.line(14, 3.2, 1.8, 0.3)).often(0),
-                    BossMove.of("pounce", 76, 5.2, 12.2, POUNCE_FOLLOWS, Strike.circle(POUNCE_AT, POUNCE_RADIUS, 0, 0.45)).unmarked().often(3).rests(150),
+                    BossMove.of("peck2", 44, 0, 3.6, 5, Strike.line(14, 3.2, 1.8, 0.3)).often(0).then(26, "lookback", "sweep", "pounce", "fan"),
+                    BossMove.of("pounce", 76, 5.2, 12.2, POUNCE_FOLLOWS, Strike.circle(POUNCE_AT, POUNCE_RADIUS, 0, 0.45)).unmarked().often(3).rests(105)
+                            // As soon as her claws are free again.
+                            .then(POUNCE_FREE, "pounce"),
                     // Who is hit by a feather is up to StrixFinale.
-                    BossMove.of("fan", 60, 5, 16, FAN_AIMS).often(2).rests(120),
-                    BossMove.of("lookback", 44, 0, 5, 0, Strike.behind(16, 5.1, 120, 0.3)).only(BossMove.Purpose.BEHIND).often(2).rests(90),
+                    BossMove.of("fan", 60, 5, 16, FAN_AIMS).often(2).rests(84).then(46, "sweep", "peck", "pounce"),
+                    BossMove.of("lookback", 44, 0, 5, 0, Strike.behind(16, 5.1, 120, 0.3)).only(BossMove.Purpose.BEHIND).often(2).rests(63).then(32, "sweep", "peck", "pounce", "fan"),
+                    BossMove.of("whirl", 70, 0, 6, 0, Strike.circle(WHIRL_AT, WHIRL_INNER, 0, 0.367), Strike.ring(WHIRL_RING_AT, WHIRL_INNER, WHIRL_OUTER, 0.367)).often(0).rests(170),
+                    BossMove.of("rain", 56, 0, 0, 0).often(0),
+                    BossMove.of("beam", 100, 0, 0, BEAM_AIMS).often(0),
                     BossMove.of("gaze", GAZE, 0, 0, 0).often(0),
                     BossMove.of("night", 50, 0, 0, 0).often(0),
                     BossMove.of("verdict", 90, 0, 0, 0).often(0),
                     BossMove.of("summon", 44, 0, 0, 0).often(0),
                     BossMove.of("crash", 100, 0, 0, 0).often(0).opening())
-            .walks(1, 2.6, 8).pauses(26).staggers(STAGGER).sounds("minecraft:entity.ender_dragon.flap", "minecraft:entity.player.attack.strong");
+            .walks(1, 2.6, 8).pauses(PAUSE).staggers(STAGGER).sounds("minecraft:entity.ender_dragon.flap", "minecraft:entity.player.attack.strong");
 
     /** Whether a part of her body is gone, because the trial of its hall was passed. */
     static boolean isInsignia(@NotNull String bone, int hall) {

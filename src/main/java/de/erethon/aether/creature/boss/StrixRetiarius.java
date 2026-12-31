@@ -24,12 +24,18 @@ import static de.erethon.aether.creature.boss.StrixPorcelainMoves.*;
 
 /**
  * The gladiator with trident and net. The net holds whoever is below it, and the long thrust follows, but not before
- * they are free again. If it catches nobody, he has to haul it in.
+ * they are free again. If it catches nobody, he has to haul it in. He also throws his trident at whoever is far away and
+ * stands there without it for a moment, and whirls the net around him, over the head of whoever is close.
  */
 public class StrixRetiarius extends StrixPorcelainGladiator {
 
     private static final Key NET_THROWN = Key.key("item.trident.throw");
     private static final Key NET_LANDS = Key.key("block.chain.place");
+    private static final Key NET_WHIRS = Key.key("entity.breeze.idle_air");
+    private static final Key TRIDENT_THROWN = Key.key("item.trident.riptide_1");
+    private static final Key TRIDENT_STICKS = Key.key("item.trident.hit_ground");
+    private static final int HAUL_GAP = 8;
+    private static final int WHIRL_GAP = 7;
     private static final String HOLD = "Stun";
 
     /** How far he steps in a tick to where the net will meet his target, for a model of the normal size. */
@@ -66,7 +72,25 @@ public class StrixRetiarius extends StrixPorcelainGladiator {
 
     @Override
     protected void onMove(@NotNull BossMove move, int frame) {
-        if (!move.animation().equals("net")) return;
+        switch (move.animation()) {
+            case "net" -> throwNet(frame);
+            case "hurl" -> {
+                if (frame == HURL_AT) sound(TRIDENT_THROWN, 1.8f, 0.7f);
+                if (frame == HURL_HAULS) {
+                    sound(TRIDENT_STICKS, 1.8f, 0.7f);
+                    lieOpen(HURL_ARMED - HURL_HAULS);
+                }
+                if (frame > HURL_HAULS && frame < HURL_ARMED && frame % HAUL_GAP == 0) sound(NET_LANDS, 1.2f, 0.8f);
+            }
+            case "whirl" -> {
+                if (frame < NET_WHIRLS && frame % WHIRL_GAP == 0) sound(NET_WHIRS, 1.2f, 0.6f + 0.02f * frame);
+                if (frame == NET_WHIRLS) sound(NET_LANDS, 1.8f, 0.6f);
+            }
+            default -> { }
+        }
+    }
+
+    private void throwNet(int frame) {
         if (frame == 0) {
             caught = null;
             chainChance = 0;
