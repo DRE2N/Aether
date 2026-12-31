@@ -11,6 +11,8 @@ class: de.erethon.aether.creature.AetherBaseMob
 #   - de.erethon.aether.creature.AetherPlayer (player-like NPC)
 #   - de.erethon.aether.creature.ModelledMob (uses Daedalus)
 #   - de.erethon.aether.creature.hellhound.Hellhound (a hound of the volcano. Its modelId hellhound_gaunt, hellhound_ashwolf or hellhound_brute decides what it can do)
+#   - de.erethon.aether.creature.mushroom.BrownMushroom (hits, pulls and holds people. Needs a model with the animations of cave_mushroom_brown)
+#   - de.erethon.aether.creature.mushroom.RedMushroom (throws pods full of poison from behind. Needs a model with the animations of cave_mushroom_red)
 
 displayType: pig
 # The base Minecraft entity type to use for hitbox and basic behavior
@@ -365,6 +367,19 @@ qxl:
     - "has_quest: quest=my_quest"
 ```
 ---
+
+## Natural spawns in caves
+
+Camps from `mob-spawns.yml` stand on the surface. A biome with `underground: true` gets them on the floor of its caves instead, for players who are more than 8 blocks below the surface. The mobs keep their own levels there, and the mobs and levels of regions do not count.
+
+```yaml
+biomes:
+  erethon:mushroom_cave:
+    underground: true
+    mobs:
+      Cave_Mushroom_Brown: 2
+      Cave_Mushroom_Red: 1
+```
 
 ## AI Configuration
 

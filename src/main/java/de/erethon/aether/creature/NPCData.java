@@ -375,7 +375,8 @@ public class NPCData {
 
     public boolean isRanged() {
         if (ranged == null) {
-            ranged = goals.stream().anyMatch(goal -> goal instanceof RangedBowAttackGoal || goal instanceof RangedCrossbowAttackGoal);
+            ranged = entityClass != null && RangedFighter.class.isAssignableFrom(entityClass)
+                    || goals.stream().anyMatch(goal -> goal instanceof RangedBowAttackGoal || goal instanceof RangedCrossbowAttackGoal);
         }
         return ranged;
     }
@@ -942,6 +943,14 @@ public class NPCData {
 
     public boolean hasLevels() {
         return fixedLevel != null || !levelWeights.isEmpty();
+    }
+
+    /** The level most of them have, more or less. */
+    public int getUsualLevel() {
+        if (fixedLevel != null) return fixedLevel;
+        int weights = levelWeights.values().stream().mapToInt(Integer::intValue).sum();
+        if (weights <= 0) return 1;
+        return Math.round(levelWeights.entrySet().stream().mapToInt(entry -> entry.getKey() * entry.getValue()).sum() / (float) weights);
     }
 
     public int selectRandomLevel() {

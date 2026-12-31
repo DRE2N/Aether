@@ -51,6 +51,7 @@ import java.util.function.Supplier;
 /**
  * Monsters of regions and biomes live in small camps. The world is divided into cells with at most one camp each, always
  * at the same place. A camp appears when players come closer, stays together, and comes back a while after it was cleared.
+ * Biomes that lie underground have camps of their own in their caves, below those on the surface.
  */
 public final class MobCamps {
 
@@ -79,6 +80,11 @@ public final class MobCamps {
     private static final int MAX_STEP = 3;
     private static final int BUILDING_DISTANCE = 24;
 
+    /** Somebody who is that far below the surface is in a cave. */
+    private static final int CAVE_DEPTH = 8;
+    private static final int CAVE_HEIGHT = 3;
+    private static final int CAVE_SEED = 7919;
+
     private enum Ground { NATURAL, PLANT, WATER, BUILT }
 
     private static final int LEADER_LEVEL = 3;
@@ -95,7 +101,7 @@ public final class MobCamps {
     private static final int COMPOSITION_ATTEMPTS = 12;
     private static final NamespacedKey CAMP_STRENGTH = new NamespacedKey("aether", "camp_strength");
 
-    private record Cell(ServerLevel level, int x, int z) {
+    private record Cell(ServerLevel level, int x, int z, boolean cave) {
     }
 
     private static final class Slot {
@@ -192,13 +198,14 @@ public final class MobCamps {
                     && QxlInstanceScope.getPlayerScope(player.getBukkitEntity()) == null).toList();
             if (!present.isEmpty()) players.put(level, present);
             for (ServerPlayer player : present) {
+                boolean cave = config.hasUnderground() && player.getBlockY() < top(level, player.getBlockX(), player.getBlockZ()) - CAVE_DEPTH;
                 int minX = Math.floorDiv(player.getBlockX() - APPEAR_DISTANCE, CELL);
                 int maxX = Math.floorDiv(player.getBlockX() + APPEAR_DISTANCE, CELL);
                 int minZ = Math.floorDiv(player.getBlockZ() - APPEAR_DISTANCE, CELL);
                 int maxZ = Math.floorDiv(player.getBlockZ() + APPEAR_DISTANCE, CELL);
                 for (int x = minX; x <= maxX; x++) {
                     for (int z = minZ; z <= maxZ; z++) {
-                        Cell cell = new Cell(level, x, z);
+                        Cell cell = new Cell(level, x, z, cave);
                         Camp camp = camps.get(cell);
                         if (camp != null && (camp.center != null || now < camp.lookupAt)) continue;
                         if (lookups <= 0 || !isLoaded(cell)) continue;
@@ -259,17 +266,17 @@ public final class MobCamps {
         if (!isLoaded(cell) || !cell.level().isPositionEntityTicking(camp.center) || !isAllowed(cell.level(), camp.center)) return true;
         if (camp.isEmpty()) {
             // Someone may have built there in the meantime
-            if (!hasRoom(cell.level(), camp.center.getX(), camp.center.getZ())) return false;
+            if (cell.cave() ? !hasCaveRoom(cell.level(), camp.center) : !hasRoom(cell.level(), camp.center.getX(), camp.center.getZ())) return false;
             camp.slots = chooseMobs(cell, camp.center);
             camp.helper = camp.slots.stream().map(slot -> slot.data).filter(EncounterSpawnPlacement::isRanged).findFirst().orElse(null);
-            giveCharacter(cell.level(), camp);
+            giveCharacter(cell, camp);
         }
         for (Slot slot : camp.slots) {
             if (slot.mob != null) continue;
-            slot.mob = spawn(cell.level(), camp.center, slot.data);
+            slot.mob = spawn(cell, camp.center, slot.data);
             if (slot.mob == null) continue;
             camp.squad.add(slot.mob);
-            if (slot.trait != null) promote(cell.level(), camp, slot);
+            if (slot.trait != null) promote(cell, camp, slot);
             else if (slot.mob.getMobLevel() >= TEAMWORK_LEVEL && slot.mob.usesTactics()) strengthen(slot.mob, Attribute.MAX_HEALTH, TEAMWORK_HEALTH);
         }
         if (camp.wantsTechnique && !camp.squad.members().isEmpty()) {
@@ -293,12 +300,13 @@ public final class MobCamps {
 
     // Leaders and special attacks
 
-    private void giveCharacter(ServerLevel level, Camp camp) {
+    private void giveCharacter(Cell cell, Camp camp) {
         camp.leaderCheck = null;
         camp.squad.tactician().setLeader(null);
         camp.squad.tactician().setTechnique(null);
         if (camp.slots.size() < MIN_SIZE - 1) return;
-        int campLevel = averageLevel(factions.getRegionManager().getRegionByLocation(toLocation(level, camp.center)));
+        int campLevel = cell.cave() ? (int) camp.slots.stream().mapToInt(slot -> slot.data.getUsualLevel()).average().orElse(1)
+                : averageLevel(factions.getRegionManager().getRegionByLocation(toLocation(cell.level(), camp.center)));
         List<Slot> melee = camp.slots.stream().filter(slot -> !EncounterSpawnPlacement.isRanged(slot.data) && EncounterSpawnPlacement.isHostile(slot.data)).toList();
         boolean hasLeader = !melee.isEmpty() && campLevel >= LEADER_LEVEL && random.nextDouble() < LEADER_CHANCE;
         if (hasLeader) {
@@ -309,7 +317,7 @@ public final class MobCamps {
         camp.wantsTechnique = campLevel >= TECHNIQUE_LEVEL && random.nextDouble() < TECHNIQUE_CHANCE;
     }
 
-    private void promote(ServerLevel level, Camp camp, Slot slot) {
+    private void promote(Cell cell, Camp camp, Slot slot) {
         AetherBaseMob leader = slot.mob;
         LeaderTrait trait = slot.trait;
         camp.squad.tactician().setLeader(leader);
@@ -324,7 +332,7 @@ public final class MobCamps {
         strengthen(leader, Attribute.MOVEMENT_SPEED, trait.speed());
         camp.leaderCheck = LeaderTraits.watch(leader, trait == LeaderTrait.FLEES_ONCE, trait == LeaderTrait.CALLS_ARCHERS ? () -> {
             for (int i = 0; i < HELPERS; i++) {
-                AetherBaseMob helper = spawn(level, camp.center, camp.helper);
+                AetherBaseMob helper = spawn(cell, camp.center, camp.helper);
                 if (helper == null) continue;
                 camp.helpers.add(helper);
                 camp.squad.add(helper);
@@ -360,7 +368,8 @@ public final class MobCamps {
     // Monsters
 
     private List<Slot> chooseMobs(Cell cell, BlockPos center) {
-        Region region = factions.getRegionManager().getRegionByLocation(toLocation(cell.level(), center));
+        // Regions tell what lives on their surface
+        Region region = cell.cave() ? null : factions.getRegionManager().getRegionByLocation(toLocation(cell.level(), center));
         var biome = cell.level().getBiome(center);
         // The same camps every time, so that a place keeps its character
         Random fixed = seeded(cell);
@@ -379,7 +388,7 @@ public final class MobCamps {
         }
 
         WeightedList<NPCData> pool = region == null ? WeightedList.of() : monsters(config.getSpawnsForRegion(region.getName()));
-        if (pool.isEmpty()) pool = monsters(config.getSpawnsForBiome(biome));
+        if (pool.isEmpty() && config.isUnderground(biome) == cell.cave()) pool = monsters(config.getSpawnsForBiome(biome));
         NPCData first = pool.getRandom(cell.level().getRandom()).orElse(null);
         if (first == null) return List.of();
         if (isLoner(first)) return List.of(new Slot(first));
@@ -416,15 +425,16 @@ public final class MobCamps {
         return data.hasBossBreakbar() || data.isInstancable() || data.isInvulnerable();
     }
 
-    private AetherBaseMob spawn(ServerLevel level, BlockPos center, NPCData data) {
+    private AetherBaseMob spawn(Cell cell, BlockPos center, NPCData data) {
+        ServerLevel level = cell.level();
         AetherBaseMob mob = null;
         try {
-            mob = create(level, data, level(factions.getRegionManager().getRegionByLocation(toLocation(level, center))));
+            mob = create(level, data, cell.cave() ? -1 : level(factions.getRegionManager().getRegionByLocation(toLocation(level, center))));
             for (int attempt = 0; attempt < 12 && !mob.isRemoved(); attempt++) {
                 int x = center.getX() + random.nextInt(-CAMP_RADIUS, CAMP_RADIUS + 1);
                 int z = center.getZ() + random.nextInt(-CAMP_RADIUS, CAMP_RADIUS + 1);
-                int y = top(level, x, z);
-                if (Math.abs(y + 1 - center.getY()) > MAX_STEP || ground(level.getBlockState(new BlockPos(x, y, z))) != Ground.NATURAL) continue;
+                int y = cell.cave() ? caveFloor(level, x, center.getY(), z) : top(level, x, z);
+                if (Math.abs(y + 1 - center.getY()) > MAX_STEP || !cell.cave() && ground(level.getBlockState(new BlockPos(x, y, z))) != Ground.NATURAL) continue;
                 mob.snapTo(x + 0.5, y + 1, z + 0.5, random.nextFloat() * 360, 0);
                 if (!EncounterSpawnPlacement.fits(level, mob)) continue;
                 mob.applyRelativeHome();
@@ -461,7 +471,7 @@ public final class MobCamps {
     // Places
 
     private static Random seeded(Cell cell) {
-        return new Random(cell.x() * 341873128712L + cell.z() * 132897987541L);
+        return new Random(cell.x() * 341873128712L + cell.z() * 132897987541L + (cell.cave() ? CAVE_SEED : 0));
     }
 
     private static boolean isLoaded(Cell cell) {
@@ -471,11 +481,16 @@ public final class MobCamps {
         return cell.level().hasChunksAt(x - reach, z - reach, x + CELL + reach, z + CELL + reach);
     }
 
-    private static BlockPos findPlace(Cell cell) {
+    private BlockPos findPlace(Cell cell) {
         Random fixed = seeded(cell);
         for (int attempt = 0; attempt < PLACE_ATTEMPTS; attempt++) {
             int x = cell.x() * CELL + fixed.nextInt(CELL_MARGIN, CELL - CELL_MARGIN);
             int z = cell.z() * CELL + fixed.nextInt(CELL_MARGIN, CELL - CELL_MARGIN);
+            if (cell.cave()) {
+                BlockPos cave = findCave(cell.level(), x, z);
+                if (cave != null) return cave;
+                continue;
+            }
             if (hasRoom(cell.level(), x, z)) return new BlockPos(x, top(cell.level(), x, z) + 1, z);
         }
         return null;
@@ -507,6 +522,60 @@ public final class MobCamps {
             }
         }
         return true;
+    }
+
+    /** The highest cave of a biome that lies underground, if there is room for a camp in it. */
+    private BlockPos findCave(ServerLevel level, int x, int z) {
+        BlockPos.MutableBlockPos feet = new BlockPos.MutableBlockPos();
+        for (int y = top(level, x, z) - CAVE_DEPTH; y > level.getMinY(); y--) {
+            if (!isCaveFloor(level, x, y - 1, z)) continue;
+            feet.set(x, y, z);
+            if (config.isUnderground(level.getBiome(feet))) return hasCaveRoom(level, feet) ? feet.immutable() : null;
+        }
+        return null;
+    }
+
+    /** Whether most of the ground around it is about as high, and nobody has built there. */
+    private static boolean hasCaveRoom(ServerLevel level, BlockPos feet) {
+        if (!isCaveFloor(level, feet.getX(), feet.getY() - 1, feet.getZ())) return false;
+        int total = 0;
+        int bad = 0;
+        for (int dx = -GROUND_RADIUS; dx <= GROUND_RADIUS; dx++) {
+            for (int dz = -GROUND_RADIUS; dz <= GROUND_RADIUS; dz++) {
+                if (dx * dx + dz * dz > GROUND_RADIUS * GROUND_RADIUS) continue;
+                total++;
+                if (caveFloor(level, feet.getX() + dx, feet.getY(), feet.getZ() + dz) == Integer.MIN_VALUE) bad++;
+            }
+        }
+        return bad * 3 <= total;
+    }
+
+    /** @return the ground in that column that is closest to a height, or {@link Integer#MIN_VALUE} if there is none */
+    private static int caveFloor(ServerLevel level, int x, int feet, int z) {
+        for (int step = 0; step <= MAX_STEP; step++) {
+            if (isCaveFloor(level, x, feet - 1 - step, z)) return feet - 1 - step;
+            if (isCaveFloor(level, x, feet - 1 + step, z)) return feet - 1 + step;
+        }
+        return Integer.MIN_VALUE;
+    }
+
+    /** Whether one can stand on that block, with some room above. */
+    private static boolean isCaveFloor(ServerLevel level, int x, int y, int z) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, y, z);
+        BlockState floor = level.getBlockState(pos);
+        if (!floor.isCollisionShapeFullBlock(level, pos) || !isCaveGround(floor)) return false;
+        for (int up = 1; up <= CAVE_HEIGHT; up++) {
+            pos.setY(y + up);
+            BlockState above = level.getBlockState(pos);
+            if (!above.getFluidState().isEmpty() || !above.getCollisionShape(level, pos).isEmpty()) return false;
+        }
+        return true;
+    }
+
+    /** Caves are made of other blocks than the land above. */
+    private static boolean isCaveGround(BlockState block) {
+        return ground(block) == Ground.NATURAL || block.is(Blocks.DRIPSTONE_BLOCK) || block.is(Blocks.MUSHROOM_STEM) || block.is(Blocks.BROWN_MUSHROOM_BLOCK)
+                || block.is(Blocks.RED_MUSHROOM_BLOCK) || block.is(Blocks.VERDANT_FROGLIGHT) || block.is(Blocks.OCHRE_FROGLIGHT) || block.is(Blocks.PEARLESCENT_FROGLIGHT);
     }
 
     private static int top(ServerLevel level, int x, int z) {

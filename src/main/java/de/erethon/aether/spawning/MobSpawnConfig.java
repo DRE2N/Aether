@@ -11,6 +11,8 @@ import org.bukkit.configuration.ConfigurationSection;
 
 import java.io.File;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 
 public class MobSpawnConfig {
 
@@ -20,6 +22,8 @@ public class MobSpawnConfig {
     private final HashMap<String, WeightedList<String>> regionSpawns = new HashMap<>();
     private final HashMap<String, Double> biomeSpawnChances = new HashMap<>();
     private final HashMap<String, Double> regionSpawnChances = new HashMap<>();
+    /** Biomes whose monsters live in caves. */
+    private final Set<String> undergroundBiomes = new HashSet<>();
 
     public MobSpawnConfig() {
         File file = new File(plugin.getDataFolder(), "mob-spawns.yml");
@@ -36,11 +40,20 @@ public class MobSpawnConfig {
     }
 
     public WeightedList<String> getSpawnsForBiome(Holder<Biome> biomeHolder) {
-        String biomeName = biomeHolder.unwrapKey()
-                .map(ResourceKey::identifier)
-                .map(Object::toString)
-                .orElse("minecraft:plains"); // Fallback for safety
-        return biomeSpawns.getOrDefault(biomeName, WeightedList.of());
+        return biomeSpawns.getOrDefault(name(biomeHolder), WeightedList.of());
+    }
+
+    private static String name(Holder<Biome> biome) {
+        return biome.unwrapKey().map(ResourceKey::identifier).map(Object::toString).orElse("minecraft:plains"); // Fallback for safety
+    }
+
+    /** Whether the camps of a biome are in its caves and not on the surface. */
+    public boolean isUnderground(Holder<Biome> biome) {
+        return hasUnderground() && undergroundBiomes.contains(name(biome));
+    }
+
+    public boolean hasUnderground() {
+        return !undergroundBiomes.isEmpty();
     }
 
     public WeightedList<String> getSpawnsForRegion(String regionName) {
@@ -48,11 +61,7 @@ public class MobSpawnConfig {
     }
 
     public double getBiomeSpawnChance(Holder<Biome> biomeHolder) {
-        String biomeName = biomeHolder.unwrapKey()
-                .map(ResourceKey::identifier)
-                .map(Object::toString)
-                .orElse("minecraft:plains");
-        return biomeSpawnChances.getOrDefault(biomeName, 1.0);
+        return biomeSpawnChances.getOrDefault(name(biomeHolder), 1.0);
     }
 
     public double getRegionSpawnChance(String regionName) {
@@ -64,6 +73,7 @@ public class MobSpawnConfig {
         regionSpawns.clear();
         biomeSpawnChances.clear();
         regionSpawnChances.clear();
+        undergroundBiomes.clear();
 
         File file = new File(plugin.getDataFolder(), "mob-spawns.yml");
         if (!file.exists()) {
@@ -87,6 +97,7 @@ public class MobSpawnConfig {
                     // Load spawn chance
                     double spawnChance = biomeSection.getDouble("spawnChance", 1.0);
                     biomeSpawnChances.put(biomeName, spawnChance);
+                    if (biomeSection.getBoolean("underground")) undergroundBiomes.add(biomeName);
 
                     // Load mobs
                     WeightedList.Builder<String> builder = WeightedList.builder();
