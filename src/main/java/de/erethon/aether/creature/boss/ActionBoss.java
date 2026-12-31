@@ -488,6 +488,11 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         getBukkitEntity().getWorld().playSound(Sound.sound(sound, Sound.Source.HOSTILE, volume, pitch), getX(), getY() + 1.5, getZ());
     }
 
+    /** A sound that all of them hear equally well, wherever they stand. */
+    protected static void play(@NotNull Collection<Player> listeners, @NotNull Key sound, float volume, float pitch) {
+        for (Player player : listeners) player.playSound(Sound.sound(sound, Sound.Source.HOSTILE, volume, pitch), Sound.Emitter.self());
+    }
+
     protected final Vector facing() {
         double yaw = Math.toRadians(getYRot());
         return new Vector(-Math.sin(yaw), 0, Math.cos(yaw));

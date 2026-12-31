@@ -52,6 +52,9 @@ public class AlgatusBoss extends ActionBoss {
     private static final Key CHANGE_SOUND = Key.key("block.respawn_anchor.deplete");
     private static final Key SCREAM_SOUND = Key.key("entity.warden.roar");
     private static final Key FLOOR_SOUND = Key.key("item.firecharge.use");
+    private static final Key IGNITE_SOUND = Key.key("entity.generic.explode");
+    private static final Key BURN_SOUND = Key.key("block.fire.ambient");
+    private static final Key QUENCH_SOUND = Key.key("block.fire.extinguish");
     private static final Key RAIN_SOUND = Key.key("entity.blaze.shoot");
     private static final Key BOND_SOUND = Key.key("block.respawn_anchor.charge");
 
@@ -93,6 +96,8 @@ public class AlgatusBoss extends ActionBoss {
     private static final int FIRST_FLOOR = 240;
     private static final double FLOOR_DAMAGE = 0.7;
     private static final double BURN_DAMAGE = 0.08;
+    private static final int EMBERS_GAP = 10;
+    private static final int EMBERS = 60;
     private static final double SLAB_GLOW = 2;
     private static final int RAIN_PERIOD = 360;
     private static final double RAIN_RADIUS = 1.8;
@@ -339,7 +344,8 @@ public class AlgatusBoss extends ActionBoss {
         if (frame == DISCHARGE_FROM) {
             discharging = true;
             sound(CHARGE_SOUND, 3, 0.5f);
-            ground.pool(getBukkitLivingEntity(), Blasts.Area.circle(middle, DISCHARGE_RADIUS), TelegraphStyle.SHADOW, WAVE_AT - DISCHARGE_FROM, inside -> { });
+            // As far as the wave at the end reaches, not only as far as it hurts until then.
+            ground.pool(getBukkitLivingEntity(), Blasts.Area.circle(middle, WAVE_RADIUS), TelegraphStyle.SHADOW, WAVE_AT - DISCHARGE_FROM, inside -> { });
         }
         if (!discharging) return;
         if (frame <= DISCHARGE_UNTIL && (frame - DISCHARGE_FROM) % DISCHARGE_GAP == 0) {
@@ -436,14 +442,31 @@ public class AlgatusBoss extends ActionBoss {
         }
         if (!flooring) return;
         if (frame == FLOOR_BURNS) {
-            sound(FLOOR_SOUND, 4, 0.5f);
+            play(players, FLOOR_SOUND, 1.4f, 0.5f);
+            play(players, IGNITE_SOUND, 0.9f, 0.7f);
+            Telegraph.circle(home, ARENA).by(getBukkitLivingEntity()).aura().style(TelegraphStyle.PYRE).volume(TelegraphVolume.WAVE).strike(12).show();
             for (Player player : players) if (isOnFloor(player)) enchant(player, FLOOR_DAMAGE);
             ground.burn(getBukkitLivingEntity(), Blasts.Area.circle(home, ARENA), FLOOR_UNTIL - FLOOR_BURNS,
                     hit -> hit.stream().filter(this::isOnFloor).forEach(player -> enchant(player, BURN_DAMAGE)));
         }
+        if (frame >= FLOOR_BURNS && frame < FLOOR_UNTIL && (frame - FLOOR_BURNS) % EMBERS_GAP == 0) {
+            play(players, BURN_SOUND, 1.4f, 0.8f);
+            embers(home);
+        }
         if (frame == FLOOR_UNTIL) {
+            play(players, QUENCH_SOUND, 0.8f, 0.7f);
             flooring = false;
             closeMarks(floorMarks);
+        }
+    }
+
+    /** Sparks and flames that leap out of the whole floor, also for those without the resource pack. */
+    private static void embers(Location home) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        for (int i = 0; i < EMBERS; i++) {
+            Location place = at(home, random.nextDouble(360), ARENA * Math.sqrt(random.nextDouble())).add(0, 0.15, 0);
+            place.getWorld().spawnParticle(Particle.FLAME, place, 3, 0.3, 0.2, 0.3, 0.03);
+            if (i % 3 == 0) place.getWorld().spawnParticle(Particle.LAVA, place, 1);
         }
     }
 
@@ -476,9 +499,10 @@ public class AlgatusBoss extends ActionBoss {
         boolean casting = isAttacking();
         if (discharging) {
             omen.show(Component.translatable("aether.crypt.discharge"), OmenBar.Mood.DEADLY, (double) (WAVE_AT - frame) / (WAVE_AT - DISCHARGE_FROM));
-        } else if (flooring && frame < FLOOR_BURNS) {
-            double share = (double) (FLOOR_BURNS - frame) / FLOOR_BURNS;
-            omen.show(Component.translatable("aether.crypt.floor"), OmenBar.Mood.DEADLY, share);
+        } else if (flooring) {
+            boolean burning = frame >= FLOOR_BURNS;
+            double share = burning ? (double) (FLOOR_UNTIL - frame) / (FLOOR_UNTIL - FLOOR_BURNS) : (double) (FLOOR_BURNS - frame) / FLOOR_BURNS;
+            omen.show(Component.translatable(burning ? "aether.crypt.floor.burning" : "aether.crypt.floor"), OmenBar.Mood.DEADLY, share);
             for (Player player : players) if (!isOnFloor(player)) omen.tell(player, Component.translatable("aether.crypt.floor.safe"), OmenBar.Mood.DONE, share);
         } else if (bound != null && bond.isWarning()) {
             omen.show(Component.translatable("aether.crypt.bond.soon", bound.name()), OmenBar.Mood.DANGER, bond.share());

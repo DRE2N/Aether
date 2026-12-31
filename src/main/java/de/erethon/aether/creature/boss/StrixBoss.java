@@ -6,7 +6,6 @@ import de.erethon.aether.creature.NPCData;
 import de.erethon.hecate.ui.BossHealthBar;
 import de.erethon.hecate.ui.OmenBar;
 import net.kyori.adventure.key.Key;
-import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -192,7 +191,7 @@ public class StrixBoss extends ActionBoss {
 
     /** A sound that everybody hears equally well, wherever they stand. */
     final void play(@NotNull Key sound, float volume, float pitch) {
-        for (Player player : players) player.playSound(Sound.sound(sound, Sound.Source.HOSTILE, volume, pitch), Sound.Emitter.self());
+        play(players, sound, volume, pitch);
     }
 
     final void screech() {
