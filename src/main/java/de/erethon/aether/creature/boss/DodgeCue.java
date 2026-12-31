@@ -24,7 +24,7 @@ final class DodgeCue {
     private static final int CLOSED = 6;
     private static final double WIDE = 5.5;
     private static final double TIGHT = 0.9;
-    private static final Color LIGHT = Color.fromRGB(0x5CF2FF);
+    static final Color LIGHT = Color.fromRGB(0x5CF2FF);
     private static final Key NOTE = Key.key("block.note_block.bell");
 
     private final Player player;
@@ -33,11 +33,16 @@ final class DodgeCue {
 
     /** @param left ticks until the blow */
     DodgeCue(@NotNull LivingEntity boss, @NotNull Player player, int left) {
+        this(boss, player, left, left);
+    }
+
+    /** @param lasting ticks until it is gone at the latest, for a blow whose time can still change, see {@link #retime} */
+    DodgeCue(@NotNull LivingEntity boss, @NotNull Player player, int left, int lasting) {
         this.player = player;
         this.left = left;
         // Nobody else sees it, or they would roll as well.
         ring = Telegraph.circle(player.getLocation(), radius(left)).by(boss).aura().alliesOnly().style(TelegraphStyle.SCOPE).color(LIGHT)
-                .follow(player).lasting(Math.max(1, left)).show();
+                .follow(player).lasting(Math.max(1, lasting)).show();
         beat();
     }
 
@@ -57,8 +62,24 @@ final class DodgeCue {
         return left <= 0;
     }
 
+    /** The blow comes at another time than it looked like, for example because the player runs away from it. It replaces {@link #tick}. */
+    void retime(int left) {
+        int next = Math.ceilDiv(left, BEAT) * BEAT;
+        boolean passes = left > 0 && next < this.left;
+        this.left = left;
+        if (passes) note();
+        ring.radius(radius(left));
+    }
+
+    int left() {
+        return left;
+    }
+
     private void beat() {
-        if (left % BEAT != 0 || left > TICKS) return;
+        if (left % BEAT == 0 && left <= TICKS) note();
+    }
+
+    private void note() {
         player.playSound(Sound.sound(NOTE, Sound.Source.HOSTILE, 1.4f, isNow(left) ? 2 : 1), Sound.Emitter.self());
     }
 

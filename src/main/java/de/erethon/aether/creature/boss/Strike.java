@@ -5,14 +5,15 @@ package de.erethon.aether.creature.boss;
  *
  * @param tick   frame of the animation
  * @param reach  how far it reaches from the middle of the boss, in blocks
- * @param size   opening in degrees for a sweep to the front or behind, width in blocks for a line, unused for a circle
+ * @param size   opening in degrees for a sweep to the front or behind, width in blocks for a line, radius of the safe middle
+ *               for a ring, unused for a circle
  * @param ahead  how far in front of the boss the area begins, for circles their middle
  * @param damage share of the health of whoever it hits
  * @param push   speed at which it throws them away
  */
 public record Strike(int tick, Shape shape, double reach, double size, double ahead, double damage, double push) {
 
-    public enum Shape { SWEEP, BEHIND, LINE, CIRCLE }
+    public enum Shape { SWEEP, BEHIND, LINE, CIRCLE, RING }
 
     private static final double PLAYER_RADIUS = 0.3;
 
@@ -33,6 +34,11 @@ public record Strike(int tick, Shape shape, double reach, double size, double ah
         return new Strike(tick, Shape.CIRCLE, radius, 0, ahead, damage, 0.6);
     }
 
+    /** Around the boss, but whoever stands closer to it than the inner radius is safe. */
+    public static Strike ring(int tick, double inner, double outer, double damage) {
+        return new Strike(tick, Shape.RING, outer, inner, 0, damage, 0.4);
+    }
+
     /**
      * @param forward how far somebody stands in front of the boss, negative behind it
      * @param aside   how far they stand to one side of that line
@@ -43,6 +49,7 @@ public record Strike(int tick, Shape shape, double reach, double size, double ah
             case BEHIND -> sweeps(-forward, aside);
             case LINE -> forward >= ahead - PLAYER_RADIUS && forward <= reach + PLAYER_RADIUS && Math.abs(aside) <= size / 2 + PLAYER_RADIUS;
             case CIRCLE -> Math.hypot(forward - ahead, aside) <= reach + PLAYER_RADIUS;
+            case RING -> Math.hypot(forward, aside) > size && Math.hypot(forward, aside) <= reach + PLAYER_RADIUS;
         };
     }
 

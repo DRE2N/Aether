@@ -27,6 +27,28 @@ class BossMoveTest {
     }
 
     @Test
+    void everyKnockdownTakesMoreThanTheOneBefore() {
+        Posture posture = new Posture();
+        for (double expected : new double[]{1.6, 2.4, 3.6, 4.8, 4.8}) {
+            assertEquals(expected, posture.resistance(), 1e-9);
+            posture.broken();
+        }
+        posture.reset();
+        assertEquals(1.6, posture.resistance(), 1e-9);
+    }
+
+    @Test
+    void aRingSparesWhoeverStandsInside() {
+        Strike ring = Strike.ring(30, 2, 6, 0.5);
+        assertFalse(ring.hits(1, 1));
+        assertTrue(ring.hits(0, -4));
+        assertFalse(ring.hits(5, 5));
+        BossMove spin = BossMove.of("spin", 70, 0, 6, 0, Strike.circle(24, 5, 0, 0.3), Strike.ring(44, 5, 10, 0.3));
+        // Its mark comes when the first blow has landed, so that nobody reads both at once.
+        assertEquals(24, BlowMarks.appears(spin, spin.strikes().getLast()));
+    }
+
+    @Test
     void walksWhenNothingReaches() {
         assertEquals(Map.of("none", 2000), count(new MoveChooser.Situation(14, false, 0, false, false)));
         assertEquals(Map.of("thrust", 2000), count(new MoveChooser.Situation(9, false, 0, true, false)));
@@ -77,5 +99,14 @@ class BossMoveTest {
         Strike circle = Strike.circle(0, 3, 5, 1);
         assertTrue(circle.hits(7, 1));
         assertFalse(circle.hits(0, 0));
+    }
+
+    @Test
+    void controlSkillsBreakItAndStopItsScenes() {
+        assertEquals(300, Posture.controlToBreak(1), 1e-9);
+        assertEquals(450, Posture.controlToBreak(2), 1e-9);
+        assertEquals(150, Posture.controlToStop(1, false), 1e-9);
+        // Three skills of 30 points from two players fill 80 percent of the bar of a scene, so the fourth stops it.
+        assertEquals(0.8, 3 * 30 / Posture.controlToStop(2, true), 1e-9);
     }
 }

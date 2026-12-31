@@ -82,7 +82,7 @@ final class BlowMarks {
             }
             // The mark already lies where a dash ends.
             if (move.dash() != null && frame > move.dash().from()) continue;
-            if (strike.shape() != Strike.Shape.CIRCLE) mark.face(strike.shape() == Strike.Shape.BEHIND ? facing.clone().multiply(-1) : facing);
+            if (strike.shape() != Strike.Shape.CIRCLE && strike.shape() != Strike.Shape.RING) mark.face(strike.shape() == Strike.Shape.BEHIND ? facing.clone().multiply(-1) : facing);
             mark.move(middle(strike, way(move, strike, frame), feet, facing, size));
         }
     }
@@ -102,12 +102,13 @@ final class BlowMarks {
             // Whoever stands in its way is run over.
             case LINE -> Telegraph.lane(feet, facing, reach + way * size, strike.size() * size);
             case CIRCLE -> Telegraph.circle(middle, reach);
+            case RING -> Telegraph.circle(middle, reach).inner(strike.size() * size);
         };
     }
 
     private static Location middle(Strike strike, double way, Location feet, Vector facing, double size) {
         double ahead = switch (strike.shape()) {
-            case SWEEP, BEHIND -> way;
+            case SWEEP, BEHIND, RING -> way;
             case LINE -> (strike.reach() + way) / 2;
             case CIRCLE -> strike.ahead() + way;
         };

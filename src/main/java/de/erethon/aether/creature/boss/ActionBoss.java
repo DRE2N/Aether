@@ -68,15 +68,6 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private static final int GIVE_UP_TICKS = 200;
     /** Ticks before a blow at which its sound begins. */
     private static final int SWING_AHEAD = 3;
-    /** Points of control skills that break it without any damage, if one player fights it. Skills have 5 to 60. */
-    private static final double BREAKING_CONTROL = 300;
-    /** The same for a scene that can be stopped. There is less time for it. */
-    private static final double STOPPING_CONTROL = 150;
-    /** Every further player makes both higher by this share, as they bring their own skills. */
-    private static final double CONTROL_PER_PLAYER = 0.5;
-    /** After every break the next one takes so much more, until the next part of the fight. */
-    private static final double TOUGHER = 1.3;
-    private static final double TOUGHEST = 2.5;
     /** Hits after its own attack count for more. */
     private static final double OPENING_FACTOR = 1.6;
     private static final int POSTURE_HOLDS_TICKS = 60;
@@ -87,6 +78,8 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private static final double JUST_BELOW = 0.9999;
     /** A wall this close leaves it no way out. */
     private static final double WALL = 2.2;
+    /** A move that follows another one can begin that much farther away than it usually would. */
+    private static final double CHAIN_SLACK = 2;
     private static final double HURRY = 1.6;
     private static final int LOOK_TICKS = 10;
     private static final double LOOK_MARGIN = 48;
@@ -104,7 +97,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     protected double sight = 32;
     private List<Player> nearHome = List.of();
     private int lookAgainAt;
-    /** Share of its health that breaks its posture if it all comes at once. */
+    /** Share of its health that breaks its posture if it all comes at once, before {@link Posture} makes that harder. */
     protected double postureShare = 0.09;
     /** How likely it goes on with another move where one may follow. */
     protected double chainChance = 0.5;
@@ -132,7 +125,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private int sinceHit;
     private int scene;
     private int steady;
-    private double toughness = 1;
+    private final Posture posture = new Posture();
     /** Share of its health that stops what it is doing in a scene, or 0 if nothing can. */
     private double stopShare;
     private double stopped;
@@ -190,6 +183,24 @@ public abstract class ActionBoss extends AbstractAetherBoss {
      */
     protected @Nullable String nextMove(double distance) {
         return null;
+    }
+
+    /**
+     * What it goes on with, asked in the frame from which on something can follow, see {@link BossMove#then}.
+     *
+     * @param distance to its target, as if the model had its normal size
+     * @return one of the moves of its form, or null to pause first
+     */
+    protected @Nullable String nextInChain(@NotNull BossMove move, double distance) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        if (move.next().isEmpty() || random.nextDouble() >= chainChance) return null;
+        BossMove next = form.move(move.next().get(random.nextInt(move.next().size())));
+        return next.isIn(getCurrentPhase()) && distance <= next.far() + CHAIN_SLACK ? next.animation() : null;
+    }
+
+    /** What a blow really takes, for a boss that does not always strike equally hard. Both are shares of the health of a player. */
+    protected double strength(double share) {
+        return share;
     }
 
     /** Everybody is gone and it is about to start again. */
@@ -420,7 +431,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         var health = player.getAttribute(Attribute.MAX_HEALTH);
         if (health == null) return false;
         double before = player.getHealth();
-        player.damage(health.getValue() * share * damageFactor, getBukkitLivingEntity(), type);
+        player.damage(health.getValue() * strength(share) * damageFactor, getBukkitLivingEntity(), type);
         return player.getHealth() < before;
     }
 
@@ -495,7 +506,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     /** It can be broken as easily as at first. Overriding it has to call this. */
     @Override
     protected void onPhaseStart(int phase) {
-        toughness = 1;
+        posture.reset();
     }
 
     // -- For whoever runs the fight
@@ -524,12 +535,12 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     public final boolean onControl(double pressure) {
         if (isBreakbarBroken() || isDeadOrDying()) return false;
         if (stopShare > 0) {
-            stop(pressure / (STOPPING_CONTROL * controlFactor()));
+            stop(pressure / Posture.controlToStop(fighters().size(), hostedPlayers != null));
             return true;
         }
         if (scene > 0 || steady > 0 || !canBeBroken()) return false;
         sinceHit = 0;
-        damageBreakbar(100 * pressure / (BREAKING_CONTROL * controlFactor()));
+        damageBreakbar(100 * pressure / Posture.controlToBreak(fighters().size()));
         return true;
     }
 
@@ -551,10 +562,6 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     /** Whether its posture can be worn down at all right now. */
     protected boolean canBeBroken() {
         return true;
-    }
-
-    private double controlFactor() {
-        return 1 + CONTROL_PER_PLAYER * Math.max(0, fighters().size() - 1);
     }
 
     // -- The fight
@@ -715,9 +722,9 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         }
         // A blow can begin another scene or change the body.
         if (move != current) return;
-        if (frame == current.chainFrom() && !current.next().isEmpty() && hasPrey && ThreadLocalRandom.current().nextDouble() < chainChance) {
-            BossMove next = form.move(current.next().get(ThreadLocalRandom.current().nextInt(current.next().size())));
-            if (next.isIn(getCurrentPhase()) && distance(prey) <= next.far() + 2) {
+        if (frame == current.chainFrom() && hasPrey) {
+            String next = nextInChain(current, distance(prey));
+            if (next != null) {
                 begin(next, 3);
                 return;
             }
@@ -831,12 +838,12 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     @Override
     protected void onBreakbarRecovered() {
         steady = steadyTicks;
-        toughness = Math.min(TOUGHEST, toughness * TOUGHER);
+        posture.broken();
     }
 
     @Override
     public void damageBreakbar(double amount) {
-        if (steady == 0) super.damageBreakbar(amount / toughness);
+        if (steady == 0) super.damageBreakbar(amount / posture.resistance());
     }
 
     /** The bar is gone while it cannot be broken. */
@@ -876,7 +883,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         echoes.clear();
         omen.hide();
         closeThreads();
-        toughness = 1;
+        posture.reset();
         endMove();
         endScene();
         steady = 0;
