@@ -387,7 +387,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         if (data.isInstancable() || instanceScope != null) {
             getBukkitLivingEntity().setVisibleByDefault(false);
         }
-        if (level.addFreshEntity(this)) CombatPerception.observe(this);
+        if (level.addFreshEntity(this, spawnReason == null ? CreatureSpawnEvent.SpawnReason.DEFAULT : spawnReason)) CombatPerception.observe(this);
         QxlInstanceScope.syncVisibility(this);
     }
 

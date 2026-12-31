@@ -429,8 +429,9 @@ public final class MobCamps {
                 if (!EncounterSpawnPlacement.fits(level, mob)) continue;
                 mob.applyRelativeHome();
                 if (!mob.hasHome()) mob.setHomeTo(center, HOME_RADIUS);
-                if (!level.addFreshEntity(mob, CreatureSpawnEvent.SpawnReason.NATURAL)) break;
-                QxlInstanceScope.syncVisibility(mob);
+                // Mobs with a model only show it this way.
+                mob.addToWorld();
+                if (!mob.getBukkitEntity().isValid()) break;
                 return mob;
             }
         } catch (ReflectiveOperationException e) {
