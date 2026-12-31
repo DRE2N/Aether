@@ -16,7 +16,7 @@ class StrixSettingsTest {
                 new StrixSettings.Penalties(true, true, true), new StrixSettings.Finale(1.5, 700, 800, 900, 200, 600));
         assertEquals(usual, StrixSettings.of(null));
         assertEquals(usual, StrixSettings.of(new YamlConfiguration()));
-        assertEquals(List.of(), StrixSettings.validate(new YamlConfiguration()));
+        assertEquals(List.of(), StrixSettings.SETTINGS.validate(new YamlConfiguration()));
     }
 
     @Test
@@ -26,7 +26,7 @@ class StrixSettingsTest {
         mob.set("boss.gaze.everySeconds", 12.5);
         mob.set("boss.dictation.neededTimePercent", 45);
         mob.set("boss.penalties.chains", false);
-        assertEquals(List.of(), StrixSettings.validate(mob));
+        assertEquals(List.of(), StrixSettings.SETTINGS.validate(mob));
         StrixSettings settings = StrixSettings.of(mob);
         assertEquals(3, settings.trials().toPass());
         assertEquals(250, settings.gaze().everyTicks());
@@ -56,7 +56,7 @@ class StrixSettingsTest {
         mob.set("boss.scales.neededTimePercent", "short");
         mob.set("boss.penalties.ink", "maybe");
         assertEquals(List.of("boss.trials.roundsToPass must be a whole number.", "boss.scales.neededTimePercent must be a number.",
-                "boss.gaze.angle must be between 10 and 120.", "boss.penalties.ink must be true or false."), StrixSettings.validate(mob));
+                "boss.gaze.angle must be between 10 and 120.", "boss.penalties.ink must be true or false."), StrixSettings.SETTINGS.validate(mob));
         assertEquals(120, StrixSettings.of(mob).gaze().angle());
         assertEquals(0.6, StrixSettings.of(mob).scales().needed());
     }

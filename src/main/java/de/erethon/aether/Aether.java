@@ -6,12 +6,22 @@ import net.kyori.adventure.key.Key;
 import net.kyori.adventure.translation.GlobalTranslator;
 import net.kyori.adventure.translation.TranslationStore;
 import de.erethon.aether.commands.CommandCache;
+import de.erethon.aether.combat.BroodSettings;
+import de.erethon.aether.combat.CryptSettings;
+import de.erethon.aether.combat.GildedSettings;
 import de.erethon.aether.combat.MobAttributeCurve;
 import de.erethon.aether.combat.MobRanks;
+import de.erethon.aether.combat.MobSettingsRegistry;
+import de.erethon.aether.combat.StrixSettings;
 import de.erethon.aether.creature.ActiveCreatureManager;
 import de.erethon.aether.creature.CreatureManager;
 import de.erethon.aether.creature.MineSkinFetcher;
 import de.erethon.aether.creature.SkinCache;
+import de.erethon.aether.creature.boss.AlgatusBoss;
+import de.erethon.aether.creature.boss.BroodmotherBoss;
+import de.erethon.aether.creature.boss.GildedBoss;
+import de.erethon.aether.creature.boss.StrixBoss;
+import de.erethon.aether.creature.boss.ZamuelBoss;
 import de.erethon.aether.listener.EntityListener;
 import de.erethon.aether.listener.PlayerListener;
 import de.erethon.aether.qxl.actions.HideMobAction;
@@ -172,6 +182,7 @@ public final class Aether extends EPlugin implements Listener {
                 e.printStackTrace();
             }
         }
+        registerMobSettings();
         loadMobAttributeCurves();
         creatureManager = new CreatureManager();
         activeCreatureManager = new ActiveCreatureManager();
@@ -226,6 +237,14 @@ public final class Aether extends EPlugin implements Listener {
         }
     }
 
+    /** What can be set for single mobs. Hermes shows the fields of everything that is registered here. */
+    private void registerMobSettings() {
+        MobSettingsRegistry.register(BroodmotherBoss.class, BroodSettings.SETTINGS);
+        MobSettingsRegistry.register(GildedBoss.class, GildedSettings.SETTINGS);
+        MobSettingsRegistry.register(ZamuelBoss.class, CryptSettings.ZAMUEL);
+        MobSettingsRegistry.register(AlgatusBoss.class, CryptSettings.ALGATUS);
+        MobSettingsRegistry.register(StrixBoss.class, StrixSettings.SETTINGS);
+    }
 
     private void loadTranslations() {
         translations = TranslationStore.messageFormat(Key.key("aether", "messages"));

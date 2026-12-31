@@ -753,7 +753,25 @@ boss:
 turns with the boss while it aims and stays where it is once the boss has
 committed. Other mobs ignore this setting. Hermes has it on the Boss page.
 
-The Gilded (`class: de.erethon.aether.creature.boss.GildedBoss`) also reads this.
+Some classes have settings of their own. They are described once, in the
+`MobSettings` of the class, with a label, a description, limits and the default.
+`Aether#registerMobSettings` registers them for the class:
+
+```java
+public static final MobSettings SETTINGS = MobSettings.builder()
+        .group("Skulls on the ground")
+        .number("boss.skulls.seconds", "Skulls kill after (seconds)", 4, 1, 20, 0.1, "How long players have to leave the skulls on the ground.")
+        .build();
+
+MobSettingsRegistry.register(GildedBoss.class, GildedSettings.SETTINGS);
+```
+
+There are `number`, `whole`, `toggle` and `choice`, and any path in the file of the
+mob works. The class reads them with `SETTINGS.ticks(mob, path)` and the like. Hermes
+shows the registered fields on the Special page of every mob with that class and
+checks them before publishing. It needs no change for a new field.
+
+The Gilded (`class: de.erethon.aether.creature.boss.GildedBoss`) reads this.
 The value here is the default:
 
 ```yaml

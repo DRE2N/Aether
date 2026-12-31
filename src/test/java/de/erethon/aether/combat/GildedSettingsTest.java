@@ -16,7 +16,7 @@ class GildedSettingsTest {
         assertEquals(80, GildedSettings.of(mob).skullTicks());
         mob.set("boss.skulls.seconds", 2.8);
         assertEquals(56, GildedSettings.of(mob).skullTicks());
-        assertEquals(List.of(), GildedSettings.validate(mob));
+        assertEquals(List.of(), GildedSettings.SETTINGS.validate(mob));
     }
 
     @Test
@@ -24,8 +24,8 @@ class GildedSettingsTest {
         YamlConfiguration mob = new YamlConfiguration();
         mob.set("boss.skulls.seconds", 0);
         assertEquals(20, GildedSettings.of(mob).skullTicks());
-        assertEquals(List.of("boss.skulls.seconds must be between 1 and 20."), GildedSettings.validate(mob));
+        assertEquals(List.of("boss.skulls.seconds must be between 1 and 20."), GildedSettings.SETTINGS.validate(mob));
         mob.set("boss.skulls.seconds", "soon");
-        assertEquals(List.of("boss.skulls.seconds must be a number."), GildedSettings.validate(mob));
+        assertEquals(List.of("boss.skulls.seconds must be a number."), GildedSettings.SETTINGS.validate(mob));
     }
 }

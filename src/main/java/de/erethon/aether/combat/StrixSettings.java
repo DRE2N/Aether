@@ -2,14 +2,9 @@ package de.erethon.aether.combat;
 
 import org.bukkit.configuration.ConfigurationSection;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-
 /**
- * The trials, the gaze and the penalties of Strix: everything below boss of a mob, shared with Hermes. A trial that needs
- * a value of its own gets a line in {@link #RANGES} and a component in its record.
+ * The trials, the gaze and the penalties of Strix: everything below boss of a mob. A trial that needs a value of
+ * its own gets a line in {@link #SETTINGS} and a component in its record.
  */
 public record StrixSettings(Trials trials, Dictation dictation, Scales scales, Games games, Gaze gaze, Guardians guardians, Penalties penalties, Finale finale) {
 
@@ -90,89 +85,87 @@ public record StrixSettings(Trials trials, Dictation dictation, Scales scales, G
         }
     }
 
-    private record Range(double usual, double min, double max, boolean whole) {
-    }
-
-    private static final Map<String, Range> RANGES = new LinkedHashMap<>();
-    /** Everything that is on unless somebody turns it off. */
-    private static final List<String> SWITCHES = List.of("boss.penalties.ink", "boss.penalties.chains", "boss.penalties.gladiators");
-
-    static {
-        RANGES.put("boss.trials.roundDamagePercent", new Range(5, 0, 11, false));
-        RANGES.put("boss.trials.roundsToPass", new Range(2, 1, 3, true));
-        RANGES.put("boss.trials.failDamagePercent", new Range(40, 0, 95, false));
-        RANGES.put("boss.dictation.neededTimePercent", new Range(60, 20, 95, false));
-        RANGES.put("boss.dictation.splashDamagePercent", new Range(30, 0, 95, false));
-        RANGES.put("boss.dictation.dropDamagePercent", new Range(30, 0, 95, false));
-        RANGES.put("boss.scales.neededTimePercent", new Range(60, 20, 95, false));
-        RANGES.put("boss.games.seconds", new Range(100, 10, 300, false));
-        RANGES.put("boss.games.damagePercent", new Range(15, 0, 33, false));
-        RANGES.put("boss.games.healthPerPlayerPercent", new Range(20, 0, 300, false));
-        RANGES.put("boss.gaze.everySeconds", new Range(25, 8, 120, false));
-        RANGES.put("boss.gaze.angle", new Range(55, 10, 120, false));
-        RANGES.put("boss.gaze.porcelainSeconds", new Range(3, 0.5, 5, false));
-        RANGES.put("boss.gaze.porcelainDamagePercent", new Range(50, 0, 300, false));
-        RANGES.put("boss.gaze.damagePercent", new Range(30, 0, 95, false));
-        RANGES.put("boss.guardians.bailiffHealthPercent", new Range(35, 0.1, 200, false));
-        RANGES.put("boss.guardians.figurineHealthPercent", new Range(25, 0.1, 200, false));
-        RANGES.put("boss.guardians.gladiatorHealthPercent", new Range(16, 0.1, 200, false));
-        RANGES.put("boss.guardians.gladiatorDamagePercent", new Range(150, 10, 400, false));
-        RANGES.put("boss.finale.damagePercent", new Range(150, 10, 400, false));
-        RANGES.put("boss.finale.rainEverySeconds", new Range(35, 12, 300, false));
-        RANGES.put("boss.finale.beamEverySeconds", new Range(40, 12, 300, false));
-        RANGES.put("boss.finale.nightEverySeconds", new Range(45, 15, 300, false));
-        RANGES.put("boss.finale.nightSeconds", new Range(10, 2, 60, false));
-        RANGES.put("boss.finale.verdictEverySeconds", new Range(30, 10, 300, false));
-    }
+    public static final MobSettings SETTINGS = MobSettings.builder()
+            .group("Trials in the library and the court")
+            .number("boss.trials.roundDamagePercent", "A solved round costs her (%)", 5, 0, 11, 1,
+                    "Share of the health of Strix.")
+            .whole("boss.trials.roundsToPass", "Rounds to pass a trial", 2, 1, 3,
+                    "Out of three. A passed trial takes one of her attacks in the finale away.")
+            .number("boss.trials.failDamagePercent", "A lost round costs the players (%)", 40, 0, 95, 5,
+                    "Share of the health of each player it hits. In the library a wave hits everybody, in the court her verdict hits everybody.")
+            .group("Library: the Dictation")
+            .number("boss.dictation.neededTimePercent", "Time a perfect group needs (%)", 60, 20, 95, 5,
+                    "How much of a round is over when a group is done that makes no mistake and never hesitates. The way to the desks decides how long that is. Lower it to give everybody more time.")
+            .number("boss.dictation.splashDamagePercent", "Damage at a wrong desk (%)", 30, 0, 95, 5,
+                    "Share of the health of each player who stands there when the ink splashes.")
+            .number("boss.dictation.dropDamagePercent", "Damage of a drop of ink (%)", 30, 0, 95, 5,
+                    "Share of the health of each player it hits. Drops fall from the second round on.")
+            .group("Court: the Scales")
+            .number("boss.scales.neededTimePercent", "Time to carry the weights (%)", 60, 20, 95, 5,
+                    "How much of a round is over when a group is done that knows the solution and never hesitates. The riddle and the way to the weights decide how long that is. Lower it to give everybody more time.")
+            .group("Arena: the Games")
+            .number("boss.games.seconds", "Time for all duels (seconds)", 100, 10, 300, 5,
+                    "The trial is passed if every gladiator is broken by then.")
+            .number("boss.games.damagePercent", "All won duels cost her (%)", 15, 0, 33, 1,
+                    "Share of the health of Strix. Each won duel costs her an equal part of it.")
+            .number("boss.games.healthPerPlayerPercent", "Her extra health per further player (%)", 20, 0, 300, 5,
+                    "Use the same value as for the guardians of her dungeon. It does not change her health, it only keeps duels equally long in every group.")
+            .group("Her gaze")
+            .number("boss.gaze.everySeconds", "Gazes every (seconds)", 25, 8, 120, 1,
+                    "Only in the finale. Before that she gazes at fixed moments.")
+            .number("boss.gaze.angle", "Catches players who look closer than (degrees)", 55, 10, 120, 5,
+                    "Measured from her head. The larger it is, the further players have to turn away.")
+            .number("boss.gaze.porcelainSeconds", "Players are porcelain for (seconds)", 3, 0.5, 5, 0.5,
+                    "They cannot move in that time.")
+            .number("boss.gaze.porcelainDamagePercent", "More damage taken as porcelain (%)", 50, 0, 300, 10,
+                    "On top of all damage they take in that time.")
+            .number("boss.gaze.damagePercent", "Damage of the gaze (%)", 30, 0, 95, 5,
+                    "Share of the health of each player it catches. Only in the finale, where the damage of the finale multiplies it. From her perch it does not hurt.")
+            .group("Porcelain figures")
+            .number("boss.guardians.bailiffHealthPercent", "Health of the Bailiff (%)", 35, 0.1, 200, 1,
+                    "Share of the health of Strix. He fights after the library and again after the court.")
+            .number("boss.guardians.figurineHealthPercent", "Health of the Figurine (%)", 25, 0.1, 200, 1,
+                    "Share of the health of Strix. She fights beside the Bailiff after the court.")
+            .number("boss.guardians.gladiatorHealthPercent", "Health of a gladiator (%)", 16, 0.1, 200, 1,
+                    "Share of the health of Strix against four players. In the duels of a smaller group it is a larger share.")
+            .number("boss.guardians.gladiatorDamagePercent", "Damage of a gladiator (%)", 150, 10, 400, 10,
+                    "Multiplies the damage of all attacks of the gladiators, in their duels and in the finale.")
+            .group("What a lost trial costs")
+            .toggle("boss.penalties.ink", "Library: ink over the eyes", true,
+                    "Ink covers part of the screen during the fight against the Bailiff.")
+            .toggle("boss.penalties.chains", "Court: in chains", true,
+                    "Players can only dodge once before they have to wait, during the fight against the Bailiff and the Figurine.")
+            .toggle("boss.penalties.gladiators", "Arena: gladiators stay", true,
+                    "Gladiators that still stand fight for her in the finale, with the health they have left.")
+            .group("Finale: her own attacks")
+            .number("boss.finale.damagePercent", "Damage in the finale (%)", 150, 10, 400, 10,
+                    "Multiplies the damage of everything she does herself. A single hit never takes more than 90 % of the health of a player, except for the end of her verdict.")
+            .number("boss.finale.rainEverySeconds", "Rain of feathers every (seconds)", 35, 12, 300, 5,
+                    "Feathers fall on every player for four seconds while she goes on fighting.")
+            .number("boss.finale.beamEverySeconds", "Beam from her eyes every (seconds)", 40, 12, 300, 5,
+                    "It turns once around her. It never comes together with her gaze.")
+            .group("Finale: attacks she keeps after a lost trial")
+            .number("boss.finale.nightEverySeconds", "Night falls every (seconds)", 45, 15, 300, 5,
+                    "Only if the trial in the library was lost.")
+            .number("boss.finale.nightSeconds", "Night lasts (seconds)", 10, 2, 60, 1,
+                    "Her attacks are marked later while it is dark.")
+            .number("boss.finale.verdictEverySeconds", "Verdict every (seconds)", 30, 10, 300, 5,
+                    "Three blows with her hammer, then the sentence on one player. Only if the trial in the court was lost.")
+            .build();
 
     /** @param mob the configuration of a mob, or null for what is usual */
     public static StrixSettings of(ConfigurationSection mob) {
         return new StrixSettings(
-                new Trials(share(mob, "boss.trials.roundDamagePercent"), (int) value(mob, "boss.trials.roundsToPass"), share(mob, "boss.trials.failDamagePercent")),
-                new Dictation(share(mob, "boss.dictation.neededTimePercent"), share(mob, "boss.dictation.splashDamagePercent"), share(mob, "boss.dictation.dropDamagePercent")),
-                new Scales(share(mob, "boss.scales.neededTimePercent")),
-                new Games(ticks(mob, "boss.games.seconds"), share(mob, "boss.games.damagePercent"), share(mob, "boss.games.healthPerPlayerPercent")),
-                new Gaze(ticks(mob, "boss.gaze.everySeconds"), value(mob, "boss.gaze.angle"), ticks(mob, "boss.gaze.porcelainSeconds"),
-                        share(mob, "boss.gaze.porcelainDamagePercent"), share(mob, "boss.gaze.damagePercent")),
-                new Guardians(share(mob, "boss.guardians.bailiffHealthPercent"), share(mob, "boss.guardians.figurineHealthPercent"), share(mob, "boss.guardians.gladiatorHealthPercent"),
-                        share(mob, "boss.guardians.gladiatorDamagePercent")),
-                new Penalties(isOn(mob, "boss.penalties.ink"), isOn(mob, "boss.penalties.chains"), isOn(mob, "boss.penalties.gladiators")),
-                new Finale(share(mob, "boss.finale.damagePercent"), ticks(mob, "boss.finale.rainEverySeconds"), ticks(mob, "boss.finale.beamEverySeconds"),
-                        ticks(mob, "boss.finale.nightEverySeconds"), ticks(mob, "boss.finale.nightSeconds"), ticks(mob, "boss.finale.verdictEverySeconds")));
-    }
-
-    private static int ticks(ConfigurationSection mob, String path) {
-        return (int) Math.round(value(mob, path) * 20);
-    }
-
-    private static double share(ConfigurationSection mob, String path) {
-        return value(mob, path) / 100;
-    }
-
-    private static double value(ConfigurationSection mob, String path) {
-        Range range = RANGES.get(path);
-        return mob == null ? range.usual : Math.clamp(mob.getDouble(path, range.usual), range.min, range.max);
-    }
-
-    private static boolean isOn(ConfigurationSection mob, String path) {
-        return mob == null || mob.getBoolean(path, true);
-    }
-
-    public static List<String> validate(ConfigurationSection mob) {
-        List<String> errors = new ArrayList<>();
-        RANGES.forEach((path, range) -> {
-            if (!mob.contains(path)) return;
-            if (!(mob.get(path) instanceof Number number) || range.whole && number.doubleValue() != Math.rint(number.doubleValue())) {
-                errors.add(path + " must be " + (range.whole ? "a whole number." : "a number."));
-            } else if (number.doubleValue() < range.min || number.doubleValue() > range.max) {
-                errors.add(path + " must be between " + text(range.min) + " and " + text(range.max) + ".");
-            }
-        });
-        for (String path : SWITCHES) if (mob.contains(path) && !(mob.get(path) instanceof Boolean)) errors.add(path + " must be true or false.");
-        return errors;
-    }
-
-    private static String text(double value) {
-        return value == Math.rint(value) ? String.valueOf((long) value) : String.valueOf(value);
+                new Trials(SETTINGS.share(mob, "boss.trials.roundDamagePercent"), SETTINGS.whole(mob, "boss.trials.roundsToPass"), SETTINGS.share(mob, "boss.trials.failDamagePercent")),
+                new Dictation(SETTINGS.share(mob, "boss.dictation.neededTimePercent"), SETTINGS.share(mob, "boss.dictation.splashDamagePercent"), SETTINGS.share(mob, "boss.dictation.dropDamagePercent")),
+                new Scales(SETTINGS.share(mob, "boss.scales.neededTimePercent")),
+                new Games(SETTINGS.ticks(mob, "boss.games.seconds"), SETTINGS.share(mob, "boss.games.damagePercent"), SETTINGS.share(mob, "boss.games.healthPerPlayerPercent")),
+                new Gaze(SETTINGS.ticks(mob, "boss.gaze.everySeconds"), SETTINGS.number(mob, "boss.gaze.angle"), SETTINGS.ticks(mob, "boss.gaze.porcelainSeconds"),
+                        SETTINGS.share(mob, "boss.gaze.porcelainDamagePercent"), SETTINGS.share(mob, "boss.gaze.damagePercent")),
+                new Guardians(SETTINGS.share(mob, "boss.guardians.bailiffHealthPercent"), SETTINGS.share(mob, "boss.guardians.figurineHealthPercent"), SETTINGS.share(mob, "boss.guardians.gladiatorHealthPercent"),
+                        SETTINGS.share(mob, "boss.guardians.gladiatorDamagePercent")),
+                new Penalties(SETTINGS.isOn(mob, "boss.penalties.ink"), SETTINGS.isOn(mob, "boss.penalties.chains"), SETTINGS.isOn(mob, "boss.penalties.gladiators")),
+                new Finale(SETTINGS.share(mob, "boss.finale.damagePercent"), SETTINGS.ticks(mob, "boss.finale.rainEverySeconds"), SETTINGS.ticks(mob, "boss.finale.beamEverySeconds"),
+                        SETTINGS.ticks(mob, "boss.finale.nightEverySeconds"), SETTINGS.ticks(mob, "boss.finale.nightSeconds"), SETTINGS.ticks(mob, "boss.finale.verdictEverySeconds")));
     }
 }

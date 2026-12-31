@@ -1,0 +1,195 @@
+package de.erethon.aether.combat;
+
+import org.bukkit.configuration.ConfigurationSection;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/**
+ * What can be set in the file of a mob because of its class. This is the only place that knows the fields, their limits
+ * and what they mean. A class that is registered in {@link MobSettingsRegistry} gets them in Hermes, where they are shown
+ * and checked without any further code.
+ */
+public final class MobSettings {
+
+    /** One value in the file of a mob. The path starts at the top of the file. */
+    public sealed interface Field {
+
+        @NotNull String path();
+
+        /** What it is called in Hermes. */
+        @NotNull String label();
+
+        /** What it does, shown below the label. */
+        @NotNull String description();
+
+        /** What is wrong with this value, or null. */
+        @Nullable String problem(@Nullable Object value);
+    }
+
+    /**
+     * @param usual what is used if nothing is set
+     * @param step  how far one click in Hermes changes it
+     */
+    public record NumberField(@NotNull String path, @NotNull String label, @NotNull String description, double usual, double min, double max, double step, boolean whole) implements Field {
+
+        @Override
+        public @Nullable String problem(@Nullable Object value) {
+            if (!(value instanceof Number number) || whole && number.doubleValue() != Math.rint(number.doubleValue())) {
+                return path + " must be " + (whole ? "a whole number." : "a number.");
+            }
+            return number.doubleValue() >= min && number.doubleValue() <= max ? null : path + " must be between " + text(min) + " and " + text(max) + ".";
+        }
+
+        private static String text(double value) {
+            return value == Math.rint(value) ? String.valueOf((long) value) : String.valueOf(value);
+        }
+    }
+
+    public record SwitchField(@NotNull String path, @NotNull String label, @NotNull String description, boolean usual) implements Field {
+
+        @Override
+        public @Nullable String problem(@Nullable Object value) {
+            return value instanceof Boolean ? null : path + " must be true or false.";
+        }
+    }
+
+    public record Choice(@NotNull String id, @NotNull String label) {
+    }
+
+    public record ChoiceField(@NotNull String path, @NotNull String label, @NotNull String description, @NotNull String usual, @NotNull List<Choice> choices) implements Field {
+
+        @Override
+        public @Nullable String problem(@Nullable Object value) {
+            return find(value) != null ? null : path + " must be one of " + choices.stream().map(Choice::id).collect(Collectors.joining(", ")) + ".";
+        }
+
+        private @Nullable String find(@Nullable Object value) {
+            return choices.stream().map(Choice::id).filter(id -> id.equalsIgnoreCase(String.valueOf(value))).findFirst().orElse(null);
+        }
+    }
+
+    /** Fields that Hermes shows together below a title. */
+    public record Group(@NotNull String title, @NotNull List<Field> fields) {
+    }
+
+    private final List<Group> groups;
+    private final Map<String, Field> fields = new LinkedHashMap<>();
+
+    private MobSettings(List<Group> groups) {
+        this.groups = groups;
+        for (Group group : groups) {
+            for (Field field : group.fields()) {
+                if (fields.put(field.path(), field) != null) throw new IllegalArgumentException(field.path() + " is there twice.");
+            }
+        }
+    }
+
+    public static @NotNull Builder builder() {
+        return new Builder();
+    }
+
+    public @NotNull List<Group> groups() {
+        return groups;
+    }
+
+    /** @param mob the configuration of a mob, or null for what is usual. This is the same for all that follow. */
+    public double number(@Nullable ConfigurationSection mob, @NotNull String path) {
+        NumberField field = field(path, NumberField.class);
+        return mob == null ? field.usual() : Math.clamp(mob.getDouble(path, field.usual()), field.min(), field.max());
+    }
+
+    public int whole(@Nullable ConfigurationSection mob, @NotNull String path) {
+        return (int) number(mob, path);
+    }
+
+    /** A field in seconds as ticks. */
+    public int ticks(@Nullable ConfigurationSection mob, @NotNull String path) {
+        return (int) Math.round(number(mob, path) * 20);
+    }
+
+    /** A field in percent as a share, so that 100 % are 1. */
+    public double share(@Nullable ConfigurationSection mob, @NotNull String path) {
+        return number(mob, path) / 100;
+    }
+
+    public boolean isOn(@Nullable ConfigurationSection mob, @NotNull String path) {
+        SwitchField field = field(path, SwitchField.class);
+        return mob == null ? field.usual() : mob.getBoolean(path, field.usual());
+    }
+
+    /** The id of what is chosen. */
+    public @NotNull String choice(@Nullable ConfigurationSection mob, @NotNull String path) {
+        ChoiceField field = field(path, ChoiceField.class);
+        String chosen = mob == null ? null : field.find(mob.get(path));
+        return chosen == null ? field.usual() : chosen;
+    }
+
+    /** Everything that is set but makes no sense. */
+    public @NotNull List<String> validate(@NotNull ConfigurationSection mob) {
+        List<String> problems = new ArrayList<>();
+        for (Field field : fields.values()) {
+            String problem = mob.contains(field.path()) ? field.problem(mob.get(field.path())) : null;
+            if (problem != null) problems.add(problem);
+        }
+        return problems;
+    }
+
+    private <T extends Field> T field(String path, Class<T> type) {
+        if (!type.isInstance(fields.get(path))) throw new IllegalArgumentException("There is no " + type.getSimpleName() + " " + path + ".");
+        return type.cast(fields.get(path));
+    }
+
+    /** Every field belongs to the group that was started last. */
+    public static final class Builder {
+
+        private final List<Group> groups = new ArrayList<>();
+
+        private Builder() {
+        }
+
+        public @NotNull Builder group(@NotNull String title) {
+            groups.add(new Group(title, new ArrayList<>()));
+            return this;
+        }
+
+        public @NotNull Builder number(@NotNull String path, @NotNull String label, double usual, double min, double max, double step, @NotNull String description) {
+            return add(new NumberField(path, label, description, usual, min, max, step, false));
+        }
+
+        public @NotNull Builder whole(@NotNull String path, @NotNull String label, int usual, int min, int max, @NotNull String description) {
+            return add(new NumberField(path, label, description, usual, min, max, 1, true));
+        }
+
+        public @NotNull Builder toggle(@NotNull String path, @NotNull String label, boolean usual, @NotNull String description) {
+            return add(new SwitchField(path, label, description, usual));
+        }
+
+        public @NotNull Builder choice(@NotNull String path, @NotNull String label, @NotNull String usual, @NotNull String description, @NotNull Choice... choices) {
+            return add(new ChoiceField(path, label, description, usual, List.copyOf(Arrays.asList(choices))));
+        }
+
+        private Builder add(Field field) {
+            if (groups.isEmpty()) throw new IllegalStateException(field.path() + " needs a group.");
+            if (field.label().isBlank() || field.description().isBlank()) throw new IllegalArgumentException(field.path() + " needs a label and a description.");
+            Object usual = switch (field) {
+                case NumberField number -> number.usual();
+                case SwitchField toggle -> toggle.usual();
+                case ChoiceField choice -> choice.usual();
+            };
+            if (field.problem(usual) != null) throw new IllegalArgumentException("The usual value does not fit: " + field.problem(usual));
+            groups.getLast().fields().add(field);
+            return this;
+        }
+
+        public @NotNull MobSettings build() {
+            return new MobSettings(groups.stream().map(group -> new Group(group.title(), List.copyOf(group.fields()))).toList());
+        }
+    }
+}
