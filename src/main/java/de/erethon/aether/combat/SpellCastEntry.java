@@ -28,7 +28,6 @@ public class SpellCastEntry {
         spell = library.getSpellByID(section.getName());
         if (spell == null) {
             Aether.addException(loadingID, "Spell not found: " + section.getName(), "Check if the Spellbook spell exists and is loaded", null);
-            Aether.log("Spell not found: " + section.getName());
             return;
         }
         chance = section.getDouble("chance");

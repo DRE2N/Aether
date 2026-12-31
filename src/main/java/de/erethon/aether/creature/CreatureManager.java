@@ -139,8 +139,6 @@ public class CreatureManager {
             configuration = YamlConfiguration.loadConfiguration(file);
         } catch (Exception e) {
             Aether.addException("YamlConfiguration", "Error loading NPC file " + file.getName(), "Make sure its a valid YAML file", e);
-            Aether.log("Error loading NPC file " + file.getName());
-            e.printStackTrace();
             return;
         }
         String id = file.getName().replaceAll(".yml", "");
@@ -149,9 +147,7 @@ public class CreatureManager {
             creatures.add(data);
             byId.putIfAbsent(data.getID().toLowerCase(Locale.ROOT), data);
         } catch (Exception e) {
-            Aether.addException("NPCData", "Error loading NPC data" + id, "Check the file for errors", e);
-            Aether.log("Error loading NPC data " + id);
-            e.printStackTrace();
+            Aether.addException("NPCData", "Error loading NPC data " + id, "Check the file for errors", e);
         }
     }
 
@@ -174,8 +170,6 @@ public class CreatureManager {
             configuration = YamlConfiguration.loadConfiguration(file);
         } catch (Exception e) {
             Aether.addException("YamlConfiguration", "Error loading NPC file " + file.getName(), "Make sure its a valid YAML file", e);
-            Aether.log("Error loading NPC file " + file.getName());
-            e.printStackTrace();
             return;
         }
         String id = file.getName().replaceAll(".yml", "");
@@ -186,9 +180,7 @@ public class CreatureManager {
             EntityType.customEntities.put(id, Map.entry(Aether.getInstance(), clazz));
             Aether.getInstance().getLogger().fine("Registered class mapping for " + id + " to " + className);
         } catch (ClassNotFoundException e) {
-            Aether.addException("NPCData", "Error loading NPC data" + id, "Class " + className + " not found", e);
-            Aether.log("Error loading NPC data " + id + ": Class " + className + " not found");
-            e.printStackTrace();
+            Aether.addException("NPCData", "Error loading NPC data " + id, "Class " + className + " not found", e);
 
         }
     }

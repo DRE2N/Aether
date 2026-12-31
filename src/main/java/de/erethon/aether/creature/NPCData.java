@@ -633,9 +633,7 @@ public class NPCData {
             try {
                 goals = GoalLoader.loadGoals(cfg.getStringList("ai.goals"));
             } catch (Exception e) {
-                Aether.addException(ID, "Error loading goals", "Ensure the goals are properly configured", e);
-                Aether.log("Error loading goals for " + ID);
-                e.printStackTrace();
+                Aether.addException(ID, "Error loading goals for " + ID, "Ensure the goals are properly configured", e);
             }
         }
         if (cfg.contains("ai.targets")) {
@@ -643,9 +641,7 @@ public class NPCData {
             try {
                 targets = GoalLoader.loadGoals(cfg.getStringList("ai.targets"));
             } catch (Exception e) {
-                Aether.addException(ID, "Error loading targets", "Ensure the targets are properly configured", e);
-                Aether.log("Error loading targets for " + ID);
-                e.printStackTrace();
+                Aether.addException(ID, "Error loading targets for " + ID, "Ensure the targets are properly configured", e);
             }
         }
         if (cfg.contains("ai.behavior")) {
