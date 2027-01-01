@@ -16,6 +16,7 @@ public record CryptSettings(int domeTicks, double reflectMost, int knights, Help
                             int bondTicks, double bondShare, double bondMost) {
 
     public static final MobSettings ZAMUEL = MobSettings.builder()
+            .multiplier()
             .attacks()
             .attack("slash", "Slash", 70, 18, "A sweep of half a circle in front of him.")
             .attack("quake", "Quake", 50, 30, "All around him. It also slows.")
@@ -26,6 +27,7 @@ public record CryptSettings(int domeTicks, double reflectMost, int knights, Help
             .build();
 
     public static final MobSettings ALGATUS = MobSettings.builder()
+            .multiplier()
             .attacks()
             .attack("bolt", "Bolt", 27, 10, "Three volleys at every player. No more than one of each volley hits somebody.")
             .attack("discharge", "Discharge, twice a second", 5, 20, "Close to him, for eight seconds.")

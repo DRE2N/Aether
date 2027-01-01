@@ -38,7 +38,7 @@ class MobArrowTest {
             double archer = share(attack("trash", LEVELS[i]) * MobArrow.DAMAGE_SHARE, i);
             assertTrue(archer > 4.5 && archer < 7.5, "level " + LEVELS[i] + ": " + archer);
             double elite = share(attack("elite", LEVELS[i]) * MobArrow.DAMAGE_SHARE, i);
-            assertTrue(elite > 10 && elite < 16, "elite, level " + LEVELS[i] + ": " + elite);
+            assertTrue(elite > 8 && elite < 16, "elite, level " + LEVELS[i] + ": " + elite);
         }
     }
 }

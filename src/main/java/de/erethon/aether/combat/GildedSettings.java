@@ -11,6 +11,7 @@ import org.bukkit.configuration.ConfigurationSection;
 public record GildedSettings(int skullTicks, HelperStats crystal) {
 
     public static final MobSettings SETTINGS = MobSettings.builder()
+            .multiplier()
             .attacks("His blade")
             .attack("wide", "Wide swing", 80, 29, "A sweep in front of him.")
             .attack("cleave", "Cleaver", 130, 40, "A long line in front of him.")

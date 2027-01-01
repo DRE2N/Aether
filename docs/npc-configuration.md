@@ -857,13 +857,13 @@ mob works. The class reads them with `SETTINGS.ticks(mob, path)` and the like. H
 shows the registered fields on the Special page of every mob with that class and
 checks them before publishing. It needs no change for a new field.
 
-What an attack takes from a player is only set in one place, below
-`boss.damagePercent`, for every attack by its name. It is a share of the full
+What an attack takes from a player is set below `boss.damagePercent`, for every attack by its name. It is a share of the full
 health of whoever is hit, before armor. `attack` of `MobSettings` adds the field,
 and `damageOf("slam")` of `ActionBoss` reads it. A move with strikes looks for the
 name of its animation, and `part(0.6)` makes one of several strikes weaker:
 
 ```java
+.multiplier()
 .attacks()
 .attack("slam", "Slam", 90, 26, "A circle in front of him.") // usual value in percent, ticks until it lands
 ```
@@ -878,9 +878,13 @@ How hard it may hit depends on how long players can see it coming:
 | 55 to 90 % | Announced for 1.2 seconds or longer |
 | more than 100 % | Only what everybody can see coming and has an answer to |
 
-Armor lets through about 75 % at level 15 and 60 % at level 20. In a dungeon, `damage`
-of the guardian multiplies all of it and should stay at 1. The same numbers in two
-places are hard to balance.
+Armor lets through about 75 % at level 15 and 60 % at level 20.
+
+For quick changes, two values multiply everything that a boss and its creatures take
+from players: `boss.damageMultiplierPercent` in its file (`multiplier` of `MobSettings`,
+0 to 500) counts everywhere, and `damage` of the guardian counts in that dungeon. Both
+are in Hermes. They are usually 100 %: if one of them stays somewhere else, change the
+attacks instead.
 
 A boss that calls other creatures gives them their health, damage and size with
 `helper`. The group names the mobs, so that Hermes can link to them:
@@ -1021,6 +1025,8 @@ boss:
     porcelainDamagePercent: 50  # 0 to 300, how much more damage they take meanwhile
     damagePercent: 50           # 0 to 500, what her three feathers take together from whoever is caught. The line above multiplies it
   guardians:                    # shares of the health of Strix
+    damagePercent: 100          # 0 to 500, multiplies all damage of the Bailiff and the Figurine
+    gladiatorDamagePercent: 100 # 0 to 500, the same for the gladiators
     bailiffHealthPercent: 24    # 0.1 to 200
     figurineHealthPercent: 18   # 0.1 to 200
     gladiatorHealthPercent: 8   # 0.1 to 200, against four players, and more in a small group
@@ -1032,6 +1038,7 @@ boss:
     chains: true                # court: only one dodge
     gladiators: true            # arena: whoever still stands fights on her side
   finale:
+    damagePercent: 100          # 0 to 500, multiplies all that she does herself in the finale
     rainEverySeconds: 35        # 12 to 300, 20 feathers fall where somebody has just stood
     beamEverySeconds: 40        # 12 to 300, a ray from her eyes turns once around her
     nightEverySeconds: 45       # 15 to 300, only if the trial of the library was lost

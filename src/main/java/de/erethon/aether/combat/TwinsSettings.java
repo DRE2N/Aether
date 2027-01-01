@@ -3,7 +3,7 @@ package de.erethon.aether.combat;
 /** What can be set for Iva and Oren, the Twice-Born. */
 public final class TwinsSettings {
 
-    public static final MobSettings SETTINGS = MobSettings.builder().attacks()
+    public static final MobSettings SETTINGS = MobSettings.builder().multiplier().attacks()
             .attack("slash", "Oren: slash", 75, 32, "A wide sweep in front of him.")
             .attack("backhand", "Oren: backhand", 60, 13, "A wide sweep, often right after the slash.")
             .attack("slam", "Oren: slam", 120, 37, "A line. The splash at its end takes half of that.")

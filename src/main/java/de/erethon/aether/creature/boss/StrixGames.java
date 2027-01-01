@@ -201,7 +201,7 @@ final class StrixGames extends StrixTrial {
             duel.gladiator = mob(creature, StrixPorcelainGladiator.class, place, most);
             if (duel.gladiator == null) continue;
             duel.gladiator.guard(place(plan.guards(duel.sector)), plan.leash());
-            duel.gladiator.duel(duel.fighter(players()), her.damageFactor());
+            duel.gladiator.duel(duel.fighter(players()), her.gladiatorDamage());
         }
     }
 

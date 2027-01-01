@@ -21,6 +21,9 @@ public final class MobSettings {
     /** Where the file of a boss says what its attacks take, in percent of the full health of a player. */
     public static final String DAMAGE = "boss.damagePercent.";
 
+    /** Where the file of a boss multiplies everything that it and its creatures take from players. */
+    public static final String MULTIPLIER = "boss.damageMultiplierPercent";
+
     /** One value in the file of a mob. The path starts at the top of the file. */
     public sealed interface Field {
 
@@ -143,6 +146,11 @@ public final class MobSettings {
         return share(mob, DAMAGE + attack);
     }
 
+    /** What {@link Builder#multiplier} says, or 1 for a boss without it. */
+    public double multiplier(@Nullable ConfigurationSection mob) {
+        return has(MULTIPLIER) ? share(mob, MULTIPLIER) : 1;
+    }
+
     /** What is set for a creature that it calls. The prefix is that of {@link Builder#helper}. */
     public @NotNull HelperStats helper(@Nullable ConfigurationSection mob, @NotNull String prefix) {
         String damage = helperPath(prefix, "damage");
@@ -204,8 +212,8 @@ public final class MobSettings {
         }
 
         /**
-         * What an attack takes from whoever it hits. This is the only place for it: the code of a boss only says when and where
-         * it hits, see {@link MobSettings#damage}.
+         * What an attack takes from whoever it hits. The code of a boss only says when and where it hits, see
+         * {@link MobSettings#damage}.
          *
          * @param attack a move with strikes is called like its animation
          * @param usual  in percent of the full health of a player, before armor
@@ -214,6 +222,17 @@ public final class MobSettings {
          */
         public @NotNull Builder attack(@NotNull String attack, @NotNull String label, double usual, int ticks, @NotNull String what) {
             return number(DAMAGE + attack, label + " (%)", usual, 0, 500, 5, what + (ticks > 0 ? " Players see it coming for " + NumberField.text(ticks / 20.0) + " seconds." : ""));
+        }
+
+        /** One value for a quick change of a whole boss. What its attacks take belongs below {@link #attacks}. */
+        public @NotNull Builder multiplier() {
+            return group("Quick adjustment")
+                    .multiplier(MULTIPLIER, "Damage of the whole boss (%)", "Multiplies all damage of the boss and of the creatures that it calls.");
+        }
+
+        /** The same for a part of a fight. It usually stays at 100 %. */
+        public @NotNull Builder multiplier(@NotNull String path, @NotNull String label, @NotNull String what) {
+            return number(path, label, 100, 0, 500, 5, what + " For quick changes. Leave it at 100 % once the damage of each attack fits.");
         }
 
         /** Begins the group for {@link #attack}. */

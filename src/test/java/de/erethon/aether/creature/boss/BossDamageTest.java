@@ -7,6 +7,7 @@ import de.erethon.aether.combat.LeshySettings;
 import de.erethon.aether.combat.MobSettings;
 import de.erethon.aether.combat.StrixSettings;
 import de.erethon.aether.combat.TwinsSettings;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -63,6 +64,18 @@ class BossDamageTest {
         Set<String> set = boss.settings().groups().stream().flatMap(group -> group.fields().stream()).map(MobSettings.Field::path)
                 .filter(path -> path.startsWith(MobSettings.DAMAGE)).map(path -> path.substring(MobSettings.DAMAGE.length())).collect(Collectors.toSet());
         assertEquals(set, attacks, name);
+    }
+
+    @Test
+    void everyBossCanBeMultipliedAsAWhole() {
+        List<String> ofStrix = List.of("Bailiff", "Figurine", "Gladiators");
+        YamlConfiguration mob = new YamlConfiguration();
+        mob.set(MobSettings.MULTIPLIER, 150);
+        for (Map.Entry<String, Boss> entry : BOSSES.entrySet()) {
+            MobSettings settings = entry.getValue().settings();
+            assertEquals(1, settings.multiplier(null), entry.getKey());
+            assertEquals(ofStrix.contains(entry.getKey()) ? 1 : 1.5, settings.multiplier(mob), entry.getKey());
+        }
     }
 
     @Test

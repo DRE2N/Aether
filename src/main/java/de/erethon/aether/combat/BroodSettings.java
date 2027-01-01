@@ -25,6 +25,7 @@ public record BroodSettings(int jumpTicks, int clutchTicks, int ripenTicks, Help
     }
 
     public static final MobSettings SETTINGS = MobSettings.builder()
+            .multiplier()
             .attacks()
             .attack("bite", "Bite", 55, 26, "In front of her. It also poisons, and every second one is followed by a snap.")
             .attack("snap", "Snap", 48, 18, "A short leap forward.")

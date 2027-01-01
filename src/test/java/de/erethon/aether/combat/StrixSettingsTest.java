@@ -12,8 +12,8 @@ class StrixSettingsTest {
     @Test
     void whatIsMissingIsAsUsual() {
         StrixSettings usual = new StrixSettings(new StrixSettings.Trials(0.05, 2, 0.7), new StrixSettings.Dictation(0.6, 0.6, 0.5), new StrixSettings.Scales(0.6, 40),
-                new StrixSettings.Games(2600, 0.15, 0.8), new StrixSettings.Gaze(500, 12, 55, 60, 0.5, 0.5), new StrixSettings.Guardians(0.24, 0.18, 0.08, 1, 1, 1),
-                new StrixSettings.Penalties(true, true, true), new StrixSettings.Finale(700, 800, 900, 300, 600));
+                new StrixSettings.Games(2600, 0.15, 0.8), new StrixSettings.Gaze(500, 12, 55, 60, 0.5, 0.5), new StrixSettings.Guardians(0.24, 0.18, 0.08, 1, 1, 1, 1, 1),
+                new StrixSettings.Penalties(true, true, true), new StrixSettings.Finale(1, 700, 800, 900, 300, 600));
         assertEquals(usual, StrixSettings.of(null));
         assertEquals(usual, StrixSettings.of(new YamlConfiguration()));
         assertEquals(List.of(), StrixSettings.SETTINGS.validate(new YamlConfiguration()));

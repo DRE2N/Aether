@@ -52,7 +52,7 @@ public record StrixSettings(Trials trials, Dictation dictation, Scales scales, G
      * @param porcelainTicks how long whoever is caught stands still
      * @param porcelainMore  how much more damage they take in that time, as a share
      * @param damage         what all feathers together take that she throws at whoever is caught, as a share of their health. The
-     *                       porcelain multiplies it
+     *                       porcelain multiplies it, and in the finale {@link Finale#damage} as well
      */
     public record Gaze(int everyTicks, int warningTicks, double angle, int porcelainTicks, double porcelainMore, double damage) {
     }
@@ -60,9 +60,11 @@ public record StrixSettings(Trials trials, Dictation dictation, Scales scales, G
     /**
      * What her porcelain can take, as shares of her own health.
      *
-     * @param bailiffSize multiplies the size that the Bailiff has in his own file, and so do the others
+     * @param damage          multiplies the damage of the Bailiff and the Figurine
+     * @param gladiatorDamage multiplies the damage of the gladiators, in their duels and in the finale
+     * @param bailiffSize     multiplies the size that the Bailiff has in his own file, and so do the others
      */
-    public record Guardians(double bailiffHealth, double figurineHealth, double gladiatorHealth,
+    public record Guardians(double bailiffHealth, double figurineHealth, double gladiatorHealth, double damage, double gladiatorDamage,
                             double bailiffSize, double figurineSize, double gladiatorSize) {
 
         /** @param creature the id of one of her porcelain figures */
@@ -79,11 +81,19 @@ public record StrixSettings(Trials trials, Dictation dictation, Scales scales, G
     public record Penalties(boolean ink, boolean chains, boolean gladiators) {
     }
 
-    /** How she fights herself. Night and verdict only come if their trial was lost. */
-    public record Finale(int rainEveryTicks, int beamEveryTicks, int nightEveryTicks, int nightTicks, int verdictEveryTicks) {
+    /**
+     * How she fights herself. Night and verdict only come if their trial was lost.
+     *
+     * @param damage multiplies the damage of everything that she does herself in the finale
+     */
+    public record Finale(double damage, int rainEveryTicks, int beamEveryTicks, int nightEveryTicks, int nightTicks, int verdictEveryTicks) {
     }
 
     public static final MobSettings SETTINGS = MobSettings.builder()
+            .multiplier()
+            .multiplier("boss.finale.damagePercent", "Damage in the finale (%)", "Multiplies the damage of everything she does herself in the finale.")
+            .multiplier("boss.guardians.damagePercent", "Damage of the Bailiff and the Figurine (%)", "Multiplies the damage of all of their attacks and of their shards. What each attack takes is in their own files.")
+            .multiplier("boss.guardians.gladiatorDamagePercent", "Damage of a gladiator (%)", "Multiplies the damage of all attacks of the gladiators, in their duels and in the finale. What each attack takes is in their own files.")
             .attacks("Finale: damage of her attacks")
             .attack("sweep", "Sweep", 85, 34, "In front of her.")
             .attack("peck", "Peck", 65, 18, "A short line.")
@@ -135,7 +145,7 @@ public record StrixSettings(Trials trials, Dictation dictation, Scales scales, G
             .number("boss.gaze.porcelainDamagePercent", "More damage taken as porcelain (%)", 50, 0, 300, 10,
                     "On top of all damage they take in that time.")
             .number("boss.gaze.damagePercent", "Damage of the feathers after her gaze (%)", 50, 0, 500, 5,
-                    "Share of the full health of whoever is porcelain that her three feathers take together before armor, wherever they stand. The extra damage as porcelain multiplies it.")
+                    "Share of the full health of whoever is porcelain that her three feathers take together before armor, wherever they stand. The extra damage as porcelain multiplies it, and in the finale the damage of the finale as well.")
             .group("Porcelain figures", BAILIFF, FIGURINE, "Strix_Murmillo", "Strix_Retiarius")
             .number("boss.guardians.bailiffHealthPercent", "Health of the Bailiff (%)", 24, 0.1, 200, 1,
                     "Share of the health of Strix. He fights after the library and again after the court.")
@@ -204,9 +214,10 @@ public record StrixSettings(Trials trials, Dictation dictation, Scales scales, G
                 new Gaze(SETTINGS.ticks(mob, "boss.gaze.everySeconds"), SETTINGS.ticks(mob, "boss.gaze.warningSeconds"), SETTINGS.number(mob, "boss.gaze.angle"), SETTINGS.ticks(mob, "boss.gaze.porcelainSeconds"),
                         SETTINGS.share(mob, "boss.gaze.porcelainDamagePercent"), SETTINGS.share(mob, "boss.gaze.damagePercent")),
                 new Guardians(SETTINGS.share(mob, "boss.guardians.bailiffHealthPercent"), SETTINGS.share(mob, "boss.guardians.figurineHealthPercent"), SETTINGS.share(mob, "boss.guardians.gladiatorHealthPercent"),
+                        SETTINGS.share(mob, "boss.guardians.damagePercent"), SETTINGS.share(mob, "boss.guardians.gladiatorDamagePercent"),
                         SETTINGS.share(mob, "boss.guardians.bailiffSizePercent"), SETTINGS.share(mob, "boss.guardians.figurineSizePercent"), SETTINGS.share(mob, "boss.guardians.gladiatorSizePercent")),
                 new Penalties(SETTINGS.isOn(mob, "boss.penalties.ink"), SETTINGS.isOn(mob, "boss.penalties.chains"), SETTINGS.isOn(mob, "boss.penalties.gladiators")),
-                new Finale(SETTINGS.ticks(mob, "boss.finale.rainEverySeconds"), SETTINGS.ticks(mob, "boss.finale.beamEverySeconds"),
+                new Finale(SETTINGS.share(mob, "boss.finale.damagePercent"), SETTINGS.ticks(mob, "boss.finale.rainEverySeconds"), SETTINGS.ticks(mob, "boss.finale.beamEverySeconds"),
                         SETTINGS.ticks(mob, "boss.finale.nightEverySeconds"), SETTINGS.ticks(mob, "boss.finale.nightSeconds"), SETTINGS.ticks(mob, "boss.finale.verdictEverySeconds")));
     }
 }

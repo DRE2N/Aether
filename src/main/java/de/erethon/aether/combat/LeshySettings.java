@@ -15,6 +15,7 @@ public record LeshySettings(int totemCount, HelperStats totem, double totemRegen
                             double snareSeconds, double crowSeconds, double blinkSeconds, int wolfCount, HelperStats wolf) {
 
     public static final MobSettings SETTINGS = MobSettings.builder()
+            .multiplier()
             .attacks()
             .attack("claw", "Claw", 60, 18, "Two sweeps in front of him.")
             .attack("slam", "Slam", 90, 26, "A circle in front of him.")

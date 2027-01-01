@@ -205,12 +205,17 @@ public abstract class ActionBoss extends AbstractAetherBoss {
 
     /**
      * What one of its attacks takes, as a share of the full health of a player before armor. That is in its file below
-     * {@link MobSettings#DAMAGE}, and nothing else changes it but the damage of a dungeon, which is usually 1.
+     * {@link MobSettings#DAMAGE}. Only {@link #damageFactor} and {@link #strength} change it, and both are usually 1.
      *
      * @param attack one of {@link MobSettings.Builder#attack}. Moves with strikes are called like their animation
      */
     protected final double damageOf(@NotNull String attack) {
         return MobSettingsRegistry.of(getClass()).damage(data == null ? null : data.getCfg(), attack);
+    }
+
+    /** Multiplies what it takes right now, for a boss that can be set to strike harder in a part of its fight. */
+    protected double strength() {
+        return 1;
     }
 
     /** Everybody is gone and it is about to start again. */
@@ -441,7 +446,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         var health = player.getAttribute(Attribute.MAX_HEALTH);
         if (health == null) return false;
         double before = player.getHealth();
-        player.damage(health.getValue() * share * damageFactor, getBukkitLivingEntity(), type);
+        player.damage(health.getValue() * share * strength() * damageFactor(), getBukkitLivingEntity(), type);
         return player.getHealth() < before;
     }
 
@@ -453,7 +458,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
      */
     protected final boolean enchant(@NotNull Player player, double share) {
         var health = player.getAttribute(Attribute.MAX_HEALTH);
-        return health != null && enchantBy(player, health.getValue() * share * damageFactor);
+        return health != null && enchantBy(player, health.getValue() * share * strength() * damageFactor());
     }
 
     /** The same with an amount of damage that somebody else has set. */
@@ -573,9 +578,12 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         return hostedGroup;
     }
 
-    /** What {@link #host} has been told, for creatures that fight on its side. 1 in the world. */
+    /**
+     * What all of its damage is multiplied with, also that of creatures that fight on its side: what {@link #host} has been told,
+     * which is 1 in the world, and {@link MobSettings#MULTIPLIER} in its file.
+     */
     protected final double damageFactor() {
-        return damageFactor;
+        return damageFactor * MobSettingsRegistry.of(getClass()).multiplier(data == null ? null : data.getCfg());
     }
 
     /** How many ticks before a blow its mark appears, see {@link BlowWarnings}. */

@@ -208,9 +208,14 @@ public class StrixBoss extends ActionBoss {
         return mob;
     }
 
-    /** One of her creatures only fights these players. What its attacks take is in its own file. */
+    /** One of her creatures only fights these players. What its attacks take is in its own file, and her file can multiply it. */
     final void enlist(@NotNull ActionBoss boss, @NotNull Supplier<? extends Collection<Player>> opponents) {
-        boss.host(opponents, damageFactor());
+        boss.host(opponents, boss instanceof StrixPorcelainGladiator ? gladiatorDamage() : damageFactor() * settings.guardians().damage());
+    }
+
+    /** What the damage of her gladiators is multiplied with. */
+    final double gladiatorDamage() {
+        return damageFactor() * settings.guardians().gladiatorDamage();
     }
 
     final void dismiss(@NotNull AetherBaseMob mob) {
@@ -230,7 +235,7 @@ public class StrixBoss extends ActionBoss {
             return;
         }
         progress.survivors().add(new StrixProgress.Survivor(gladiator.getData().getID(), gladiator.getMaxHealth() / getMaxHealth(), gladiator.getHealth() / getMaxHealth()));
-        if (gladiator instanceof StrixPorcelainGladiator duelist) duelist.duel(null, damageFactor());
+        if (gladiator instanceof StrixPorcelainGladiator duelist) duelist.duel(null, gladiatorDamage());
         gladiators.add(gladiator);
     }
 
@@ -412,7 +417,7 @@ public class StrixBoss extends ActionBoss {
             StrixPorcelainGladiator gladiator = place(survivor.creature(), StrixPorcelainGladiator.class, place, survivor.most());
             if (gladiator == null) continue;
             gladiator.setHealth((float) (getMaxHealth() * survivor.left()));
-            gladiator.duel(null, damageFactor());
+            gladiator.duel(null, gladiatorDamage());
             gladiators.add(gladiator);
         }
     }
@@ -446,7 +451,7 @@ public class StrixBoss extends ActionBoss {
         resetFight();
         phaseThresholds = new double[]{THIRDS[0] * health, THIRDS[1] * health};
         endScene();
-        for (AetherBaseMob gladiator : gladiators) if (gladiator instanceof StrixPorcelainGladiator duelist) duelist.release(this::players, damageFactor());
+        for (AetherBaseMob gladiator : gladiators) if (gladiator instanceof StrixPorcelainGladiator duelist) duelist.release(this::players, gladiatorDamage());
     }
 
     @Override
@@ -500,6 +505,11 @@ public class StrixBoss extends ActionBoss {
     @Override
     protected @Nullable String nextInChain(@NotNull BossMove move, double distance) {
         return finale() == null ? null : finale().nextInChain(move, distance);
+    }
+
+    @Override
+    protected double strength() {
+        return finale() == null ? 1 : settings.finale().damage();
     }
 
     @Override
