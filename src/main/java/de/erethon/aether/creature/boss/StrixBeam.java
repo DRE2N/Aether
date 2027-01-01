@@ -2,6 +2,10 @@ package de.erethon.aether.creature.boss;
 
 import de.erethon.spellbook.aoe.telegraph.Telegraph;
 import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
+import de.erethon.spellbook.spells.vfx.PlainParticles;
+import de.erethon.spellbook.spells.vfx.SkillLook;
+import de.erethon.spellbook.spells.vfx.SkillModel;
+import de.erethon.spellbook.spells.vfx.SkillVfx;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -9,6 +13,7 @@ import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
@@ -17,6 +22,7 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -53,6 +59,10 @@ final class StrixBeam {
     private static final float THICK = 0.35f;
     /** How fast the sparks run that show the way, compared with the ray. */
     private static final double SPARKS = 2;
+    /** They run side by side, three blocks from each other. */
+    private static final int RUNNERS = 4;
+    private static final float RUNNER_SIZE = 1.6f;
+    private static final double SEEN_FROM = 48;
     private static final Key BURN = Key.key("entity.blaze.shoot");
     private static final Key HUM = Key.key("block.beacon.ambient");
 
@@ -69,6 +79,7 @@ final class StrixBeam {
     private @Nullable Telegraph line;
     private @Nullable Telegraph edge;
     private @Nullable BlockDisplay ray;
+    private final List<ItemDisplay> runners = new ArrayList<>();
 
     /** @param ahead how many ticks before a blow its mark appears right now */
     StrixBeam(@NotNull StrixBoss her, int side, int ahead) {
@@ -120,16 +131,35 @@ final class StrixBeam {
 
     /** They run from where it begins to where it goes. */
     private void sparks(int frame) {
-        Particle.DustOptions light = new Particle.DustOptions(DodgeCue.LIGHT, 1.8f);
         double along = (frame - marked) * STEP * SPARKS;
-        for (double radius = 3; radius <= 12; radius += 3) {
-            for (double behind = 0; behind < STEP * SPARKS; behind += STEP / 2) {
-                here.getWorld().spawnParticle(Particle.DUST, here.clone().add(way((float) (start + side * (along + behind))).multiply(radius)).add(0, 0.3, 0), 1, 0, 0, 0, 0, light, true);
+        PlainParticles.show(her.getBukkitLivingEntity(), here, SEEN_FROM, viewer -> {
+            Particle.DustOptions light = new Particle.DustOptions(DodgeCue.LIGHT, 1.8f);
+            for (int i = 1; i <= RUNNERS; i++) {
+                for (double behind = 0; behind < STEP * SPARKS; behind += STEP / 2) viewer.spawnParticle(Particle.DUST, spark(along + behind, i), 1, 0, 0, 0, 0, light, true);
+            }
+        });
+        Quaternionf turn = SkillVfx.projectileRotation(way((float) (start + side * (along + 90))));
+        for (int i = 1; i <= RUNNERS; i++) {
+            Location place = spark(along, i);
+            if (runners.size() < i) runners.add(SkillModel.spawn(SkillLook.painted(her.getBukkitLivingEntity()), place, "sharpshooter", "bolt", new Vector3f(RUNNER_SIZE), turn));
+            else {
+                SkillVfx.move(runners.get(i - 1), place);
+                SkillModel.pose(runners.get(i - 1), new Vector3f(), new Vector3f(RUNNER_SIZE), turn, 1);
             }
         }
     }
 
+    private Location spark(double along, int number) {
+        return here.clone().add(way((float) (start + side * along)).multiply(3 * number)).add(0, 0.3, 0);
+    }
+
+    private void stopSparks() {
+        runners.forEach(ItemDisplay::remove);
+        runners.clear();
+    }
+
     private void light(Vector way, Vector lead) {
+        stopSparks();
         line = Telegraph.lane(here, way, LENGTH, WIDTH).by(her.getBukkitLivingEntity()).style(TelegraphStyle.PYRE).lasting(TURNS).show();
         edge = Telegraph.lane(here.clone().add(lead.clone().multiply((WIDTH + EDGE) / 2)), way, LENGTH, EDGE).by(her.getBukkitLivingEntity()).aura()
                 .style(TelegraphStyle.SCOPE).color(DodgeCue.LIGHT).lasting(TURNS).show();
@@ -161,10 +191,13 @@ final class StrixBeam {
         place.setYaw(yaw);
         place.setPitch(0);
         ray.teleport(place);
-        for (double along = 2; along < LENGTH; along += 2) {
-            here.getWorld().spawnParticle(Particle.FLAME, here.clone().add(way.clone().multiply(along)).add(0, 0.15, 0), 2, 0.3, 0.05, 0.3, 0.01, null, true);
-        }
-        here.getWorld().spawnParticle(Particle.LAVA, here.clone().add(way.clone().multiply(LOOKS_AT)).add(0, 0.2, 0), 1);
+        // All others see the lane burn.
+        PlainParticles.show(her.getBukkitLivingEntity(), here, SEEN_FROM, viewer -> {
+            for (double along = 2; along < LENGTH; along += 2) {
+                viewer.spawnParticle(Particle.FLAME, here.clone().add(way.clone().multiply(along)).add(0, 0.15, 0), 2, 0.3, 0.05, 0.3, 0.01, null, true);
+            }
+            viewer.spawnParticle(Particle.LAVA, here.clone().add(way.clone().multiply(LOOKS_AT)).add(0, 0.2, 0), 1);
+        });
     }
 
     /** Whoever rolls is not hit, and can still be hit if they stay inside for longer than that. */
@@ -220,6 +253,7 @@ final class StrixBeam {
     }
 
     void close() {
+        stopSparks();
         for (Telegraph mark : new Telegraph[]{begins, first, line, edge}) if (mark != null) mark.close();
         if (ray != null) ray.remove();
         ray = null;

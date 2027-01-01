@@ -4,6 +4,11 @@ import de.erethon.aether.Aether;
 import de.erethon.aether.combat.StrixSettings;
 import de.erethon.hecate.ui.OmenBar;
 import de.erethon.spellbook.api.EffectData;
+import de.erethon.spellbook.spells.vfx.BlockBurst;
+import de.erethon.spellbook.spells.vfx.PlainParticles;
+import de.erethon.spellbook.spells.vfx.SkillLook;
+import de.erethon.spellbook.spells.vfx.SkillModel;
+import de.erethon.spellbook.spells.vfx.SkillVfx;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.Component;
@@ -15,6 +20,8 @@ import org.bukkit.Particle;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -59,6 +66,9 @@ final class StrixGaze implements Listener {
     private static final int FEATHER_FLIGHT = 6;
     private static final double CHEST = 1.1;
     private static final Color EMBER = Color.fromRGB(0xFF9A1E);
+    /** Of the light in each eye when it counts. */
+    private static final double EYE_SIZE = 2.2;
+    private static final double SEEN_FROM = 64;
 
     /** Somebody who is made of porcelain. */
     private static final class Figure {
@@ -75,6 +85,7 @@ final class StrixGaze implements Listener {
     private final StrixSettings.Gaze settings;
     private final Map<UUID, Figure> figures = new HashMap<>();
     private final Shots shots = new Shots();
+    private final List<ItemDisplay> glowing = new ArrayList<>();
     /** Ticks until the moment that counts, or 0 if she does not gaze. */
     private int left;
 
@@ -96,6 +107,7 @@ final class StrixGaze implements Listener {
     /** She does not gaze any more. Whoever is already caught stays like that. */
     void stop() {
         left = 0;
+        dim();
     }
 
     /** To be called every tick with everybody who takes part, after everything else has been written at the top of the screen. */
@@ -137,14 +149,31 @@ final class StrixGaze implements Listener {
 
     /** Her eyes have to be seen from the other side of the hall. */
     private void glow(double part) {
+        LivingEntity body = her.getBukkitLivingEntity();
+        SkillLook painted = SkillLook.painted(body);
+        float size = (float) (EYE_SIZE * (0.3 + 0.7 * part));
         Location eyes = her.eyes();
         Vector ahead = her.facing().multiply(0.4), aside = new Vector(-ahead.getZ(), 0, ahead.getX());
-        Particle.DustOptions light = new Particle.DustOptions(EMBER, (float) (1 + 2.5 * part));
         for (int side = -1; side <= 1; side += 2) {
             Location eye = eyes.clone().add(ahead).add(aside.clone().multiply(side));
-            eye.getWorld().spawnParticle(Particle.DUST, eye, 2 + (int) (4 * part), 0.08, 0.08, 0.08, 0, light, true);
-            if (left == 0) eye.getWorld().spawnParticle(Particle.FLAME, eye, 25, 0.1, 0.1, 0.1, 0.12, null, true);
+            PlainParticles.show(body, eye, SEEN_FROM, viewer -> {
+                viewer.spawnParticle(Particle.DUST, eye, 2 + (int) (4 * part), 0.08, 0.08, 0.08, 0, new Particle.DustOptions(EMBER, (float) (1 + 2.5 * part)), true);
+                if (left == 0) viewer.spawnParticle(Particle.FLAME, eye, 25, 0.1, 0.1, 0.1, 0.12, null, true);
+            });
+            int number = side < 0 ? 0 : 1;
+            if (glowing.size() <= number) glowing.add(SkillModel.spawn(painted, eye, "bladeweaver", "flare", size));
+            else {
+                SkillVfx.move(glowing.get(number), eye);
+                SkillModel.pose(glowing.get(number), new Vector3f(), new Vector3f(size), new Quaternionf(), 1);
+            }
+            if (left == 0) SkillModel.scatter(painted, eye, null, "bladeweaver", "flame", 5, 1.6, 1, 0.9f, 10);
         }
+        if (left == 0) dim();
+    }
+
+    private void dim() {
+        glowing.forEach(ItemDisplay::remove);
+        glowing.clear();
     }
 
     private boolean isLooking(Player player) {
@@ -180,7 +209,7 @@ final class StrixGaze implements Listener {
         if (player.isDead() || !player.isValid()) return;
         her.nip(player, settings.damage() / FEATHERS);
         player.getWorld().playSound(Sound.sound(PIERCES, Sound.Source.HOSTILE, 1.4f, 0.8f), player);
-        player.getWorld().spawnParticle(Particle.BLOCK, player.getLocation().add(0, CHEST, 0), 20, 0.3, 0.4, 0.3, Material.SMOOTH_QUARTZ.createBlockData());
+        BlockBurst.show(player, player.getLocation().add(0, CHEST, 0), Material.SMOOTH_QUARTZ, 20, 0.3, 0.4);
     }
 
     private void turn(Player player) {
@@ -204,7 +233,7 @@ final class StrixGaze implements Listener {
         her.effects.hide(player, GLAZE);
         EffectData stun = Bukkit.getServer().getSpellbookAPI().getLibrary().getEffectByID(STUN);
         if (stun != null) player.removeEffect(stun);
-        player.getWorld().spawnParticle(Particle.BLOCK, player.getLocation().add(0, 1, 0), 60, 0.3, 0.6, 0.3, Material.SMOOTH_QUARTZ.createBlockData());
+        BlockBurst.show(player, player.getLocation().add(0, 1, 0), Material.SMOOTH_QUARTZ, 60, 0.3, 0.6);
         player.getWorld().playSound(Sound.sound(SHATTER, Sound.Source.HOSTILE, 1.5f, 0.8f), player);
     }
 

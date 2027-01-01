@@ -3,11 +3,15 @@ package de.erethon.aether.creature.boss;
 import de.erethon.hecate.ui.OmenBar;
 import de.erethon.spellbook.aoe.telegraph.Telegraph;
 import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
+import de.erethon.spellbook.spells.vfx.PlainParticles;
+import de.erethon.spellbook.spells.vfx.SkillLook;
+import de.erethon.spellbook.spells.vfx.SkillModel;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.entity.Player;
+import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -60,7 +64,9 @@ final class StrixSentence {
         if (left == STAYS) her.play(STOPS, 2, 0.5f);
         if (left > 0) return false;
         her.play(LANDS, 1.4f, 0.5f);
-        place.getWorld().spawnParticle(Particle.SCULK_SOUL, place.clone().add(0, 0.5, 0), 60, RADIUS / 2, 0.3, RADIUS / 2, 0.08);
+        Location struck = place.clone().add(0, 0.5, 0);
+        PlainParticles.show(her.getBukkitLivingEntity(), struck, viewer -> viewer.spawnParticle(Particle.SCULK_SOUL, struck, 60, RADIUS / 2, 0.3, RADIUS / 2, 0.08));
+        SkillModel.scatter(SkillLook.painted(her.getBukkitLivingEntity()), struck, new Vector(0, 1, 0), "shadow", "shard", 10, RADIUS, 1, 1.2f, 12);
         for (Player player : players) {
             if (Math.abs(player.getY() - place.getY()) <= 3 && StrixSection.away(player, place) <= RADIUS) her.hurt(player, DEADLY, 0.3);
         }

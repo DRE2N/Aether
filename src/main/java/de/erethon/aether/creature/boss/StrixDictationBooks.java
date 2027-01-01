@@ -1,8 +1,13 @@
 package de.erethon.aether.creature.boss;
 
 import de.erethon.spellbook.spells.vfx.ModelProp;
+import de.erethon.spellbook.spells.vfx.PlainParticles;
+import de.erethon.spellbook.spells.vfx.SkillLook;
+import de.erethon.spellbook.spells.vfx.SkillModel;
 import org.bukkit.Location;
 import org.bukkit.Particle;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -27,6 +32,8 @@ final class StrixDictationBooks {
     /** The book lies that high on its desk, at the size of the desk. */
     private static final double BOOK_UP = 1.75;
     private static final int TRAIL = 3;
+    private static final int TRAIL_TICKS = 12;
+    private static final double SEEN_FROM = 48;
 
     private static final class Flight {
         private final ModelProp book;
@@ -41,6 +48,7 @@ final class StrixDictationBooks {
         }
     }
 
+    private final LivingEntity her;
     private final List<@Nullable ModelProp> desks;
     private final List<ModelProp> books = new ArrayList<>();
     private final List<Flight> flights = new ArrayList<>();
@@ -53,7 +61,8 @@ final class StrixDictationBooks {
      * @param size  of a desk
      * @param ticks that a book is in the air
      */
-    StrixDictationBooks(@NotNull List<@Nullable ModelProp> desks, double size, int ticks) {
+    StrixDictationBooks(@NotNull LivingEntity her, @NotNull List<@Nullable ModelProp> desks, double size, int ticks) {
+        this.her = her;
         this.desks = desks;
         this.size = size;
         this.ticks = ticks;
@@ -103,10 +112,14 @@ final class StrixDictationBooks {
 
     /** Tells the eye which way they have come. */
     private void trail(Location from, Location to) {
-        for (int i = 1; i <= TRAIL; i++) {
-            Location place = from.clone().add(to.toVector().subtract(from.toVector()).multiply((double) i / TRAIL)).add(0, BOOK_UP, 0);
-            place.getWorld().spawnParticle(Particle.END_ROD, place, 2, 0.15, 0.15, 0.15, 0.005, null, true);
-        }
+        Location start = from.clone().add(0, BOOK_UP, 0);
+        Vector way = to.toVector().subtract(from.toVector());
+        PlainParticles.show(her, start, SEEN_FROM, viewer -> {
+            for (int i = 1; i <= TRAIL; i++) {
+                viewer.spawnParticle(Particle.END_ROD, start.clone().add(way.clone().multiply((double) i / TRAIL)), 2, 0.15, 0.15, 0.15, 0.005, null, true);
+            }
+        });
+        SkillModel.flash(SkillLook.painted(her), start, start.toVector().add(way), "hierophant", "beam_glow", 0.5f, TRAIL_TICKS);
     }
 
     /** All desks have their own book again. It looks like the one that has landed there. */

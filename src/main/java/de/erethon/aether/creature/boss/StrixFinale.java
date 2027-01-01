@@ -6,6 +6,10 @@ import de.erethon.hecate.ui.OmenBar;
 import de.erethon.spellbook.aoe.telegraph.Telegraph;
 import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
 import de.erethon.spellbook.aoe.telegraph.TelegraphVolume;
+import de.erethon.spellbook.spells.vfx.BlockBurst;
+import de.erethon.spellbook.spells.vfx.PlainParticles;
+import de.erethon.spellbook.spells.vfx.SkillLook;
+import de.erethon.spellbook.spells.vfx.SkillModel;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Color;
@@ -66,6 +70,9 @@ final class StrixFinale extends StrixSection {
     private static final double WRATH = 0.5;
     private static final int WRATH_SHOWN = 60;
     private static final int WRATH_GLOWS = 4;
+    private static final double SEEN_FROM = 48;
+    /** How far the hoop of a ring of size 1 is from its middle. */
+    private static final double RING_RADIUS = 0.42;
     private static final double BODY_UP = 2.4;
     /** Whoever is that close, in blocks for the model in its normal size, is in reach of her wings when she turns. */
     private static final double CLOSE = 5;
@@ -203,7 +210,7 @@ final class StrixFinale extends StrixSection {
     private void slam(Location place, double radius) {
         play(place, IMPACT, 3, 0.6f);
         Telegraph.circle(place, radius).by(her.getBukkitLivingEntity()).aura().style(TelegraphStyle.QUAKE).volume(TelegraphVolume.WAVE).strike(12).show();
-        place.getWorld().spawnParticle(Particle.BLOCK, place.clone().add(0, 0.3, 0), 160, radius / 2, 0.2, radius / 2, place.clone().subtract(0, 0.5, 0).getBlock().getBlockData());
+        BlockBurst.ground(her.getBukkitLivingEntity(), place.clone().add(0, 0.3, 0), 160, radius / 2);
     }
 
     /** From now on she hardly rests, and some of her attacks get longer. */
@@ -219,7 +226,8 @@ final class StrixFinale extends StrixSection {
         if (age() % WRATH_GLOWS != 0) return;
         // Her head goes everywhere while she attacks, but her body stays about here.
         Location body = her.getBukkitEntity().getLocation().add(0, BODY_UP * her.size(), 0);
-        body.getWorld().spawnParticle(Particle.DUST, body, 6, 0.9, 0.7, 0.9, 0, new Particle.DustOptions(EMBER, 1.8f), true);
+        PlainParticles.show(her.getBukkitLivingEntity(), body, SEEN_FROM, viewer -> viewer.spawnParticle(Particle.DUST, body, 6, 0.9, 0.7, 0.9, 0, new Particle.DustOptions(EMBER, 1.8f), true));
+        SkillModel.scatter(SkillLook.painted(her.getBukkitLivingEntity()), body, new Vector(0, 1, 0), "bladeweaver", "flame", 2, 1.5 * her.size(), 1, (float) (0.9 * her.size()), 12);
     }
 
     // -- What comes when
@@ -350,10 +358,14 @@ final class StrixFinale extends StrixSection {
         Location middle = her.getBukkitEntity().getLocation();
         play(middle, WINGS, 2.5f, frame == WHIRL_AT ? 1.1f : 0.8f);
         double radius = her.size() * (frame == WHIRL_AT ? 3.5 : 8);
-        for (int angle = 0; angle < 360; angle += 20) {
-            Vector way = StrixHalls.way(angle);
-            middle.getWorld().spawnParticle(Particle.CLOUD, middle.clone().add(way.clone().multiply(radius)).add(0, 0.4, 0), 0, way.getX(), 0.1, way.getZ(), 0.45);
-        }
+        PlainParticles.show(her.getBukkitLivingEntity(), middle, SEEN_FROM, viewer -> {
+            for (int angle = 0; angle < 360; angle += 20) {
+                Vector way = StrixHalls.way(angle);
+                viewer.spawnParticle(Particle.CLOUD, middle.clone().add(way.clone().multiply(radius)).add(0, 0.4, 0), 0, way.getX(), 0.1, way.getZ(), 0.45);
+            }
+        });
+        SkillModel.ring(SkillLook.painted(her.getBukkitLivingEntity()), middle.clone().add(0, 0.5, 0), new Vector(0, 1, 0), "swordstorm",
+                (float) (radius / RING_RADIUS), (float) ((radius + 3) / RING_RADIUS), 10);
     }
 
     private void rain() {
@@ -365,7 +377,8 @@ final class StrixFinale extends StrixSection {
         rainAt = age() + 1;
         her.screech();
         Location above = her.eyes().add(0, 1, 0);
-        above.getWorld().spawnParticle(Particle.CLOUD, above, 40, 1.5, 1, 1.5, 0.15);
+        PlainParticles.show(her.getBukkitLivingEntity(), above, SEEN_FROM, viewer -> viewer.spawnParticle(Particle.CLOUD, above, 40, 1.5, 1, 1.5, 0.15));
+        SkillModel.scatter(SkillLook.painted(her.getBukkitLivingEntity()), above, new Vector(0, 1, 0), "swordstorm", "shard", 9, 5, 0.6, 1.4f, 14);
     }
 
     private void featherRises() {
@@ -383,7 +396,7 @@ final class StrixFinale extends StrixSection {
 
     private void featherLands(Location place, List<Player> hit) {
         play(place, FEATHER_LANDS, 1.2f, 0.7f);
-        place.getWorld().spawnParticle(Particle.BLOCK, place.clone().add(0, 0.2, 0), 12, 0.4, 0.1, 0.4, Material.SAND.createBlockData());
+        BlockBurst.show(her.getBukkitLivingEntity(), place.clone().add(0, 0.2, 0), Material.SAND, 12, 0.4, 0.1);
         hit.forEach(player -> her.nip(player, RAIN_DAMAGE));
     }
 

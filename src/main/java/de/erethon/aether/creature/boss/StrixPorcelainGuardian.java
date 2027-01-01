@@ -150,7 +150,7 @@ public abstract class StrixPorcelainGuardian extends StrixPorcelain implements S
         playScene("wake", FREE_AT, 0);
         sound(WAKES, 2, 0.5f);
         sound(CRACK, 2, 0.6f);
-        StrixPorcelainShards.dust(chest(), 30, 0.8);
+        StrixPorcelainShards.dust(getBukkitLivingEntity(), chest(), 30, 0.8);
     }
 
     private void step() {
@@ -295,7 +295,7 @@ public abstract class StrixPorcelainGuardian extends StrixPorcelain implements S
         hideBones(name -> isLost(name, lost));
         sound(SHATTER, 2, 0.8f);
         sound(CRACK, 2, 0.8f);
-        StrixPorcelainShards.burst(chest(), getY(), 0.6 * size());
+        StrixPorcelainShards.burst(getBukkitLivingEntity(), chest(), getY(), 0.6 * size());
     }
 
     /** Only its feet and its patience. Its attacks stay as everybody has learned them. */

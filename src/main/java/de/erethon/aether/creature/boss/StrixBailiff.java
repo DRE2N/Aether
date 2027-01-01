@@ -79,6 +79,6 @@ public class StrixBailiff extends StrixPorcelainGuardian {
         if (!move.animation().equals("fist")) return;
         sound(IMPACT, 2, 0.8f);
         sound(CLINK, 1.2f, 0.6f);
-        StrixPorcelainShards.dust(impact.clone().add(0, 0.3, 0), 30, 1.2);
+        StrixPorcelainShards.dust(getBukkitLivingEntity(), impact.clone().add(0, 0.3, 0), 30, 1.2);
     }
 }

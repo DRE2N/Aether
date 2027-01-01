@@ -2,7 +2,9 @@ package de.erethon.aether.creature.boss;
 
 import de.erethon.aether.creature.NPCData;
 import de.erethon.hecate.ui.OmenBar;
+import de.erethon.spellbook.aoe.telegraph.Telegraph;
 import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
+import de.erethon.spellbook.spells.vfx.PlainParticles;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.minecraft.world.entity.EntityType;
@@ -411,9 +413,10 @@ public class TwinsBoss extends ActionBoss {
                 lash(start, start.clone().add(lane.direction().clone().multiply(lane.length())));
                 continue;
             }
+            lane.flash(getBukkitLivingEntity(), TelegraphStyle.FROST);
             for (double way = 0.5; way < lane.length(); way += 1) {
-                Location point = lane.from().clone().add(lane.direction().clone().multiply(way));
-                point.getWorld().spawnParticle(Particle.SPLASH, point.add(0, 0.2, 0), 10, lane.width() / 4, 0.3, lane.width() / 4, 0.2);
+                Location point = lane.from().clone().add(lane.direction().clone().multiply(way)).add(0, 0.2, 0);
+                PlainParticles.show(getBukkitLivingEntity(), point, viewer -> viewer.spawnParticle(Particle.SPLASH, point, 10, lane.width() / 4, 0.3, lane.width() / 4, 0.2));
             }
         }
         sound(iva ? IVA_SWING : SLAM_SOUND, 2, 1);
@@ -485,7 +488,8 @@ public class TwinsBoss extends ActionBoss {
     @Override
     protected void onStrike(@NotNull BossMove move, @NotNull Strike strike, @NotNull Location impact) {
         if (!move.animation().equals("slam") || strike.shape() != Strike.Shape.CIRCLE) return;
-        impact.getWorld().spawnParticle(Particle.SPLASH, impact.clone().add(0, 0.2, 0), 60, strike.reach() / 2, 0.2, strike.reach() / 2, 0.2);
+        Telegraph.circle(impact, strike.reach() * size()).by(getBukkitLivingEntity()).aura().style(TelegraphStyle.FROST).strike(8).show();
+        PlainParticles.show(getBukkitLivingEntity(), impact, viewer -> viewer.spawnParticle(Particle.SPLASH, impact.clone().add(0, 0.2, 0), 60, strike.reach() / 2, 0.2, strike.reach() / 2, 0.2));
         sound(SLAM_SOUND, 2, 1);
     }
 
