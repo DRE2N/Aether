@@ -591,4 +591,10 @@ public abstract class AbstractAetherBoss extends ModelledMob {
     protected void playBossSound(Sound sound, float volume, float pitch) {
         getBukkitEntity().getWorld().playSound(getBukkitEntity().getLocation(), sound, volume, pitch);
     }
+
+    /** Whoever leads it decides how it moves. */
+    @Override
+    protected boolean canRun() {
+        return false;
+    }
 }

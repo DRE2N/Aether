@@ -108,4 +108,10 @@ abstract class BossHelper extends ModelledMob {
     private double away(Player player) {
         return player.getLocation().distance(getBukkitEntity().getLocation());
     }
+
+    /** Whoever leads it decides how it moves. */
+    @Override
+    protected boolean canRun() {
+        return false;
+    }
 }

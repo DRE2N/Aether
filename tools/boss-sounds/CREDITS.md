@@ -15,3 +15,7 @@ required. Unpack each into the folder named here and pass their parent folder to
 | `ghost` | Ghost breath | https://opengameart.org/content/ghost-breath |
 
 The sounds in `strix` (three hoots and a screech) are not from a pack. They were synthesised for her.
+
+The howl in `wolf` is a wolf in Denali National Park, recorded by the National Park Service and in the public domain. They ask to
+be named: "National Park Service". It was cut, cleaned of the hum below it and made mono.
+https://www.nps.gov/subjects/sound/sounds-wolf.htm (terms: https://www.nps.gov/subjects/sound/gallery.htm)

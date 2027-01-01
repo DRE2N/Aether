@@ -16,15 +16,8 @@ public class Hellhound extends ModelledMob {
 
     /** Length of the animation in which it rises from the ashes. */
     private static final int RISE_TICKS = 46;
-    /** Blocks per tick from which on it runs instead of walking. */
-    private static final double RUNS_FROM = 0.15;
-    /** A single step after somebody it has pushed away is not a run. */
-    private static final int RUNS_AFTER = 3;
     /** From its mouth to the farthest place where it bites. */
     private static final double BITE = 0.6;
-
-    private boolean running;
-    private int fastTicks;
 
     protected Hellhound(EntityType<? extends Mob> type, Level world) {
         super(type, world);
@@ -57,26 +50,5 @@ public class Hellhound extends ModelledMob {
         Vec3 ahead = Vec3.directionFromRotation(0, getYRot()).scale(Math.max(0, reach() - BITE * size()));
         Vector head = new Vector(getX() + ahead.x, getY(), getZ() + ahead.z);
         return super.meleeBounds().union(head).union(head.setY(getY() + 1));
-    }
-
-    @Override
-    public void tick() {
-        double x = getX(), z = getZ();
-        super.tick();
-        if (isRemoved() || isDeadOrDying()) return;
-        boolean fast = Math.hypot(getX() - x, getZ() - z) > RUNS_FROM && onGround();
-        fastTicks = fast ? fastTicks + 1 : 0;
-        if (running && !fast) {
-            running = false;
-            getModel().getAnimationComponent().playAnimation("walk", true, 4);
-        } else if (!running && fastTicks >= RUNS_AFTER && !getModel().getAnimationComponent().isBusy()) {
-            running = getModel().getAnimationComponent().playAnimation("run", true, 4);
-        }
-    }
-
-    @Override
-    public void play(String animation, int fade) {
-        running = false;
-        super.play(animation, fade);
     }
 }

@@ -548,6 +548,11 @@ Targets entities that hurt this NPC.
 - `walkSpeedModifier` - Walking speed when avoiding (e.g., 0.2)
 - `sprintSpeedModifier` - Sprint speed when avoiding (e.g., 0.3)
 
+### Running
+
+A model with an animation called `run` uses it instead of `walk` while its mob is faster than 3 blocks per second. Bosses and their
+helpers decide themselves how they move.
+
 ### Ordinary Blows of Models
 
 ```yaml

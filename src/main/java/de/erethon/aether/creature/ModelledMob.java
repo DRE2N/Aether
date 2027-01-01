@@ -39,6 +39,11 @@ public class ModelledMob extends AetherBaseMob {
             .whole(BLOW_TICKS, "Length of the blow (ticks)", 0, 0, 100, "Length of its animation called attack, in which the blow has to land after 10 ticks. With 0, the animation only begins when it hits.")
             .build();
 
+    /** Blocks per tick from which on it runs instead of walking. */
+    private static final double RUNS_FROM = 0.15;
+    /** A single step after somebody it has pushed away is not a run. */
+    private static final int RUNS_AFTER = 3;
+
     private static final NamespacedKey MARKER_KEY = new NamespacedKey("erethon", "no_nametag");
 
     private ModeledEntity model;
@@ -49,6 +54,8 @@ public class ModelledMob extends AetherBaseMob {
     private final double reachHeight;
     private final int blowTicks;
     private int struckAt = -100;
+    private boolean running;
+    private int fastTicks;
 
     public ModelledMob(EntityType<? extends Mob> type, Level world) {
         super(type, world);
@@ -173,6 +180,7 @@ public class ModelledMob extends AetherBaseMob {
     }
 
     public void play(String animation, int fade) {
+        running = false;
         model.getAnimationComponent().playAnimation(animation, false, fade);
     }
 
@@ -190,6 +198,7 @@ public class ModelledMob extends AetherBaseMob {
             return;
         }
         if (model.hasAnimation("attack")) {
+            running = false;
             model.playAnimation("attack", false, false);
         }
     }
@@ -248,6 +257,23 @@ public class ModelledMob extends AetherBaseMob {
         model.setMarkForRemoval(true);
     }
 
+    /** Whether it runs by itself when it is fast. Its model needs an animation called run. */
+    protected boolean canRun() {
+        return model.hasAnimation("run");
+    }
+
+    private void runIfFast(double moved) {
+        if (isRemoved() || isDeadOrDying() || !canRun()) return;
+        boolean fast = moved > RUNS_FROM && onGround();
+        fastTicks = fast ? fastTicks + 1 : 0;
+        if (running && !fast) {
+            running = false;
+            model.getAnimationComponent().playAnimation("walk", true, 4);
+        } else if (!running && fastTicks >= RUNS_AFTER && !model.getAnimationComponent().isBusy()) {
+            running = model.getAnimationComponent().playAnimation("run", true, 4);
+        }
+    }
+
     private void syncSkeletonWithEntity() {
         if (isDeadOrDying()) return;
         model.getSkeleton().setCurrentHeadPitch(getXRot());
@@ -262,6 +288,7 @@ public class ModelledMob extends AetherBaseMob {
 
     @Override
     public void tick() {
+        double x = getX(), z = getZ();
         super.tick();
         syncSkeletonWithEntity();
         if (model.isTickedByOwner()) model.tick();
@@ -273,6 +300,7 @@ public class ModelledMob extends AetherBaseMob {
             AnimationStateType shown = model.getAnimationComponent().getAnimationManager() == null ? targetState : model.getAnimationComponent().getAnimationManager().getCurrentType();
             if (shown != targetState && model.hasAnimation(targetState.name().toLowerCase())) model.playAnimation(targetState.name().toLowerCase(), false, true);
         }
+        runIfFast(Math.hypot(getX() - x, getZ() - z));
         if (display != null) display.moveModelAnchor();
     }
 }
