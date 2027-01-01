@@ -166,6 +166,22 @@ attributes:
     value: -12
 ```
 
+The curve is the normal mob on the map. Everything stronger or weaker gets a
+`rank`, which multiplies the curve. `trash` is the default.
+
+| Rank | For | Fight alone |
+| --- | --- | --- |
+| `minion` | summoned creatures and swarms | 2-4 s |
+| `trash` | normal mobs on the map | 7-10 s |
+| `dungeon` | normal mobs in dungeons | 10-15 s |
+| `veteran` | tough ones on the map and in dungeons | 16-23 s |
+| `elite` | elites and leaders | 30-45 s |
+| `boss` | bosses and guardians | made for groups |
+
+Offsets do not grow with the level, so a mob with several levels should only
+use a rank. On a fixed level they can make a mob up to 30 % weaker or stronger.
+Arrows of bows and crossbows deal 80 % of the attack of the mob.
+
 Reload Aether after changing the curve file. The curves apply to new spawns.
 Saved mobs keep their existing stats until their creature version is bumped or
 they respawn.

@@ -111,10 +111,10 @@ import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ChargedProjectiles;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.storage.ValueInput;
@@ -129,7 +129,9 @@ import org.bukkit.craftbukkit.CraftSound;
 import org.bukkit.craftbukkit.CraftWorld;
 import org.bukkit.craftbukkit.entity.CraftEntity;
 import org.bukkit.craftbukkit.entity.CraftLivingEntity;
+import org.bukkit.craftbukkit.event.CraftEventFactory;
 import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitRunnable;
@@ -152,6 +154,7 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
     private static final int DEFAULT_TARGET_RANGE = 32;
     private static final String DEFAULT_TEAM_ID = "mobs";
     private static final int PROVOKED_TICKS = 100;
+    private static final float ARROW_SPEED = 1.6f;
     private static final int LIGHT_CHECK_TICKS = 10;
     private static final @Nullable EntityDataAccessor<Boolean> DISPLAY_IMMUNE_TO_ZOMBIFICATION = findZombificationImmunity();
 
@@ -1591,43 +1594,31 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         return behaviorController != null && behaviorController.shouldSuppressCombatGoals();
     }
 
+    /** Bows and crossbows shoot the same {@link MobArrow}, so the damage of both comes from the attack of the mob. */
     @Override
     public void performRangedAttack(LivingEntity target, float distanceFactor) {
-        if (getItemInHand(InteractionHand.MAIN_HAND).getItem() == Items.CROSSBOW) { // We need to handle crossbow attacks separately
-            performCrossbowAttack(this, 1.6F);
+        if (!(level() instanceof ServerLevel serverLevel)) return;
+        boolean crossbow = getMainHandItem().is(Items.CROSSBOW);
+        InteractionHand hand = ProjectileUtil.getWeaponHoldingHand(this, crossbow ? Items.CROSSBOW : Items.BOW);
+        ItemStack weapon = getItemInHand(hand);
+        ItemStack ammunition = getProjectile(weapon);
+        if (ammunition.isEmpty()) ammunition = new ItemStack(Items.ARROW);
+        if (crossbow) weapon.set(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY);
+
+        MobArrow arrow = new MobArrow(this, ammunition, weapon);
+        double x = target.getX() - getX();
+        double z = target.getZ() - getZ();
+        double y = target.getY(0.3333333333333333) - arrow.getY() + Math.sqrt(x * x + z * z) * 0.2;
+        Projectile.Delayed<MobArrow> shot = Projectile.spawnProjectileUsingShootDelayed(arrow, serverLevel, ammunition, x, y, z,
+                ARROW_SPEED, 14 - serverLevel.getDifficulty().getId() * 4);
+        EntityShootBowEvent event = CraftEventFactory.callEntityShootBowEvent(this, weapon, arrow.getPickupItem(), arrow, hand, distanceFactor, true);
+        if (event.isCancelled()) {
+            event.getProjectile().remove();
             return;
         }
-        net.minecraft.world.InteractionHand hand = ProjectileUtil.getWeaponHoldingHand(this, Items.BOW); // Paper - call EntityShootBowEvent
-        ItemStack itemInHand = this.getItemInHand(hand); // Paper - call EntityShootBowEvent
-        ItemStack projectile = this.getProjectile(itemInHand);
-        AbstractArrow arrow = this.getArrow(projectile, distanceFactor, itemInHand);
-        double d = target.getX() - this.getX();
-        double d1 = target.getY(0.3333333333333333) - arrow.getY();
-        double d2 = target.getZ() - this.getZ();
-        double squareRoot = Math.sqrt(d * d + d2 * d2);
-        if (this.level() instanceof ServerLevel serverLevel) {
-            Projectile.Delayed<AbstractArrow> delayedEntity = Projectile.spawnProjectileUsingShootDelayed( // Paper - delayed
-                    arrow, serverLevel, projectile, d, d1 + squareRoot * 0.2F, d2, 1.6F, 14 - serverLevel.getDifficulty().getId() * 4
-            );
-
-            // Paper start - call EntityShootBowEvent
-            org.bukkit.event.entity.EntityShootBowEvent event = org.bukkit.craftbukkit.event.CraftEventFactory.callEntityShootBowEvent(this, itemInHand, arrow.getPickupItem(), arrow, hand, distanceFactor, true);
-            if (event.isCancelled()) {
-                event.getProjectile().remove();
-                return;
-            }
-
-            if (event.getProjectile() == arrow.getBukkitEntity()) {
-                delayedEntity.spawn();
-            }
-            // Paper end - call EntityShootBowEvent
-        }
-
-        this.playSound(SoundEvents.SKELETON_SHOOT, 1.0F, 1.0F / (this.getRandom().nextFloat() * 0.4F + 0.8F));
-    }
-
-    protected AbstractArrow getArrow(ItemStack arrow, float velocity, @Nullable ItemStack weapon) {
-        return ProjectileUtil.getMobArrow(this, arrow, velocity, weapon);
+        if (event.getProjectile() == arrow.getBukkitEntity()) shot.spawn();
+        playSound(crossbow ? SoundEvents.CROSSBOW_SHOOT : SoundEvents.SKELETON_SHOOT, 1, 1 / (getRandom().nextFloat() * 0.4f + 0.8f));
+        if (crossbow) onCrossbowAttackPerformed();
     }
 
     private void applySpawnAttributes() {
