@@ -6,6 +6,7 @@ import de.erethon.spellbook.aoe.telegraph.Telegraph;
 import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
 import de.erethon.spellbook.aoe.telegraph.TelegraphVolume;
 import de.erethon.spellbook.spells.vfx.ModelProp;
+import de.erethon.spellbook.spells.vfx.PlainParticles;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
@@ -168,7 +169,7 @@ final class StrixDictation extends StrixTrial {
     StrixDictation(@NotNull StrixBoss her) {
         super(her);
         for (int angle : StrixHalls.PLACES) desks.add(new Desk(angle));
-        books = new StrixDictationBooks(desks.stream().map(desk -> desk.model).toList(), DESK_SIZE, SWAP_TICKS);
+        books = new StrixDictationBooks(her.getBukkitLivingEntity(), desks.stream().map(desk -> desk.model).toList(), DESK_SIZE, SWAP_TICKS);
     }
 
     @Override
@@ -371,7 +372,7 @@ final class StrixDictation extends StrixTrial {
         for (ItemDisplay step : steps) signs.change(step, null);
         desks.forEach(Desk::invite);
         flash(desk.circle, SPLASH, TelegraphStyle.PYRE, false);
-        desk.circle.getWorld().spawnParticle(Particle.SQUID_INK, desk.circle.clone().add(0, 1, 0), 90, 1.1, 0.6, 1.1, 0.12);
+        ink(desk.circle.clone().add(0, 1, 0), 90, 1.1, 0.6, 0.12);
         play(desk.circle, INK, 1.8f, 0.7f);
         play(WRONG, 1.4f, 0.6f);
         for (Player player : players()) if (away(player, desk.circle) <= SPLASH + SHOULDER) her.hurt(player, settings().dictation().splashDamage(), 0.5);
@@ -399,7 +400,7 @@ final class StrixDictation extends StrixTrial {
             later(DROP_TICKS - DROP_FALLS, () -> drop[0].teleport(place));
             blasts.strike(her.getBukkitLivingEntity(), Blasts.Area.circle(place, DROP), DROP_TICKS, TelegraphVolume.NONE, hit -> {
                 signs.remove(drop[0]);
-                place.getWorld().spawnParticle(Particle.SQUID_INK, place.clone().add(0, 0.4, 0), 70, 1.3, 0.2, 1.3, 0.08);
+                ink(place.clone().add(0, 0.4, 0), 70, 1.3, 0.2, 0.08);
                 play(place, INK, 1.4f, 1);
                 hit.forEach(player -> her.hurt(player, settings().dictation().dropDamage(), 0.3));
             });
@@ -410,15 +411,18 @@ final class StrixDictation extends StrixTrial {
     @Override
     protected int punish(int round) {
         int ticks = super.punish(round);
-        later(DodgeCue.TICKS - WAVE_TICKS, () -> play(WAVE, 1.6f, 0.6f));
+        later(DodgeCue.TICKS - WAVE_TICKS, () -> {
+            play(WAVE, 1.6f, 0.6f);
+            mark(Telegraph.circle(middle(), StrixHalls.RADIUS).by(her.getBukkitLivingEntity()).aura().style(TelegraphStyle.SHADOW).volume(TelegraphVolume.WAVE)
+                    .onlyFor(viewer -> !PlainParticles.wantedBy(viewer)).strike(WAVE_TICKS));
+        });
         for (int i = 0; i <= WAVE_TICKS; i++) {
             double radius = StrixHalls.RADIUS * i / WAVE_TICKS;
-            later(DodgeCue.TICKS - WAVE_TICKS + i, () -> {
+            later(DodgeCue.TICKS - WAVE_TICKS + i, () -> PlainParticles.show(her.getBukkitLivingEntity(), middle(), 2 * StrixHalls.RADIUS, viewer -> {
                 for (int angle = 0; angle < 360; angle += 12) {
-                    Location place = StrixHalls.at(middle(), angle, radius).add(0, 0.5, 0);
-                    place.getWorld().spawnParticle(Particle.SQUID_INK, place, 2, 0.4, 0.4, 0.4, 0.02);
+                    viewer.spawnParticle(Particle.SQUID_INK, StrixHalls.at(middle(), angle, radius).add(0, 0.5, 0), 2, 0.4, 0.4, 0.4, 0.02);
                 }
-            });
+            }));
         }
         return ticks;
     }

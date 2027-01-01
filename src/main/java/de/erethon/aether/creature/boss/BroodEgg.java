@@ -1,14 +1,18 @@
 package de.erethon.aether.creature.boss;
 
 import de.erethon.aether.creature.NPCData;
+import de.erethon.spellbook.spells.vfx.BlockBurst;
+import de.erethon.spellbook.spells.vfx.PlainParticles;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.World;
+import org.bukkit.entity.LivingEntity;
 
 /** An egg of the Broodmother. Its shell shows how far it is: dull, then glowing, and at last something knocks from inside. */
 public class BroodEgg extends FixedMob {
@@ -35,7 +39,7 @@ public class BroodEgg extends FixedMob {
     void appear() {
         Location place = getBukkitEntity().getLocation();
         play(Sound.ENTITY_SLIME_SQUISH, 0.5f);
-        place.getWorld().spawnParticle(Particle.ITEM_SLIME, place.add(0, 0.5, 0), 20, 0.5, 0.3, 0.5, 0.1);
+        slime(getBukkitLivingEntity(), place.add(0, 0.5, 0), 20, 0.5, 0.3);
     }
 
     /**
@@ -68,9 +72,14 @@ public class BroodEgg extends FixedMob {
         Location place = getBukkitEntity().getLocation();
         play(Sound.ENTITY_TURTLE_EGG_BREAK, 0.6f);
         play(Sound.BLOCK_HONEY_BLOCK_BREAK, 0.7f);
-        place.getWorld().spawnParticle(Particle.ITEM_SLIME, place.add(0, 1, 0), 30, 0.5, 0.5, 0.5, 0.1);
+        slime(getBukkitLivingEntity(), place.add(0, 1, 0), 30, 0.5, 0.5);
         getModel().removeWithDeathAnimation();
         remove(RemovalReason.KILLED);
+    }
+
+    static void slime(LivingEntity source, Location place, int count, double wide, double high) {
+        PlainParticles.show(source, place, viewer -> viewer.spawnParticle(Particle.ITEM_SLIME, place, count, wide, high, wide, 0.1));
+        BlockBurst.pieces(source, place, Material.SLIME_BLOCK, 2 * count, wide, high);
     }
 
     private void play(Sound sound, float pitch) {

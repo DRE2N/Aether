@@ -523,7 +523,14 @@ public class NPCData implements Cloneable {
         if (displayType == net.minecraft.world.entity.EntityTypes.PLAYER) {
             displayType = net.minecraft.world.entity.EntityTypes.MANNEQUIN; // Legacy support
         }
-        mobCategoryOverride = MobCategory.valueOf(cfg.getString("mobCategory", "MONSTER").toUpperCase());
+        String category = cfg.getString("mobCategory", "MONSTER");
+        try {
+            mobCategoryOverride = MobCategory.valueOf(category.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            // A typo would otherwise cost the mob the rest of its file
+            mobCategoryOverride = MobCategory.MONSTER;
+            Aether.addException(ID, "Unknown mobCategory " + category, "Use one of: " + String.join(", ", java.util.Arrays.stream(MobCategory.values()).map(Enum::name).toList()), null);
+        }
         // Localized names
         displayName = Component.translatable("aether.entity." + getID().toLowerCase() + ".name");
         if (cfg.getConfigurationSection("name") != null) {
@@ -726,7 +733,7 @@ public class NPCData implements Cloneable {
                 HItem hitem = plugin.getItemLibrary().get(NamespacedKey.fromString(split[0]));
                 if (hitem == null) {
                     Aether.addException(ID, "Could not find item " + split[0], "Ensure the item exists in the item library", null);
-                    return;
+                    continue; // The rest of the file still counts
                 }
                 loot.put(hitem, chance);
             }

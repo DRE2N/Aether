@@ -38,7 +38,7 @@ public final class Cues {
     /** A short flash above the head right before an attack. */
     public static void flash(AetherBaseMob mob) {
         Location head = mob.getBukkitEntity().getLocation().add(0, mob.getBbHeight() + 0.1, 0);
-        SkillModel.pop(SkillLook.EVERYONE, head, "vanguard", "flare", 0.2f, 0.7f, 8);
+        SkillModel.pop(new SkillLook(mob.getBukkitLivingEntity(), true), head, "vanguard", "flare", 0.2f, 0.7f, 8);
     }
 
     static void sound(AetherBaseMob mob, Sound sound, float volume, float pitch) {

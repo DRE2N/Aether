@@ -3,10 +3,13 @@ package de.erethon.aether.creature.boss;
 import de.erethon.aether.combat.StrixSettings;
 import de.erethon.aether.creature.AetherBaseMob;
 import de.erethon.hecate.ui.OmenBar;
+import de.erethon.spellbook.spells.vfx.BlockBurst;
+import de.erethon.spellbook.spells.vfx.PlainParticles;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
@@ -104,7 +107,7 @@ abstract class StrixTrial extends StrixSection {
         later(DodgeCue.TICKS, () -> {
             play(LOST, 1.4f, 0.7f);
             for (Player player : players()) {
-                player.getWorld().spawnParticle(Particle.SQUID_INK, player.getLocation().add(0, 0.6, 0), 30, 0.6, 0.4, 0.6, 0.05);
+                ink(player.getLocation().add(0, 0.6, 0), 30, 0.6, 0.4, 0.05);
                 her.hurt(player, settings().trials().failDamage(), 0.4);
             }
         });
@@ -117,6 +120,11 @@ abstract class StrixTrial extends StrixSection {
     }
 
     // -- What it can use besides the methods of a section
+
+    protected final void ink(@NotNull Location place, int count, double wide, double high, double speed) {
+        PlainParticles.show(her.getBukkitLivingEntity(), place, viewer -> viewer.spawnParticle(Particle.SQUID_INK, place, count, wide, high, wide, speed));
+        BlockBurst.pieces(her.getBukkitLivingEntity(), place, Material.BLACK_CONCRETE, count, wide, high);
+    }
 
     protected final @NotNull StrixSettings settings() {
         return her.settings();

@@ -1,12 +1,13 @@
 package de.erethon.aether.creature.boss;
 
 import de.erethon.aether.Aether;
+import de.erethon.spellbook.spells.vfx.BlockBurst;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.Particle;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
@@ -28,7 +29,7 @@ final class StrixPorcelainShards {
     private static final int LIES_FOR = 8;
 
     /** From the middle of the body to all sides and down to the ground, where they lie for a moment. */
-    static void burst(@NotNull Location from, double ground, double size) {
+    static void burst(@NotNull LivingEntity source, @NotNull Location from, double ground, double size) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         for (int i = 0; i < BURST_PIECES; i++) {
             Vector way = new Vector(1, 0, 0).rotateAroundY(2 * Math.PI * (i + random.nextDouble()) / BURST_PIECES);
@@ -36,7 +37,7 @@ final class StrixPorcelainShards {
             to.setY(ground + 0.08);
             throwPiece(from.clone().add(0, random.nextDouble(-1, 1) * size, 0), to, BURST_TICKS, LIES_FOR, 0.8 * size, i);
         }
-        dust(from, 70, 0.8 * size);
+        dust(source, from, 70, 0.8 * size);
     }
 
     /** One after the other along a line. */
@@ -47,8 +48,8 @@ final class StrixPorcelainShards {
         }
     }
 
-    static void dust(@NotNull Location place, int count, double wide) {
-        place.getWorld().spawnParticle(Particle.BLOCK, place, count, wide, wide, wide, GLAZE.createBlockData());
+    static void dust(@NotNull LivingEntity source, @NotNull Location place, int count, double wide) {
+        BlockBurst.show(source, place, GLAZE, count, wide, wide);
     }
 
     private static void throwPiece(Location from, Location to, int ticks, int lies, double size, int number) {

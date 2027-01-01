@@ -181,14 +181,14 @@ public abstract class StrixPorcelain extends ActionBoss {
 
     private void crack(float part) {
         sound(CRACK, 1.2f, 0.9f + 0.6f * part);
-        StrixPorcelainShards.dust(chest(), 6 + Math.round(10 * part), 0.5);
+        StrixPorcelainShards.dust(getBukkitLivingEntity(), chest(), 6 + Math.round(10 * part), 0.5);
     }
 
     private void shatter() {
         Location place = getBukkitEntity().getLocation();
         sound(SHATTER, 2.5f, 0.6f);
         sound(CLINK, 2, 0.7f);
-        StrixPorcelainShards.burst(chest(), place.getY(), size());
+        StrixPorcelainShards.burst(getBukkitLivingEntity(), chest(), place.getY(), size());
         onShatter(place);
         getModel().removeModel();
     }

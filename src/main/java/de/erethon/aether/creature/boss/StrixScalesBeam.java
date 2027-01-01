@@ -2,6 +2,7 @@ package de.erethon.aether.creature.boss;
 
 import de.erethon.spellbook.spells.vfx.ModelProp;
 import org.bukkit.Location;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.Material;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
@@ -125,9 +126,9 @@ final class StrixScalesBeam {
         }
     }
 
-    void empty() {
+    void empty(@NotNull LivingEntity her) {
         for (Piece piece : pieces) {
-            StrixPorcelainShards.dust(place(piece).add(0, 0.8, 0), 25, 0.5);
+            StrixPorcelainShards.dust(her, place(piece).add(0, 0.8, 0), 25, 0.5);
             if (piece.model != null) piece.model.remove();
         }
         pieces.clear();

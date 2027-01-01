@@ -9,6 +9,8 @@ import de.erethon.spellbook.api.SpellEffect;
 import de.erethon.spellbook.aoe.telegraph.Telegraph;
 import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
 import de.erethon.spellbook.aoe.telegraph.TelegraphVolume;
+import de.erethon.spellbook.spells.vfx.BlockBurst;
+import de.erethon.spellbook.spells.vfx.PlainParticles;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.minecraft.world.damagesource.DamageSource;
@@ -175,7 +177,7 @@ public class BroodmotherBoss extends ActionBoss {
     @Override
     public void addToWorld() {
         super.addToWorld();
-        boulders = new Boulders();
+        boulders = new Boulders(getBukkitLivingEntity());
         webs = new Webs(getBukkitLivingEntity(), effects, settings);
         brood = new Brood(this, settings);
         jumpIn = nextJump(settings.jumpTicks(), ThreadLocalRandom.current());
@@ -289,7 +291,7 @@ public class BroodmotherBoss extends ActionBoss {
             Location point = impact.clone().add(facing().multiply(6.6 * size()));
             sound(IMPACT, 2, 0.9f);
             dust(point, 50, 0.6);
-            point.getWorld().spawnParticle(Particle.ITEM_SLIME, point, 25, 0.5, 0.2, 0.5, 0.1);
+            BroodEgg.slime(getBukkitLivingEntity(), point, 25, 0.5, 0.2);
         } else if (move.animation().equals("stomp")) {
             sound(IMPACT, 1.6f, 1.1f);
             Telegraph.circle(impact, strike.reach() * size()).by(getBukkitLivingEntity()).style(TelegraphStyle.QUAKE).strike(8).show();
@@ -303,8 +305,8 @@ public class BroodmotherBoss extends ActionBoss {
         else if (move.animation().equals("sting")) poison(player, STING_POISON);
     }
 
-    private static void dust(Location place, int count, double wide) {
-        place.getWorld().spawnParticle(Particle.BLOCK, place.clone().add(0, 0.2, 0), count, wide, 0.1, wide, place.clone().subtract(0, 0.5, 0).getBlock().getBlockData());
+    private void dust(Location place, int count, double wide) {
+        BlockBurst.ground(getBukkitLivingEntity(), place.clone().add(0, 0.2, 0), count, wide);
     }
 
     /** It adds up, and the oldest of it makes room for the new. */
@@ -326,7 +328,7 @@ public class BroodmotherBoss extends ActionBoss {
         for (Player target : targets) {
             Location place = ground(target.getLocation());
             blasts.strike(getBukkitLivingEntity(), Blasts.Area.circle(place, WEB_RADIUS), TelegraphStyle.STEEL, WEB_TICKS, TelegraphVolume.NONE, hit -> {
-                place.getWorld().spawnParticle(Particle.BLOCK, place.clone().add(0, 0.3, 0), 40, 1.2, 0.2, 1.2, Material.COBWEB.createBlockData());
+                BlockBurst.show(getBukkitLivingEntity(), place.clone().add(0, 0.3, 0), Material.COBWEB, 40, 1.2, 0.2);
                 for (Player player : hit) {
                     if (!hurt(player, damageOf("web"), 0)) continue;
                     webs.cover(player);
@@ -368,7 +370,7 @@ public class BroodmotherBoss extends ActionBoss {
     }
 
     private void puddle(Blasts.Area area, int ticks) {
-        area.place().getWorld().spawnParticle(Particle.ITEM_SLIME, area.place().clone().add(0, 0.3, 0), 40, area.reach() / 2, 0.2, area.reach() / 2, 0.1);
+        BroodEgg.slime(getBukkitLivingEntity(), area.place().clone().add(0, 0.3, 0), 40, area.reach() / 2, 0.2);
         blasts.pool(getBukkitLivingEntity(), area, TelegraphStyle.NATURE, ticks, inside -> inside.forEach(player -> poison(player, 1)));
     }
 
@@ -647,7 +649,7 @@ public class BroodmotherBoss extends ActionBoss {
             sound(IMPACT, 4, 0.5f);
             sound(EXPLOSION, 3, 0.6f);
             dust(target, 260, 4);
-            target.getWorld().spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, target.clone().add(0, 0.4, 0), 40, 4, 0.2, 4, 0.03);
+            PlainParticles.show(getBukkitLivingEntity(), target, viewer -> viewer.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, target.clone().add(0, 0.4, 0), 40, 4, 0.2, 4, 0.03));
             Telegraph.circle(target, SLAM_RADIUS).by(getBukkitLivingEntity()).aura().style(TelegraphStyle.QUAKE).volume(TelegraphVolume.WAVE).strike(12).show();
             for (Player player : players) {
                 Location place = player.getLocation();
@@ -676,7 +678,7 @@ public class BroodmotherBoss extends ActionBoss {
             changeForm(SPENT);
             sound(SPLASH, 3, 0.5f);
             Location back = target.clone().add(0, 4, 0);
-            back.getWorld().spawnParticle(Particle.ITEM_SLIME, back, 120, 1.5, 1, 1.5, 0.2);
+            BroodEgg.slime(getBukkitLivingEntity(), back, 120, 1.5, 1);
             Vector behind = facing().multiply(-4);
             for (int i = 0; i < BURST_BROOD; i++) brood.hatch(target.clone().add(behind).add(way(i * 60).multiply(2)), 1);
         }
@@ -774,7 +776,7 @@ public class BroodmotherBoss extends ActionBoss {
             if (tick > wind / 3 && tick < wind && tick % Math.max(4, 14 - 12 * tick / wind) == 0) {
                 sound(WHIRR, 2, 0.6f + 0.8f * tick / wind);
                 Location sting = middle.clone().add(way(tick * 32).multiply(3.5)).add(0, 5, 0);
-                sting.getWorld().spawnParticle(Particle.ITEM_SLIME, sting, 6, 0.3, 0.3, 0.3, 0.1);
+                BroodEgg.slime(getBukkitLivingEntity(), sting, 6, 0.3, 0.3);
             }
             int since = tick - wind;
             if (since >= 0 && since % WAVE_GAP == 0 && since / WAVE_GAP < WAVES) wave(since / WAVE_GAP);

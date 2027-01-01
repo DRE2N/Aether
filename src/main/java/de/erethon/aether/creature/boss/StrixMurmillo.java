@@ -2,6 +2,9 @@ package de.erethon.aether.creature.boss;
 
 import de.erethon.aether.creature.NPCData;
 import de.erethon.papyrus.CraftPDamageType;
+import de.erethon.spellbook.spells.vfx.PlainParticles;
+import de.erethon.spellbook.spells.vfx.SkillLook;
+import de.erethon.spellbook.spells.vfx.SkillModel;
 import net.kyori.adventure.key.Key;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
@@ -89,7 +92,7 @@ public class StrixMurmillo extends StrixPorcelainGladiator {
         }
         sound(SLIPS, 2, 0.6f);
         sound(CRACK, 1.6f, 0.8f);
-        StrixPorcelainShards.dust(chest(), 14, 0.6);
+        StrixPorcelainShards.dust(getBukkitLivingEntity(), chest(), 14, 0.6);
         lieOpen(RUSH_TICKS - RUSH_SLIPS);
     }
 
@@ -143,7 +146,9 @@ public class StrixMurmillo extends StrixPorcelainGladiator {
         Location shield = getBukkitEntity().getLocation();
         Vector way = new Vector(attacker.getX() - getX(), 0, attacker.getZ() - getZ());
         if (way.lengthSquared() > 1e-6) shield.add(way.normalize().multiply(SHIELD_AHEAD));
-        shield.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, shield.add(0, getBbHeight() / 2, 0), 14, 0.2, 0.4, 0.2, 0.25);
+        shield.add(0, getBbHeight() / 2, 0);
+        PlainParticles.show(getBukkitLivingEntity(), shield, viewer -> viewer.spawnParticle(Particle.ELECTRIC_SPARK, shield, 14, 0.2, 0.4, 0.2, 0.25));
+        SkillModel.scatter(SkillLook.painted(getBukkitLivingEntity()), shield, null, "swordstorm", "shard", 5, 1.2, 1, 0.5f, 7);
     }
 
     @Override

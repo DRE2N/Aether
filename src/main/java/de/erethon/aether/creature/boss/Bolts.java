@@ -1,12 +1,13 @@
 package de.erethon.aether.creature.boss;
 
+import de.erethon.spellbook.spells.vfx.BlockBurst;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.Particle;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Transformation;
@@ -44,7 +45,7 @@ final class Bolts {
     /** Half the height of a player, and how far the middle of that is above their feet. */
     private static final double HALF_PLAYER = 0.9;
 
-    private static final class Bolt {
+    private final class Bolt {
         private final Kind kind;
         private final ItemDisplay display;
         private final Vector step;
@@ -83,12 +84,17 @@ final class Bolts {
         }
 
         private void burst() {
-            place.getWorld().spawnParticle(Particle.BLOCK, place, 12, 0.2, 0.2, 0.2, kind.splinters.createBlockData());
+            BlockBurst.show(boss, place, kind.splinters, 24, 0.2, 0.2);
             display.remove();
         }
     }
 
+    private final LivingEntity boss;
     private final List<Bolt> bolts = new ArrayList<>();
+
+    Bolts(@NotNull LivingEntity boss) {
+        this.boss = boss;
+    }
 
     /**
      * Whether something that moves from one place by a step comes close to a player.

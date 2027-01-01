@@ -40,6 +40,11 @@ public class CastSpellAction extends AetherAction {
             Aether.addException(context.mob().getData().getID(), "Unknown spell in cast_spell action: " + spellId, "Use a valid Spellbook spell ID", null);
             return;
         }
+        // Creatures wait for the cooldown of a skill like players do. The pace of the behavior stays untouched, so the
+        // next action runs and this one is tried again as soon as the skill is ready.
+        if (!context.mob().getBukkitLivingEntity().canCast(spell)) {
+            return;
+        }
 
         LivingEntity target = context.target();
         if (mode == SpellTargetMode.TARGET && target != null) {

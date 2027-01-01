@@ -72,7 +72,7 @@ public class GoalLoader {
                 goalType = AIGoalType.valueOf(split[1].toUpperCase());
             }
             catch (IllegalArgumentException e) {
-                Aether.addException("GoalLoader", "Invalid goal type: " + split[1], "Check if the goal type is a valid goal type. Format: '<prio>;<goal_name>;<goal_config>'", e);
+                Aether.addException("GoalLoader", "Invalid goal type: " + split[1], "Use one of " + Arrays.toString(AIGoalType.values()) + ". Format: '<prio>;<goal_name>;<goal_config>'", e);
                 continue;
             }
             AEPathfinderGoal goal = null;

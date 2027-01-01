@@ -1,5 +1,7 @@
 package de.erethon.aether.creature.boss;
 
+import de.erethon.spellbook.spells.vfx.BlockBurst;
+import de.erethon.spellbook.spells.vfx.PlainParticles;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -9,6 +11,7 @@ import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
@@ -76,7 +79,12 @@ final class Boulders {
         }
     }
 
+    private final LivingEntity boss;
     private final List<Boulder> boulders = new ArrayList<>();
+
+    Boulders(@NotNull LivingEntity boss) {
+        this.boss = boss;
+    }
 
     /** @param ticks until it lands */
     void drop(@NotNull BroodMoves.Rock rock, int ticks) {
@@ -115,7 +123,7 @@ final class Boulders {
             }));
         }
         above.getWorld().playSound(above, Sound.BLOCK_POINTED_DRIPSTONE_BREAK, SoundCategory.HOSTILE, 2.5f, 0.5f);
-        above.getWorld().spawnParticle(Particle.BLOCK, above, 40, 1.2, 0.3, 1.2, Material.TUFF.createBlockData());
+        BlockBurst.show(boss, above, Material.TUFF, 40, 1.2, 0.3);
     }
 
     private void land(Boulder boulder, Collection<Player> players) {
@@ -211,10 +219,10 @@ final class Boulders {
         boulders.remove(boulder);
     }
 
-    private static void burst(Boulder boulder, int count) {
+    private void burst(Boulder boulder, int count) {
         double wide = boulder.size.radius() / 2;
-        boulder.place.getWorld().spawnParticle(Particle.BLOCK, boulder.place.clone().add(0, boulder.size.height() * 0.4, 0), (int) (count * wide), wide, 1, wide, Material.TUFF.createBlockData());
-        boulder.place.getWorld().spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, boulder.place.clone().add(0, 0.5, 0), count / 10, 1.6, 0.3, 1.6, 0.02);
+        BlockBurst.show(boss, boulder.place.clone().add(0, boulder.size.height() * 0.4, 0), Material.TUFF, (int) (count * wide), wide, 1);
+        PlainParticles.show(boss, boulder.place, viewer -> viewer.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, boulder.place.clone().add(0, 0.5, 0), count / 10, 1.6, 0.3, 1.6, 0.02));
     }
 
     /** They are gone without a sound. */

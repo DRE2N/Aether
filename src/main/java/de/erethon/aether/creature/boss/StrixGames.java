@@ -6,6 +6,10 @@ import de.erethon.spellbook.Spellbook;
 import de.erethon.spellbook.aoe.telegraph.Telegraph;
 import de.erethon.spellbook.aoe.telegraph.TelegraphManager;
 import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
+import de.erethon.spellbook.spells.vfx.PlainParticles;
+import de.erethon.spellbook.spells.vfx.SkillLook;
+import de.erethon.spellbook.spells.vfx.SkillModel;
+import de.erethon.spellbook.spells.vfx.SkillVfx;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -14,6 +18,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Particle;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
@@ -54,6 +59,7 @@ final class StrixGames extends StrixTrial {
     private static final int TRAIL_GAP = 5;
     private static final double TRAIL_LENGTH = 9;
     private static final double TRAIL_DOTS = 0.7;
+    private static final float TRAIL_WIDTH = 0.5f;
 
     /** The walls stay clear above their heads for that much longer than her gaze takes. */
     private static final int CLEAR_AFTER_GAZE = 16;
@@ -73,6 +79,8 @@ final class StrixGames extends StrixTrial {
     /** The sector in which each player has to stay, also if they have fallen. */
     private final Map<UUID, Integer> homes = new HashMap<>();
     private final Set<UUID> zoned = new HashSet<>();
+    /** For those with the resource pack, in place of particles. */
+    private final Map<UUID, ItemDisplay> trails = new HashMap<>();
     private final List<Bolt> bolts = new ArrayList<>();
     private Part part = Part.GATHER;
     private boolean gazed;
@@ -142,7 +150,10 @@ final class StrixGames extends StrixTrial {
             if (i < places.length) duels.get(sector).duelist = player;
             circle(plan.start(sector), CIRCLE, viewer -> viewer.getUniqueId().equals(player)).lasting(GATHER);
         }
-        for (int at = 1; at < GATHER; at += TRAIL_GAP) later(at, this::guide);
+        for (int at = 1; at < GATHER; at++) {
+            boolean dots = at % TRAIL_GAP == 0;
+            later(at, () -> guide(dots));
+        }
         later(GATHER, this::raise);
         later(GLADIATORS_AT, this::callGladiators);
     }
@@ -152,22 +163,41 @@ final class StrixGames extends StrixTrial {
     }
 
     /** A blue trail from every player to their circle, as that can lie behind them. Nobody sees the trails of the others. */
-    private void guide() {
+    private void guide(boolean dots) {
         for (Player player : players()) {
             Location from = player.getLocation();
+            from.setY(middle().getY() + 0.25);
             Vector way = place(plan.start(home(player))).toVector().subtract(from.toVector()).setY(0);
-            double far = way.length();
-            if (far <= CIRCLE) continue;
+            double far = Math.min(way.length(), TRAIL_LENGTH);
+            boolean painted = !PlainParticles.wantedBy(player);
+            if (way.length() <= CIRCLE) {
+                ItemDisplay trail = trails.remove(player.getUniqueId());
+                if (trail != null) trail.remove();
+                continue;
+            }
             way.normalize();
-            for (double along = 1; along < Math.min(far, TRAIL_LENGTH); along += TRAIL_DOTS) {
-                Location dot = from.clone().add(way.clone().multiply(along));
-                dot.setY(middle().getY() + 0.25);
-                player.spawnParticle(Particle.DUST, dot, 1, 0, 0, 0, 0, TRAIL);
+            if (painted) {
+                Vector begins = from.toVector().add(way), ends = from.toVector().add(way.multiply(far));
+                ItemDisplay trail = trails.get(player.getUniqueId());
+                if (trail != null) SkillModel.stretch(trail, begins, ends, TRAIL_WIDTH);
+                else {
+                    trail = SkillModel.beam(SkillLook.painted(her.getBukkitLivingEntity()), begins.toLocation(from.getWorld()), ends, "guardian", "beam_glow", TRAIL_WIDTH);
+                    SkillVfx.showOnlyTo(trail, player);
+                    trails.put(player.getUniqueId(), trail);
+                }
+            } else if (dots) {
+                for (double along = 1; along < far; along += TRAIL_DOTS) player.spawnParticle(Particle.DUST, from.clone().add(way.clone().multiply(along)), 1, 0, 0, 0, 0, TRAIL);
             }
         }
     }
 
+    private void stopGuiding() {
+        trails.values().forEach(ItemDisplay::remove);
+        trails.clear();
+    }
+
     private void raise() {
+        stopGuiding();
         if (part != Part.GATHER) return;
         part = Part.RISE;
         if (plan.isDivided()) {
@@ -379,6 +409,7 @@ final class StrixGames extends StrixTrial {
     /** If the fight ends here, whatever is still sinking is put back at once. */
     @Override
     protected void clear(int round) {
+        stopGuiding();
         takeDown();
     }
 

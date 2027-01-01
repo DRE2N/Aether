@@ -8,6 +8,7 @@ import de.erethon.spellbook.api.EffectData;
 import de.erethon.spellbook.aoe.telegraph.Telegraph;
 import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
 import de.erethon.spellbook.aoe.telegraph.TelegraphVolume;
+import de.erethon.spellbook.spells.vfx.BlockBurst;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.Component;
@@ -20,7 +21,6 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
-import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Player;
@@ -227,7 +227,7 @@ public class ZamuelBoss extends ActionBoss {
             setDeltaMovement(way.getX() * speed, getDeltaMovement().y, way.getZ() * speed);
             if (frame % 4 == 0) {
                 sound(STEPS, 2, 0.8f);
-                place.getWorld().spawnParticle(Particle.BLOCK, place.clone().add(0, 0.2, 0), 12, 0.6, 0.1, 0.6, place.clone().subtract(0, 0.5, 0).getBlock().getBlockData());
+                BlockBurst.ground(getBukkitLivingEntity(), place.clone().add(0, 0.2, 0), 24, 0.6);
             }
         }
     }
@@ -304,7 +304,7 @@ public class ZamuelBoss extends ActionBoss {
         if (!move.animation().equals("quake")) return;
         sound(IMPACT, 3, 0.7f);
         Telegraph.circle(impact, strike.reach() * size()).by(getBukkitLivingEntity()).aura().style(TelegraphStyle.QUAKE).volume(TelegraphVolume.WAVE).strike(10).show();
-        impact.getWorld().spawnParticle(Particle.BLOCK, impact.clone().add(0, 0.2, 0), 140, 3.5, 0.1, 3.5, impact.clone().subtract(0, 0.5, 0).getBlock().getBlockData());
+        BlockBurst.ground(getBukkitLivingEntity(), impact.clone().add(0, 0.2, 0), 140, 3.5);
     }
 
     @Override

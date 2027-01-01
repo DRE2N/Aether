@@ -249,7 +249,7 @@ final class StrixScalesFloor {
         close();
         for (Piece piece : pieces) {
             if (piece.model == null) continue;
-            StrixPorcelainShards.dust(piece.place.clone().add(0, 0.8, 0), 25, 0.5);
+            StrixPorcelainShards.dust(trial.her.getBukkitLivingEntity(), piece.place.clone().add(0, 0.8, 0), 25, 0.5);
             piece.model.remove();
         }
         pieces.clear();

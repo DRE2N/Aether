@@ -4,11 +4,11 @@ import de.erethon.aether.Aether;
 import de.erethon.aether.combat.BroodSettings;
 import de.erethon.hecate.events.PlayerDodgeEvent;
 import de.erethon.spellbook.api.EffectData;
+import de.erethon.spellbook.spells.vfx.BlockBurst;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.entity.ItemDisplay;
@@ -99,7 +99,7 @@ final class Webs implements Listener {
         if (!webs.containsKey(player.getUniqueId())) return;
         remove(player.getUniqueId());
         player.getWorld().playSound(player.getLocation(), Sound.BLOCK_COBWEB_BREAK, SoundCategory.HOSTILE, 1.5f, 0.9f);
-        player.getWorld().spawnParticle(Particle.BLOCK, player.getEyeLocation(), 24, 0.3, 0.3, 0.3, Material.COBWEB.createBlockData());
+        BlockBurst.show(player, player.getEyeLocation(), Material.COBWEB, 24, 0.3, 0.3);
     }
 
     private void remove(UUID id) {

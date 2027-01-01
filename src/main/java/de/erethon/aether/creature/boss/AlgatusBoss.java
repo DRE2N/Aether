@@ -8,6 +8,9 @@ import de.erethon.spellbook.api.EffectData;
 import de.erethon.spellbook.aoe.telegraph.Telegraph;
 import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
 import de.erethon.spellbook.aoe.telegraph.TelegraphVolume;
+import de.erethon.spellbook.spells.vfx.PlainParticles;
+import de.erethon.spellbook.spells.vfx.SkillLook;
+import de.erethon.spellbook.spells.vfx.SkillModel;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -91,6 +94,9 @@ public class AlgatusBoss extends ActionBoss {
     private static final int FIRST_FLOOR = 240;
     private static final int EMBERS_GAP = 10;
     private static final int EMBERS = 60;
+    /** Every how many of them there is a model for those with the resource pack. */
+    private static final int FLAME_EVERY = 5;
+    private static final Vector UP = new Vector(0, 1, 0);
     private static final double SLAB_GLOW = 2;
     private static final int RAIN_PERIOD = 360;
     private static final int BOND_PERIOD = 800;
@@ -100,7 +106,7 @@ public class AlgatusBoss extends ActionBoss {
     /** What lies on the ground and ends as soon as he is broken. */
     private final Blasts ground = new Blasts();
     private final Rain rain = new Rain(this, TelegraphStyle.SHADOW, TelegraphVolume.PILLAR, place -> { }, (place, hit) -> hit.forEach(player -> enchant(player, damageOf("rain"))));
-    private final Bolts bolts = new Bolts();
+    private final Bolts bolts = new Bolts(getBukkitLivingEntity());
     private final List<CryptKnight> knights = new ArrayList<>();
     private final List<Location> graves = new ArrayList<>();
     private final List<Telegraph> graveMarks = new ArrayList<>();
@@ -383,8 +389,9 @@ public class AlgatusBoss extends ActionBoss {
         sound(SCREAM_SOUND, 4, 0.7f);
     }
 
-    private static void dust(Location place, int count, double wide) {
-        place.getWorld().spawnParticle(Particle.DUST, place, count, wide, wide, wide, new Particle.DustOptions(MAGENTA, 1.8f));
+    private void dust(Location place, int count, double wide) {
+        PlainParticles.show(getBukkitLivingEntity(), place, viewer -> viewer.spawnParticle(Particle.DUST, place, count, wide, wide, wide, new Particle.DustOptions(MAGENTA, 1.8f)));
+        SkillModel.scatter(SkillLook.painted(getBukkitLivingEntity()), place, null, "shadow", "shard", count / 6, 1 + 1.5 * wide, 1, 0.8f, 10);
     }
 
     // -- Skarul
@@ -434,13 +441,17 @@ public class AlgatusBoss extends ActionBoss {
         }
     }
 
-    /** Sparks and flames that leap out of the whole floor, also for those without the resource pack. */
-    private static void embers(Location home) {
+    /** Sparks and flames that leap out of the whole floor. */
+    private void embers(Location home) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         for (int i = 0; i < EMBERS; i++) {
             Location place = at(home, random.nextDouble(360), ARENA * Math.sqrt(random.nextDouble())).add(0, 0.15, 0);
-            place.getWorld().spawnParticle(Particle.FLAME, place, 3, 0.3, 0.2, 0.3, 0.03);
-            if (i % 3 == 0) place.getWorld().spawnParticle(Particle.LAVA, place, 1);
+            boolean spark = i % 3 == 0;
+            PlainParticles.show(getBukkitLivingEntity(), place, viewer -> {
+                viewer.spawnParticle(Particle.FLAME, place, 3, 0.3, 0.2, 0.3, 0.03);
+                if (spark) viewer.spawnParticle(Particle.LAVA, place, 1);
+            });
+            if (i % FLAME_EVERY == 0) SkillModel.scatter(SkillLook.painted(getBukkitLivingEntity()), place, UP, "bladeweaver", "flame", 1, 1, 0.3, 1, 12);
         }
     }
 

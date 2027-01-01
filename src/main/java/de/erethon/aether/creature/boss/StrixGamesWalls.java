@@ -1,10 +1,10 @@
 package de.erethon.aether.creature.boss;
 
+import de.erethon.spellbook.spells.vfx.BlockBurst;
 import de.erethon.spellbook.spells.vfx.ModelProp;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.Particle;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
@@ -122,7 +122,7 @@ final class StrixGamesWalls {
     private void dust() {
         for (int wall = 0; wall < plan.walls().size(); wall++) {
             for (StrixGamesPlan.Spot spot : plan.grates(wall)) {
-                middle.getWorld().spawnParticle(Particle.BLOCK, middle.clone().add(spot.x(), 0.3, spot.z()), 14, 1.3, 0.2, 1.3, Material.SAND.createBlockData());
+                BlockBurst.show(games.her.getBukkitLivingEntity(), middle.clone().add(spot.x(), 0.3, spot.z()), Material.SAND, 14, 1.3, 0.2);
             }
         }
     }
@@ -172,7 +172,7 @@ final class StrixGamesWalls {
         List<Block> blocks = door.cells().stream().map(this::block).filter(walls::containsKey).toList();
         games.blocks().restore(blocks);
         for (Block block : blocks) {
-            middle.getWorld().spawnParticle(Particle.BLOCK, block.getLocation().add(0.5, 0.5, 0.5), 5, 0.3, 0.3, 0.3, walls.remove(block));
+            BlockBurst.show(games.her.getBukkitLivingEntity(), block.getLocation().add(0.5, 0.5, 0.5), walls.remove(block), 5, 0.3, 0.3);
         }
         Location place = middle.clone().add(door.step().x(), 0, door.step().z());
         games.play(place, GRINDS, 2, 0.8f);

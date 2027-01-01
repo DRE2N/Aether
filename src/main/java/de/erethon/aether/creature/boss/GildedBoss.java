@@ -9,6 +9,7 @@ import de.erethon.papyrus.PDamageType;
 import de.erethon.spellbook.aoe.telegraph.Telegraph;
 import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
 import de.erethon.spellbook.aoe.telegraph.TelegraphVolume;
+import de.erethon.spellbook.spells.vfx.BlockBurst;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.minecraft.world.damagesource.DamageSource;
@@ -237,7 +238,7 @@ public class GildedBoss extends ActionBoss {
     @Override
     public void addToWorld() {
         super.addToWorld();
-        pillars = new Pillars(home(), PILLARS);
+        pillars = new Pillars(getBukkitLivingEntity(), home(), PILLARS);
     }
 
     /** Each part of the fight has a bar of its own, although the parts are not equally long. */
@@ -364,7 +365,7 @@ public class GildedBoss extends ActionBoss {
         if (move.animation().equals("cleave") || move.animation().equals("stomp") || move.animation().equals("four") && last) {
             sound(FALL_SOUND, 2, 0.8f);
             Location edge = strike.shape() == Strike.Shape.LINE ? impact.clone().add(facing().multiply(4 * size())) : impact;
-            edge.getWorld().spawnParticle(org.bukkit.Particle.BLOCK, edge, 50, 1, 0.1, 1, edge.clone().subtract(0, 0.5, 0).getBlock().getBlockData());
+            BlockBurst.ground(getBukkitLivingEntity(), edge, 50, 1);
         }
         if (getCurrentPhase() != SECOND) return;
         switch (move.animation()) {
@@ -784,7 +785,7 @@ public class GildedBoss extends ActionBoss {
 
     void thud(Location place) {
         soundAt(place, FALL_SOUND, 2, 0.7f);
-        place.getWorld().spawnParticle(org.bukkit.Particle.BLOCK, place, 50, 1, 0.1, 1, place.clone().subtract(0, 0.5, 0).getBlock().getBlockData());
+        BlockBurst.ground(getBukkitLivingEntity(), place, 50, 1);
     }
 
     private static double flatDistance(Player player, Location place) {

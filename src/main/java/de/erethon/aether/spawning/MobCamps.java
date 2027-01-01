@@ -105,6 +105,10 @@ public final class MobCamps {
     private record Cell(ServerLevel level, int x, int z, boolean cave) {
     }
 
+    /** A player around whom camps may appear. */
+    private record Visitor(ServerLevel level, ServerPlayer player) {
+    }
+
     private static final class Slot {
         private final NPCData data;
         private AetherBaseMob mob;
@@ -141,6 +145,8 @@ public final class MobCamps {
     private final Map<Cell, Camp> camps = new HashMap<>();
     private final BukkitTask task;
     private boolean full;
+    /** Whose turn it is to have a cell looked up. */
+    private int lookupCursor;
 
     /** How many mobs of camps there may be at once on the whole server, or 0 for as many as there are places. */
     private final int maxMobs;
@@ -191,36 +197,57 @@ public final class MobCamps {
 
     private void run() {
         int now = MinecraftServer.currentTick;
-        int lookups = LOOKUPS_PER_RUN;
         Map<ServerLevel, List<ServerPlayer>> players = new HashMap<>();
+        List<Visitor> visitors = new ArrayList<>();
         for (ServerLevel level : MinecraftServer.getServer().getAllLevels()) {
             if (!level.isSpawningMonsters() || level.getDifficulty() == Difficulty.PEACEFUL) continue;
             List<ServerPlayer> present = level.players().stream().filter(player -> player.isAlive() && !player.isSpectator() && !player.isCreative()
                     && QxlInstanceScope.getPlayerScope(player.getBukkitEntity()) == null).toList();
             if (!present.isEmpty()) players.put(level, present);
-            for (ServerPlayer player : present) {
-                boolean cave = config.hasUnderground() && player.getBlockY() < top(level, player.getBlockX(), player.getBlockZ()) - CAVE_DEPTH;
-                int minX = Math.floorDiv(player.getBlockX() - APPEAR_DISTANCE, CELL);
-                int maxX = Math.floorDiv(player.getBlockX() + APPEAR_DISTANCE, CELL);
-                int minZ = Math.floorDiv(player.getBlockZ() - APPEAR_DISTANCE, CELL);
-                int maxZ = Math.floorDiv(player.getBlockZ() + APPEAR_DISTANCE, CELL);
-                for (int x = minX; x <= maxX; x++) {
-                    for (int z = minZ; z <= maxZ; z++) {
-                        Cell cell = new Cell(level, x, z, cave);
-                        Camp camp = camps.get(cell);
-                        if (camp != null && (camp.center != null || now < camp.lookupAt)) continue;
-                        if (lookups <= 0 || !isLoaded(cell)) continue;
-                        lookups--;
-                        camp = new Camp();
-                        camp.center = findPlace(cell);
-                        camp.lookupAt = now + LOOKUP_AGAIN_TICKS;
-                        camps.put(cell, camp);
-                    }
-                }
+            for (ServerPlayer player : present) visitors.add(new Visitor(level, player));
+        }
+        // Players take turns, beginning after the one who was served last. Otherwise those at the front of the list would
+        // use up all lookups, and nobody else would ever find a camp.
+        int lookups = LOOKUPS_PER_RUN;
+        int size = visitors.size();
+        int start = size == 0 ? 0 : lookupCursor % size;
+        for (int i = 0, idle = 0; lookups > 0 && idle < size; i++) {
+            int index = (start + i) % size;
+            if (lookUp(visitors.get(index), now)) {
+                lookups--;
+                idle = 0;
+                lookupCursor = index + 1;
+            } else {
+                idle++;
             }
         }
         full = maxMobs > 0 && countMobs() >= maxMobs;
         camps.entrySet().removeIf(entry -> !update(entry.getKey(), entry.getValue(), players.getOrDefault(entry.getKey().level(), List.of()), now));
+    }
+
+    /** @return whether one of the cells around the player still had to be looked at, which was done then */
+    private boolean lookUp(Visitor visitor, int now) {
+        ServerLevel level = visitor.level();
+        ServerPlayer player = visitor.player();
+        boolean cave = config.hasUnderground() && player.getBlockY() < top(level, player.getBlockX(), player.getBlockZ()) - CAVE_DEPTH;
+        int minX = Math.floorDiv(player.getBlockX() - APPEAR_DISTANCE, CELL);
+        int maxX = Math.floorDiv(player.getBlockX() + APPEAR_DISTANCE, CELL);
+        int minZ = Math.floorDiv(player.getBlockZ() - APPEAR_DISTANCE, CELL);
+        int maxZ = Math.floorDiv(player.getBlockZ() + APPEAR_DISTANCE, CELL);
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                Cell cell = new Cell(level, x, z, cave);
+                Camp camp = camps.get(cell);
+                if (camp != null && (camp.center != null || now < camp.lookupAt)) continue;
+                if (!isLoaded(cell)) continue;
+                camp = new Camp();
+                camp.center = findPlace(cell);
+                camp.lookupAt = now + LOOKUP_AGAIN_TICKS;
+                camps.put(cell, camp);
+                return true;
+            }
+        }
+        return false;
     }
 
     private int countMobs() {
@@ -261,7 +288,9 @@ public final class MobCamps {
         }
 
         if (now < camp.returnAt) return true;
-        if (nearest > KEEP_DISTANCE && camp.isEmpty()) return false;
+        // The cell of a camp reaches further than that. Forgetting it at once would have it looked up again every second
+        // for as long as somebody stays in its cell but away from the camp.
+        if (nearest > KEEP_DISTANCE && camp.isEmpty()) return now < camp.lookupAt;
         if (fighting || nearest > APPEAR_DISTANCE || nearest < MIN_PLAYER_DISTANCE) return true;
         if (full || !camp.slots.isEmpty() && camp.slots.stream().allMatch(slot -> slot.mob != null)) return true;
         if (!isLoaded(cell) || !cell.level().isPositionEntityTicking(camp.center) || !isAllowed(cell.level(), camp.center)) return true;
@@ -294,6 +323,11 @@ public final class MobCamps {
         Location location = toLocation(level, center);
         Region region = factions.getRegionManager().getRegionByLocation(location);
         if (region != null && (region.getMode() == RegionMode.SAFE_ZONE || region.getMode() == RegionMode.PVP)) return false;
+        // The land of a town is for building. Only what the town itself has to deal with appears there.
+        if (region != null && region.isOwned()) {
+            LivingRegions living = factions.getLivingRegions();
+            if (living == null || !living.isActive(region)) return false;
+        }
         if (DeadLandsGuard.preventsSpawn(location)) return false;
         AABB around = new AABB(center).inflate(EVENT_DISTANCE, 16, EVENT_DISTANCE);
         return level.getEntitiesOfClass(AetherBaseMob.class, around, mob -> mob.isAlive() && mob.getEventRunId() != null).isEmpty();
@@ -387,6 +421,7 @@ public final class MobCamps {
             });
             if (!enemies.isEmpty()) return enemies;
         }
+        if (region != null && region.isOwned()) return List.of();
 
         WeightedList<NPCData> pool = region == null ? WeightedList.of() : monsters(config.getSpawnsForRegion(region.getName()));
         if (pool.isEmpty() && config.isUnderground(biome) == cell.cave()) pool = monsters(config.getSpawnsForBiome(biome));

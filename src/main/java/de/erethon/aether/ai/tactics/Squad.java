@@ -321,6 +321,8 @@ public final class Squad {
             for (AetherBaseMob member : members) {
                 if (member.getHealth() < member.getMaxHealth() && !tactician.isRunning(member)) {
                     member.setHealth(Math.min(member.getMaxHealth(), member.getHealth() + member.getMaxHealth() * HEAL_PER_UPDATE));
+                    // Nothing is left of what they did to it, so they have no share in its loot either
+                    if (member.getHealth() >= member.getMaxHealth()) member.forgetDamage();
                 }
                 if (!tactician.isRunning(member) && distanceToHome(member, member.position()) > member.getHomeRadius() + CHASE_BUFFER) sendHome(member, now);
             }

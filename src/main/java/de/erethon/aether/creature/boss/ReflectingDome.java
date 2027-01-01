@@ -7,6 +7,9 @@ import de.erethon.papyrus.combat.CombatMath;
 import de.erethon.spellbook.aoe.telegraph.Telegraph;
 import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
 import de.erethon.spellbook.aoe.telegraph.TelegraphVolume;
+import de.erethon.spellbook.spells.vfx.PlainParticles;
+import de.erethon.spellbook.spells.vfx.SkillLook;
+import de.erethon.spellbook.spells.vfx.SkillModel;
 import de.erethon.spellbook.utils.ItemProjectile;
 import net.kyori.adventure.key.Key;
 import net.minecraft.world.damagesource.DamageSource;
@@ -54,7 +57,7 @@ final class ReflectingDome {
 
     private final ZamuelBoss boss;
     private final CryptSettings settings;
-    private final Bolts bolts = new Bolts();
+    private final Bolts bolts;
     private final Set<UUID> thrown = new HashSet<>();
     private @Nullable Telegraph mark;
     private int left;
@@ -65,6 +68,7 @@ final class ReflectingDome {
     ReflectingDome(@NotNull ZamuelBoss boss, @NotNull CryptSettings settings) {
         this.boss = boss;
         this.settings = settings;
+        bolts = new Bolts(boss.getBukkitLivingEntity());
     }
 
     void open() {
@@ -160,7 +164,8 @@ final class ReflectingDome {
             // Removing it any other way would leave the weapon floating there.
             item.remove(net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
         } else projectile.remove();
-        point.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, point, 20, 0.2, 0.2, 0.2, 0.3);
+        PlainParticles.show(boss.getBukkitLivingEntity(), point, viewer -> viewer.spawnParticle(Particle.ELECTRIC_SPARK, point, 20, 0.2, 0.2, 0.2, 0.3));
+        SkillModel.scatter(SkillLook.painted(boss.getBukkitLivingEntity()), point, null, "swordstorm", "shard", 5, 1.2, 1, 0.5f, 7);
         point.getWorld().playSound(net.kyori.adventure.sound.Sound.sound(CHIME, net.kyori.adventure.sound.Sound.Source.HOSTILE, 1.6f, 1.6f), point.getX(), point.getY(), point.getZ());
 
         double damage = measured > 0 ? measured : listed;

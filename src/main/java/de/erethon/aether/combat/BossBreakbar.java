@@ -4,6 +4,9 @@ import de.erethon.aether.creature.AetherBaseMob;
 import de.erethon.aether.qxl.QxlInstanceScope;
 import de.erethon.hecate.Hecate;
 import de.erethon.hecate.ui.EntityStatusDisplay;
+import de.erethon.spellbook.spells.vfx.PlainParticles;
+import de.erethon.spellbook.spells.vfx.SkillLook;
+import de.erethon.spellbook.spells.vfx.SkillModel;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
@@ -119,9 +122,9 @@ public final class BossBreakbar {
             mob.setNoAi(true);
             var location = mob.getBukkitLivingEntity().getLocation();
             location.getWorld().playSound(location, Sound.BLOCK_ANVIL_BREAK, 1.2f, 0.9f);
-            location.getWorld().spawnParticle(Particle.ENCHANTED_HIT,
-                    location.add(0, mob.getBukkitLivingEntity().getHeight() * 0.5, 0),
-                    24, 0.7, 0.7, 0.7, 0.1);
+            location.add(0, mob.getBukkitLivingEntity().getHeight() * 0.5, 0);
+            PlainParticles.show(mob.getBukkitLivingEntity(), location, viewer -> viewer.spawnParticle(Particle.ENCHANTED_HIT, location, 24, 0.7, 0.7, 0.7, 0.1));
+            SkillModel.scatter(SkillLook.painted(mob.getBukkitLivingEntity()), location, null, "swordstorm", "shard", 8, 2, 1, 0.8f, 10);
         }
         show();
         return true;

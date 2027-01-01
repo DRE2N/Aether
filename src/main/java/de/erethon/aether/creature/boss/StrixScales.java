@@ -174,7 +174,7 @@ final class StrixScales extends StrixTrial {
         lastThrown = gazed = mending = false;
         level = falls = carried = open = 0;
         if (beam.load(true) + beam.load(false) > 0) play(CLEARS, 1, 0.8f);
-        beam.empty();
+        beam.empty(her.getBukkitLivingEntity());
         floor.clear();
         StrixScalesPuzzle.Riddle riddle = StrixScalesPuzzle.create(round, size(), random());
         burden = riddle.burden();
@@ -300,7 +300,7 @@ final class StrixScales extends StrixTrial {
             play(VERDICT, 1.6f, 0.7f);
             for (boolean left : List.of(true, false)) {
                 mark(Telegraph.circle(pan(left), PAN).by(her.getBukkitLivingEntity()).style(TelegraphStyle.PYRE).strike(12));
-                StrixPorcelainShards.dust(pan(left).add(0, 0.5, 0), 60, 2.5);
+                StrixPorcelainShards.dust(her.getBukkitLivingEntity(), pan(left).add(0, 0.5, 0), 60, 2.5);
             }
             for (Player player : players()) her.hurt(player, settings().trials().failDamage(), 0.4);
         });

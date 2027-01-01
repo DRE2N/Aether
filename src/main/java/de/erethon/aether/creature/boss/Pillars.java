@@ -1,11 +1,12 @@
 package de.erethon.aether.creature.boss;
 
+import de.erethon.spellbook.spells.vfx.BlockBurst;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.block.Block;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
@@ -48,11 +49,13 @@ final class Pillars {
         }
     }
 
+    private final LivingEntity boss;
     private final Location middle;
     private final List<Pillar> pillars = new ArrayList<>();
     private int age;
 
-    Pillars(@NotNull Location middle, double radius) {
+    Pillars(@NotNull LivingEntity boss, @NotNull Location middle, double radius) {
+        this.boss = boss;
         this.middle = middle.clone();
         for (int i = 0; i < COUNT; i++) {
             double angle = Math.PI / 4 + i * 2 * Math.PI / COUNT;
@@ -148,8 +151,8 @@ final class Pillars {
 
     private void shatter(Pillar pillar) {
         if (pillar.stands()) {
-            place(pillar).getWorld().spawnParticle(Particle.BLOCK, place(pillar).add(0, HEIGHT / 2.0, 0), 220, 0.9, HEIGHT / 4.0, 0.9, Material.QUARTZ_BLOCK.createBlockData());
-            place(pillar).getWorld().spawnParticle(Particle.BLOCK, place(pillar).add(0, HEIGHT - 1, 0), 60, 1, 0.5, 1, Material.GOLD_BLOCK.createBlockData());
+            BlockBurst.show(boss, place(pillar).add(0, HEIGHT / 2.0, 0), Material.QUARTZ_BLOCK, 220, 0.9, HEIGHT / 4.0);
+            BlockBurst.show(boss, place(pillar).add(0, HEIGHT - 1, 0), Material.GOLD_BLOCK, 60, 1, 0.5);
             play(pillar, Sound.ITEM_MACE_SMASH_GROUND_HEAVY, 0.7f);
             play(pillar, Sound.BLOCK_DEEPSLATE_BRICKS_BREAK, 0.5f);
         }

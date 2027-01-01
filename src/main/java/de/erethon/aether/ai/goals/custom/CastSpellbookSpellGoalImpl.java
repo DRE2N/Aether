@@ -31,6 +31,10 @@ public class CastSpellbookSpellGoalImpl extends Goal {
 
     @Override
     public boolean canUse() {
+        // Not while the skill is on cooldown, so that the creature does something else instead of trying in vain.
+        if (!mob.getBukkitEntity().canCast(spell)) {
+            return false;
+        }
         if (cooldownBetween > 0) {
             return mob.tickCount % cooldownBetween == 0;
         }

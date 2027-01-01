@@ -6,6 +6,8 @@ import de.erethon.aether.spawning.AESpawner;
 import de.erethon.aether.spawning.SpawnerManager;
 import de.erethon.bedrock.chat.MessageUtil;
 import de.erethon.bedrock.command.ECommand;
+import de.erethon.spellbook.aoe.telegraph.Telegraph;
+import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
@@ -14,7 +16,6 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
-import org.bukkit.Particle;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Display;
@@ -445,9 +446,9 @@ public class SpawnerCommand extends ECommand {
             player.showEntity(plugin, textDisplay);
 
             textDisplays.add(textDisplay);
+            Telegraph.circle(c, s.getRadius()).by(player).aura().style(TelegraphStyle.BULWARK).onlyFor(viewer -> viewer == player).lasting(durationTicks).show();
         }
 
-        final int step = 4;
         int taskId = Bukkit.getScheduler().scheduleSyncRepeatingTask(plugin, () -> {
             int currentTick = Bukkit.getCurrentTick();
             for (int i = 0; i < nearby.size() && i < textDisplays.size(); i++) {
@@ -469,16 +470,6 @@ public class SpawnerCommand extends ECommand {
                         .append(Component.newline())
                         .append(Component.text("Mobs: " + s.getLastMobCount() + " / " + s.getMaxMobs()));
                 textDisplay.text(displayText);
-
-                c.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, c.clone().add(0.5, 0.5, 0.5), 3, 0.2, 0.2, 0.2, 0.01, null, true);
-                int r = s.getRadius();
-                for (int deg = 0; deg < 360; deg += step) {
-                    double rad = Math.toRadians(deg);
-                    double x = Math.cos(rad) * r;
-                    double z = Math.sin(rad) * r;
-                    Location lp = c.clone().add(x, 0.1, z);
-                    c.getWorld().spawnParticle(Particle.END_ROD, lp, 1, 0, 0, 0, 0, null, true);
-                }
             }
         }, 0L, 10L);
 
