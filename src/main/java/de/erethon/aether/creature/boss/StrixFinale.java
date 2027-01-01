@@ -190,7 +190,7 @@ final class StrixFinale extends StrixSection {
         if (age == LEAVE + 1) her.pose("glide", 4);
         if (age == TOUCHES - LAND_AT - 1) her.gesture("land", 4);
         if (age == TOUCHES - LANDING_WARNING) {
-            blows.strike(her.getBukkitLivingEntity(), Blasts.Area.circle(middle, LANDING_RADIUS), TelegraphStyle.STEEL, LANDING_WARNING, TelegraphVolume.NONE, hit -> hit.forEach(player -> her.hurt(player, her.damageOf("landing"), 1)));
+            blows.strike(her.getBukkitLivingEntity(), Blasts.Area.circle(middle, LANDING_RADIUS), TelegraphStyle.STEEL, LANDING_WARNING, TelegraphVolume.NONE, hit -> hit.forEach(player -> her.hurt(player, "landing", 1)));
         }
         if (age > LEAVE_OFF && age <= TOUCHES) her.fly(between(from, middle, (double) (age - LEAVE_OFF) / (TOUCHES - LEAVE_OFF), JUMP_ARCH));
         if (age == TOUCHES) {
@@ -393,7 +393,7 @@ final class StrixFinale extends StrixSection {
     private void featherLands(Location place, List<Player> hit) {
         play(place, FEATHER_LANDS, 1.2f, 0.7f);
         BlockBurst.show(her.getBukkitLivingEntity(), place.clone().add(0, 0.2, 0), Material.SAND, 12, 0.4, 0.1);
-        hit.forEach(player -> her.nip(player, her.damageOf("rain")));
+        hit.forEach(player -> her.nip(player, "rain"));
     }
 
     private void beam(int frame) {
@@ -461,7 +461,7 @@ final class StrixFinale extends StrixSection {
     private void ring(Set<Player> caught, int ring, int ticks) {
         Blasts.Area area = ring == 0 ? Blasts.Area.circle(goal, RING) : Blasts.Area.ring(goal, ring * RING, (ring + 1) * RING);
         blows.strike(her.getBukkitLivingEntity(), area, TelegraphStyle.STEEL, ticks, TelegraphVolume.NONE, hit -> {
-            for (Player player : hit) if (!isOver(player.getY() - goal.getY()) && caught.add(player)) her.hurt(player, her.damageOf("ring"), 0.3);
+            for (Player player : hit) if (!isOver(player.getY() - goal.getY()) && caught.add(player)) her.hurt(player, "ring", 0.3);
         });
     }
 
@@ -515,7 +515,7 @@ final class StrixFinale extends StrixSection {
             Set<Player> caught = new HashSet<>();
             for (Vector way : StrixMoves.fan(her.facing())) {
                 blows.strike(her.getBukkitLivingEntity(), Blasts.Area.lane(goal, way, FAN_LENGTH, FAN_WIDTH), TelegraphStyle.STEEL, FAN_AT - marked, TelegraphVolume.NONE, hit -> {
-                    for (Player player : hit) if (caught.add(player)) her.hurt(player, her.damageOf("fan"), 0.5);
+                    for (Player player : hit) if (caught.add(player)) her.hurt(player, "fan", 0.5);
                 });
             }
         }

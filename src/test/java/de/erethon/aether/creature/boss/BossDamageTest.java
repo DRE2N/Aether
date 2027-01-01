@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class BossDamageTest {
 
     private static final Path SOURCES = Path.of("src/main/java/de/erethon/aether/creature/boss");
-    private static final Pattern USED = Pattern.compile("damageOf\\(([^;]*?)\\)");
+    private static final Pattern USED = Pattern.compile("\\b(?:hurt|nip|enchant|strike|blow|pound)\\(([^;]*)");
     private static final Pattern NAME = Pattern.compile("\"(\\w+)\"");
 
     private record Boss(MobSettings settings, List<BossForm> forms, List<String> files) {

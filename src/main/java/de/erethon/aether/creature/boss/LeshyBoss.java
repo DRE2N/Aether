@@ -551,7 +551,7 @@ public class LeshyBoss extends ActionBoss {
         Blasts.Area area = Blasts.Area.circle(home(), ROT_RADIUS);
         rot.strike(getBukkitLivingEntity(), area, TelegraphStyle.NATURE, ROT_WARNING, TelegraphVolume.SPIKES, hit -> {
             play(area.place(), ROOTS, 3, 0.5f);
-            rot.burn(getBukkitLivingEntity(), area, ROT_TICKS, inside -> inside.forEach(player -> enchant(player, damageOf("rot"))));
+            rot.burn(getBukkitLivingEntity(), area, ROT_TICKS, inside -> inside.forEach(player -> enchant(player, "rot")));
         });
     }
 
@@ -643,7 +643,7 @@ public class LeshyBoss extends ActionBoss {
             blasts.strike(getBukkitLivingEntity(), Blasts.Area.circle(place, ROOTS_RADIUS), TelegraphStyle.NATURE, ROOTS_HIT - ROOTS_MARKED, TelegraphVolume.SPIKES, hit -> {
                 play(place, ROOTS, 2, 0.6f);
                 for (Player caught : hit) {
-                    boolean landed = enchant(caught, damageOf("roots"));
+                    boolean landed = enchant(caught, "roots");
                     // They could have killed him by that.
                     if (isDeadOrDying()) return;
                     if (landed) snares.hold(caught);
@@ -669,7 +669,7 @@ public class LeshyBoss extends ActionBoss {
             for (Player player : hit) {
                 // Whoever is pushed out of one ring must not take the next one as well.
                 if (!pierced.add(player.getUniqueId())) continue;
-                hurt(player, damageOf("thorns"), THORNS_PUSH);
+                hurt(player, "thorns", THORNS_PUSH);
                 // A shield that has stopped them is strained all the same.
                 ShieldStrain.strain(player, THORNS_STRAIN);
             }

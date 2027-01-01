@@ -68,7 +68,7 @@ final class StrixSentence {
         PlainParticles.show(her.getBukkitLivingEntity(), struck, viewer -> viewer.spawnParticle(Particle.SCULK_SOUL, struck, 60, RADIUS / 2, 0.3, RADIUS / 2, 0.08));
         SkillModel.scatter(SkillLook.painted(her.getBukkitLivingEntity()), struck, new Vector(0, 1, 0), "shadow", "shard", 10, RADIUS, 1, 1.2f, 12);
         for (Player player : players) {
-            if (Math.abs(player.getY() - place.getY()) <= 3 && StrixSection.away(player, place) <= RADIUS) her.hurt(player, DEADLY, 0.3);
+            if (Math.abs(player.getY() - place.getY()) <= 3 && StrixSection.away(player, place) <= RADIUS) her.hurt(player, "sentence", DEADLY, 0.3);
         }
         return true;
     }

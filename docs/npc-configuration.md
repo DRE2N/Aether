@@ -865,7 +865,9 @@ checks them before publishing. It needs no change for a new field.
 
 What an attack takes from a player is set below `boss.damagePercent`, for every attack by its name. It is a share of the full
 health of whoever is hit, before armor. `attack` of `MobSettings` adds the field,
-and `damageOf("slam")` of `ActionBoss` reads it. A move with strikes looks for the
+and `hurt(player, "slam", push)` of `ActionBoss` takes that much. `nip` does the same
+without a push and `enchant` with magic. The name also appears in the statistics on
+the page Insights. A move with strikes looks for the
 name of its animation, and `part(0.6)` makes one of several strikes weaker:
 
 ```java
@@ -904,6 +906,10 @@ That adds `boss.brood.hatchlingHealthPercent`, `...DamagePercent` and `...SizePe
 The damage is a share of the health of a player as well, before armor.
 The boss places the creature with `helper(...)` of `ActionBoss`. What the file of the
 creature says about its health and damage does not count then.
+
+`ActionBoss` fires a `BossMomentEvent` when a fight begins and ends, for every phase,
+when the boss kneels, when a scene of `playStoppableScene` is over and when something
+placed with `helper(...)` is gone. Argus records them, a new boss has nothing to do for it.
 
 A dungeon can change all of these settings for its own fights. Below `settings`, the
 mob in its `creatures` has the same paths as in the file here:

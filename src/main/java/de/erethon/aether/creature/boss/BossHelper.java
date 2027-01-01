@@ -84,7 +84,7 @@ abstract class BossHelper extends ModelledMob {
             return;
         }
         if (struck <= blow.ticks()) {
-            if (struck == blow.hitsAt() && away(prey) <= blow.hits() * reach && master.nip(prey, damage)) {
+            if (struck == blow.hitsAt() && away(prey) <= blow.hits() * reach && master.nip(prey, getData().getID(), damage)) {
                 getBukkitEntity().getWorld().playSound(getBukkitEntity().getLocation(), blow.sound(), SoundCategory.HOSTILE, 0.8f, blow.pitch());
             }
             return;

@@ -179,7 +179,7 @@ public class TwinsBoss extends ActionBoss {
     protected void onFight(@NotNull List<Player> fighters) {
         if (tearing >= 0 && ++tearing == SWAP_TICKS) swapTwins();
         if (tearing >= TEAR_TICKS) tearing = -1;
-        echoes.tick(fighters, player -> hurt(player, damageOf(getCurrentPhase() != LAST_ONE ? "echo" : form() == IVA ? "web" : "wave"), 0.4), this::landed);
+        echoes.tick(fighters, player -> hurt(player, getCurrentPhase() != LAST_ONE ? "echo" : form() == IVA ? "web" : "wave", 0.4), this::landed);
         if (getCurrentPhase() == ONE_THREAD) tickThread(fighters);
         if (getCurrentPhase() == LAST_ONE) tickAlone(fighters);
         if (flipAt != 0 && level().getGameTime() >= flipAt) flip();

@@ -357,7 +357,7 @@ final class GildedHands {
             hunt(hand, prey, frame, 0, HAMMER.follows());
             mark[0] = markBelow(hand, mark[0], frame, GLIDE, HAMMER.lands(), HAMMER_RADIUS);
             if (frame == HAMMER.lands()) {
-                pound(hand, HAMMER_RADIUS, him.damageOf("hammer"));
+                pound(hand, HAMMER_RADIUS, "hammer");
                 him.crackCrystals(hand.place(), HAMMER_RADIUS, HAMMER_CRACKS);
             }
             if (frame >= HAMMER.back()) home(hand, HAMMER, frame);
@@ -460,7 +460,7 @@ final class GildedHands {
         hand.begin(FIST, 4, frame -> {
             hunt(hand, prey, frame, 0, FIST.follows());
             mark[0] = markBelow(hand, mark[0], frame, GLIDE, FIST.lands(), FIST_RADIUS);
-            if (frame == FIST.lands()) pound(hand, FIST_RADIUS, him.damageOf("fist"));
+            if (frame == FIST.lands()) pound(hand, FIST_RADIUS, "fist");
             if (frame >= FIST.back()) home(hand, FIST, frame);
         });
     }
@@ -486,7 +486,7 @@ final class GildedHands {
             for (Player player : him.players()) {
                 Vector there = player.getLocation().toVector().subtract(middle.toVector());
                 if (Math.abs(there.getY()) > REACH_UP || !sweeps(there.dot(front), there.dot(aside), before, part) || !met.add(player.getUniqueId())) continue;
-                blow(player, him.damageOf("sweep"), way.clone().multiply(SWEEP_PUSH).setY(SWEEP_LIFT));
+                blow(player, "sweep", way.clone().multiply(SWEEP_PUSH).setY(SWEEP_LIFT));
             }
         });
     }
@@ -527,7 +527,7 @@ final class GildedHands {
         if (frame != lands) return;
         him.thud(clap.middle);
         Blasts.Area lane = Blasts.Area.across(clap.middle, clap.across, CLAP_LENGTH, CLAP_WIDTH);
-        for (Player player : him.players()) if (lane.hits(player)) blow(player, him.damageOf("clap"), push(player, clap.middle));
+        for (Player player : him.players()) if (lane.hits(player)) blow(player, "clap", push(player, clap.middle));
         wave(clap.middle, right(clap.across));
     }
 
@@ -536,7 +536,7 @@ final class GildedHands {
         for (int side = -1; side <= 1; side += 2) {
             Vector out = way.clone().multiply(side);
             Location start = middle.clone().add(out.clone().multiply(CLAP_WIDTH / 2));
-            him.strike(Blasts.Area.lane(start, out, toWall(him.home(), start, out), WAVE_WIDTH), WAVE_TICKS, TelegraphVolume.WAVE, him.damageOf("handWave"), WAVE);
+            him.strike(Blasts.Area.lane(start, out, toWall(him.home(), start, out), WAVE_WIDTH), WAVE_TICKS, TelegraphVolume.WAVE, "handWave", WAVE);
         }
     }
 
@@ -555,7 +555,7 @@ final class GildedHands {
                 if (frame != SLAM.lands()) return;
                 him.thud(middle);
                 burst(middle, SLAM_RADIUS);
-                for (Player player : within(middle, SLAM_RADIUS)) blow(player, him.damageOf("slam"), push(player, middle));
+                for (Player player : within(middle, SLAM_RADIUS)) blow(player, "slam", push(player, middle));
             });
         }
     }
@@ -575,7 +575,7 @@ final class GildedHands {
             Location place = hand.place();
             Player caught = within(place, GRAB_RADIUS).stream().min(Comparator.comparingDouble(other -> away(other, place))).orElse(null);
             // Whoever rolls away in the right moment slips through its fingers.
-            if (caught == null || !him.nip(caught, him.damageOf("grab")) || caught.isDead() || !caught.isValid() || !isUp(side.other())) return;
+            if (caught == null || !him.nip(caught, "grab") || caught.isDead() || !caught.isValid() || !isUp(side.other())) return;
             hold(hand, hands.get(side.other()), caught, place);
         });
     }
@@ -615,7 +615,7 @@ final class GildedHands {
             hunt(hand, prey, frame, move.huntsFrom(), move.huntsUntil());
             mark[0] = markBelow(hand, mark[0], frame, move.huntsFrom() + GLIDE, move.pounds(), FIST_RADIUS);
             if (frame == move.pounds()) {
-                pound(hand, FIST_RADIUS, him.damageOf("fist"));
+                pound(hand, FIST_RADIUS, "fist");
                 if (side == Side.LEFT) threaten(prey.player, "aether.gilded.hunted.clap", move.hand().lands() - frame);
             }
             clap(hand, clap, frame, move.linesUpFrom(), THREE_LINED_UP, move.hand().lands());
@@ -664,11 +664,11 @@ final class GildedHands {
         return shape;
     }
 
-    private void pound(GildedHand hand, double radius, double damage) {
+    private void pound(GildedHand hand, double radius, String attack) {
         Location place = hand.place();
         him.thud(place);
         burst(place, radius);
-        for (Player player : within(place, radius)) blow(player, damage, push(player, place));
+        for (Player player : within(place, radius)) blow(player, attack, push(player, place));
     }
 
     private void burst(Location place, double radius) {
@@ -686,9 +686,9 @@ final class GildedHands {
         return away.lengthSquared() < 0.01 ? new Vector(0, LIFT, 0) : away.normalize().multiply(PUSH).setY(LIFT);
     }
 
-    private void blow(Player player, double damage, Vector push) {
+    private void blow(Player player, String attack, Vector push) {
         // Whoever rolled through it is not thrown away either.
-        if (!him.nip(player, damage)) return;
+        if (!him.nip(player, attack)) return;
         player.setVelocity(push);
         Key hit = him.form().hit();
         if (hit != null) play(player.getLocation(), hit, 1.2f, 1);

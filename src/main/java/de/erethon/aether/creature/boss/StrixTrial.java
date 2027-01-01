@@ -108,7 +108,7 @@ abstract class StrixTrial extends StrixSection {
             play(LOST, 1.4f, 0.7f);
             for (Player player : players()) {
                 ink(player.getLocation().add(0, 0.6, 0), 30, 0.6, 0.4, 0.05);
-                her.hurt(player, settings().trials().failDamage(), 0.4);
+                her.hurt(player, "lostRound", settings().trials().failDamage(), 0.4);
             }
         });
         return DodgeCue.TICKS + 10;

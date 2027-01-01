@@ -139,7 +139,7 @@ public class StrixFigurine extends StrixPorcelainGuardian {
         // The move itself hits whoever stands in the middle, and nobody is hit twice.
         for (Player player : opponents()) {
             if (isInLane(player, 0) || !isInLane(player, -1) && !isInLane(player, 1)) continue;
-            hurt(player, damageOf("fan"), SHARD_PUSH);
+            hurt(player, "fan", SHARD_PUSH);
         }
     }
 

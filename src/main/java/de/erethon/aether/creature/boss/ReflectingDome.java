@@ -173,7 +173,7 @@ final class ReflectingDome {
         if (way.lengthSquared() < 0.01) return;
         bolts.fly(Bolts.Kind.STEEL, point, way, BOLT_SPEED, BOLT_RADIUS, BOLT_TICKS, hit -> {
             var health = hit.getAttribute(Attribute.MAX_HEALTH);
-            if (health != null) boss.enchantBy(hit, reflected(damage, health.getValue(), settings.reflectMost()));
+            if (health != null) boss.enchantBy(hit, "dome", reflected(damage, health.getValue(), settings.reflectMost()));
         });
     }
 

@@ -338,7 +338,7 @@ public abstract class StrixPorcelainGuardian extends StrixPorcelain implements S
     void onShatter(@NotNull Location place) {
         for (Player player : fighters) {
             if (!player.isValid() || player.getWorld() != place.getWorld() || Math.abs(player.getY() - place.getY()) > REACH_UP) continue;
-            if (Strike.circle(0, BURST_RADIUS, 0).hits(player.getX() - place.getX(), player.getZ() - place.getZ())) hurt(player, damageOf("burst"), BURST_PUSH);
+            if (Strike.circle(0, BURST_RADIUS, 0).hits(player.getX() - place.getX(), player.getZ() - place.getZ())) hurt(player, "burst", BURST_PUSH);
         }
     }
 }

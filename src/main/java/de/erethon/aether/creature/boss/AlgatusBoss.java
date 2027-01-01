@@ -105,7 +105,7 @@ public class AlgatusBoss extends ActionBoss {
     private final CryptSettings settings;
     /** What lies on the ground and ends as soon as he is broken. */
     private final Blasts ground = new Blasts();
-    private final Rain rain = new Rain(this, TelegraphStyle.SHADOW, TelegraphVolume.PILLAR, place -> { }, (place, hit) -> hit.forEach(player -> enchant(player, damageOf("rain"))));
+    private final Rain rain = new Rain(this, TelegraphStyle.SHADOW, TelegraphVolume.PILLAR, place -> { }, (place, hit) -> hit.forEach(player -> enchant(player, "rain")));
     private final Bolts bolts = new Bolts(getBukkitLivingEntity());
     private final List<CryptKnight> knights = new ArrayList<>();
     private final List<Location> graves = new ArrayList<>();
@@ -313,7 +313,7 @@ public class AlgatusBoss extends ActionBoss {
         for (Player player : players) {
             Vector way = player.getLocation().add(0, 1.2, 0).toVector().subtract(orb.toVector());
             bolts.fly(Bolts.Kind.MAGIC, orb, way, BOLT_SPEED, BOLT_RADIUS, BOLT_TICKS, struck -> {
-                if (hit.add(struck.getUniqueId())) enchant(struck, damageOf("bolt"));
+                if (hit.add(struck.getUniqueId())) enchant(struck, "bolt");
             });
         }
     }
@@ -330,7 +330,7 @@ public class AlgatusBoss extends ActionBoss {
         if (!discharging) return;
         if (frame <= DISCHARGE_UNTIL && (frame - DISCHARGE_FROM) % DISCHARGE_GAP == 0) {
             dust(orb(), 30, 1);
-            for (Player player : players) if (isWithin(player, middle, DISCHARGE_RADIUS)) enchant(player, damageOf("discharge"));
+            for (Player player : players) if (isWithin(player, middle, DISCHARGE_RADIUS)) enchant(player, "discharge");
         }
         if (frame == WAVE_AT) wave(middle);
     }
@@ -340,7 +340,7 @@ public class AlgatusBoss extends ActionBoss {
         sound(WAVE_SOUND, 4, 0.6f);
         Telegraph.circle(middle, WAVE_RADIUS).by(getBukkitLivingEntity()).aura().style(TelegraphStyle.SHADOW).volume(TelegraphVolume.WAVE).strike(12).show();
         for (Player player : players) {
-            if (!isWithin(player, middle, WAVE_RADIUS) || !enchant(player, damageOf("wave"))) continue;
+            if (!isWithin(player, middle, WAVE_RADIUS) || !enchant(player, "wave")) continue;
             Vector away = player.getLocation().toVector().subtract(middle.toVector()).setY(0);
             if (away.lengthSquared() > 0.01) player.setVelocity(away.normalize().multiply(WAVE_PUSH).setY(0.25));
         }
@@ -406,7 +406,7 @@ public class AlgatusBoss extends ActionBoss {
             if (Math.abs(way.getY()) > 3) continue;
             way.setY(0).multiply(1 / size());
             if (!strike.hits(way.dot(facing), way.getX() * facing.getZ() - way.getZ() * facing.getX())) continue;
-            if (enchant(player, damageOf("scream")) && weakness != null) player.addEffect(getBukkitLivingEntity(), weakness, WEAKNESS_TICKS, WEAKNESS_STACKS);
+            if (enchant(player, "scream") && weakness != null) player.addEffect(getBukkitLivingEntity(), weakness, WEAKNESS_TICKS, WEAKNESS_STACKS);
         }
     }
 
@@ -426,9 +426,9 @@ public class AlgatusBoss extends ActionBoss {
             play(players, FLOOR_SOUND, 1.4f, 0.5f);
             play(players, IGNITE_SOUND, 0.9f, 0.7f);
             Telegraph.circle(home, ARENA).by(getBukkitLivingEntity()).aura().style(TelegraphStyle.PYRE).volume(TelegraphVolume.WAVE).strike(12).show();
-            for (Player player : players) if (isOnFloor(player)) enchant(player, damageOf("floor"));
+            for (Player player : players) if (isOnFloor(player)) enchant(player, "floor");
             ground.burn(getBukkitLivingEntity(), Blasts.Area.circle(home, ARENA), FLOOR_UNTIL - FLOOR_BURNS,
-                    hit -> hit.stream().filter(this::isOnFloor).forEach(player -> enchant(player, damageOf("embers"))));
+                    hit -> hit.stream().filter(this::isOnFloor).forEach(player -> enchant(player, "embers")));
         }
         if (frame >= FLOOR_BURNS && frame < FLOOR_UNTIL && (frame - FLOOR_BURNS) % EMBERS_GAP == 0) {
             play(players, BURN_SOUND, 1.4f, 0.8f);

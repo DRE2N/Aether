@@ -96,7 +96,7 @@ final class SoulBond {
 
     private void pay() {
         var health = bound.getAttribute(Attribute.MAX_HEALTH);
-        if (health != null) boss.enchantBy(bound, debt.pay(health.getValue() * settings.bondMost()));
+        if (health != null) boss.enchantBy(bound, "bond", debt.pay(health.getValue() * settings.bondMost()));
     }
 
     void tear() {

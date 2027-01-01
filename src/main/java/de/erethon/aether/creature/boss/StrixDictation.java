@@ -375,7 +375,7 @@ final class StrixDictation extends StrixTrial {
         ink(desk.circle.clone().add(0, 1, 0), 90, 1.1, 0.6, 0.12);
         play(desk.circle, INK, 1.8f, 0.7f);
         play(WRONG, 1.4f, 0.6f);
-        for (Player player : players()) if (away(player, desk.circle) <= SPLASH + SHOULDER) her.hurt(player, settings().dictation().splashDamage(), 0.5);
+        for (Player player : players()) if (away(player, desk.circle) <= SPLASH + SHOULDER) her.hurt(player, "wrongDesk", settings().dictation().splashDamage(), 0.5);
     }
 
     /** A single beat on the ground for something that has already happened. */
@@ -402,7 +402,7 @@ final class StrixDictation extends StrixTrial {
                 signs.remove(drop[0]);
                 ink(place.clone().add(0, 0.4, 0), 70, 1.3, 0.2, 0.08);
                 play(place, INK, 1.4f, 1);
-                hit.forEach(player -> her.hurt(player, settings().dictation().dropDamage(), 0.3));
+                hit.forEach(player -> her.hurt(player, "inkDrop", settings().dictation().dropDamage(), 0.3));
             });
         }
     }

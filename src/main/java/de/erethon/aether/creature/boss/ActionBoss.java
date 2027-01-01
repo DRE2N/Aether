@@ -131,6 +131,9 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private int scene;
     private int steady;
     private final Posture posture = new Posture();
+    private final Chronicle chronicle = new Chronicle(this);
+    /** What it is hurting somebody with in this very moment. */
+    private @Nullable String attack;
     /** Share of its health that stops what it is doing in a scene, or 0 if nothing can. */
     private double stopShare;
     private double stopSturdiness;
@@ -317,6 +320,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     /** @param sturdiness how many times the usual points of control it takes to stop it without any damage */
     protected final void playStoppableScene(@NotNull String animation, int ticks, int fade, double share, double sturdiness) {
         playScene(animation, ticks, fade);
+        chronicle.sceneBegins(animation);
         stopShare = share;
         stopSturdiness = sturdiness;
         stopped = 0;
@@ -325,6 +329,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     /** From now on nothing stops the scene any more, and nobody can hurt it. */
     protected final void cannotBeStopped() {
         stopShare = 0;
+        chronicle.sceneCompleted();
     }
 
     /** Somebody has broken it in a scene made for that. */
@@ -339,6 +344,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private void stop(double part) {
         stopped += part;
         if (stopped < 1) return;
+        chronicle.sceneStopped();
         endScene();
         steady = 0;
         if (breaksWhenStopped()) breakBreakbar();
@@ -425,15 +431,32 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         return true;
     }
 
-    /** @return whether it landed */
-    protected final boolean hurt(@NotNull Player player, double share, double push) {
-        return hurt(player, share, push, PDamageType.PHYSICAL);
+    /**
+     * @param attack one of {@link MobSettings.Builder#attack}, which also says how much it takes
+     * @return whether it landed
+     */
+    protected final boolean hurt(@NotNull Player player, @NotNull String attack, double push) {
+        return hurt(player, attack, damageOf(attack), push);
     }
 
     /** @return whether it landed */
-    protected final boolean hurt(@NotNull Player player, double share, double push, @NotNull PDamageType type) {
+    protected final boolean hurt(@NotNull Player player, @NotNull String attack, double push, @NotNull PDamageType type) {
+        return hurt(player, attack, damageOf(attack), push, type);
+    }
+
+    /** @return whether it landed */
+    protected final boolean hurt(@NotNull Player player, @NotNull String attack, double share, double push) {
+        return hurt(player, attack, share, push, PDamageType.PHYSICAL);
+    }
+
+    /**
+     * @param attack what statistics call it
+     * @param share  of the full health of the player
+     * @return whether it landed
+     */
+    protected final boolean hurt(@NotNull Player player, @NotNull String attack, double share, double push, @NotNull PDamageType type) {
         // Whoever rolled through it is not thrown away either.
-        if (!nip(player, share, type)) return false;
+        if (!nip(player, attack, share, type)) return false;
         Vector away = player.getLocation().toVector().subtract(getBukkitEntity().getLocation().toVector()).setY(0);
         if (away.lengthSquared() > 0.01) player.setVelocity(away.normalize().multiply(push).setY(0.25));
         if (form.hit() != null) player.getWorld().playSound(Sound.sound(form.hit(), Sound.Source.HOSTILE, 1.2f, 1), player);
@@ -445,37 +468,55 @@ public abstract class ActionBoss extends AbstractAetherBoss {
      *
      * @return whether it landed
      */
-    protected final boolean nip(@NotNull Player player, double share) {
-        return nip(player, share, PDamageType.PHYSICAL);
+    protected final boolean nip(@NotNull Player player, @NotNull String attack) {
+        return nip(player, attack, damageOf(attack));
     }
 
-    private boolean nip(Player player, double share, PDamageType type) {
+    /** @return whether it landed */
+    protected final boolean nip(@NotNull Player player, @NotNull String attack, double share) {
+        return nip(player, attack, share, PDamageType.PHYSICAL);
+    }
+
+    private boolean nip(Player player, String attack, double share, PDamageType type) {
         var health = player.getAttribute(Attribute.MAX_HEALTH);
-        if (health == null) return false;
+        return health != null && land(player, attack, health.getValue() * share * strength() * damageFactor(), type);
+    }
+
+    private boolean land(Player player, String attack, double amount, PDamageType type) {
         double before = player.getHealth();
-        player.damage(health.getValue() * share * strength() * damageFactor(), getBukkitLivingEntity(), type);
+        // Whoever is hurt can strike back at once, and then it hurts somebody again.
+        String outer = this.attack;
+        this.attack = attack;
+        try {
+            player.damage(amount, getBukkitLivingEntity(), type);
+        } finally {
+            this.attack = outer;
+        }
         return player.getHealth() < before;
+    }
+
+    @Override
+    public @Nullable String currentAttack() {
+        return attack;
     }
 
     /**
      * Magic of the boss. Unlike its blows it always counts, also right after another hit, and magic resistance helps.
      *
-     * @param share of the health of the player
+     * @param attack one of {@link MobSettings.Builder#attack}
      * @return whether it landed
      */
-    protected final boolean enchant(@NotNull Player player, double share) {
+    protected final boolean enchant(@NotNull Player player, @NotNull String attack) {
         var health = player.getAttribute(Attribute.MAX_HEALTH);
-        return health != null && enchantBy(player, health.getValue() * share * strength() * damageFactor());
+        return health != null && enchantBy(player, attack, health.getValue() * damageOf(attack) * strength() * damageFactor());
     }
 
     /** The same with an amount of damage that somebody else has set. */
-    protected final boolean enchantBy(@NotNull Player player, double amount) {
+    protected final boolean enchantBy(@NotNull Player player, @NotNull String attack, double amount) {
         if (amount <= 0) return false;
-        double before = player.getHealth();
         try (CombatContext.Scope ignored = CombatContext.enter(CombatSource.inferred(CombatSource.Type.SPELL, getClass()))) {
-            player.damage(amount, getBukkitLivingEntity(), PDamageType.MAGIC);
+            return land(player, attack, amount, PDamageType.MAGIC);
         }
-        return player.getHealth() < before;
     }
 
     /**
@@ -502,6 +543,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
             AttributeInstance most = entity.getAttribute(Attribute.MAX_HEALTH);
             most.setBaseValue(getMaxHealth() * stats.health());
             entity.setHealth(most.getValue());
+            chronicle.helper(mob, creature);
             return type.cast(mob);
         } catch (ReflectiveOperationException | RuntimeException exception) {
             Aether.log("Could not place " + creature + ": " + exception);
@@ -538,6 +580,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     @Override
     protected void onPhaseStart(int phase) {
         posture.reset();
+        chronicle.phase();
     }
 
     // -- For whoever runs the fight
@@ -571,7 +614,9 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     public final boolean onControl(double pressure) {
         if (isBreakbarBroken() || isDeadOrDying()) return false;
         if (stopShare > 0) {
-            stop(pressure / (stopSturdiness * Posture.controlToStop(fighters().size(), hostedPlayers != null)));
+            double part = pressure / (stopSturdiness * Posture.controlToStop(fighters().size(), hostedPlayers != null));
+            chronicle.controlled(part);
+            stop(part);
             return true;
         }
         if (scene > 0 || steady > 0 || !canBeBroken()) return false;
@@ -647,6 +692,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
             return;
         }
         alone = 0;
+        chronicle.tick(fighters);
         if (++sinceHit > POSTURE_HOLDS_TICKS) recoverBreakbar(POSTURE_BACK);
         onFight(fighters);
         // A scene does not use up the time it has to strike back.
@@ -783,9 +829,9 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         Strike next = current.strikes().stream().filter(strike -> strike.tick() > frame).findFirst().orElse(null);
         if (next == null) return;
         Strike body = Strike.line(frame, SHOULDER, next.size());
-        double damage = damageOf(current.animation()) * next.part();
+        double share = damageOf(current.animation()) * next.part();
         for (Player player : fighters) {
-            if (!trampled.contains(player.getUniqueId()) && reaches(body, player) && trampled.add(player.getUniqueId()) && hurt(player, damage, next.push())) onHit(current, player);
+            if (!trampled.contains(player.getUniqueId()) && reaches(body, player) && trampled.add(player.getUniqueId()) && hurt(player, current.animation(), share, next.push())) onHit(current, player);
         }
     }
 
@@ -804,9 +850,9 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         }
         onStrike(current, strike, impact);
         if (strike.part() <= 0) return;
-        double damage = damageOf(current.animation()) * strike.part();
+        double share = damageOf(current.animation()) * strike.part();
         for (Player player : fighters) {
-            if (!trampled.contains(player.getUniqueId()) && reaches(strike, player) && hurt(player, damage, strike.push())) onHit(current, player);
+            if (!trampled.contains(player.getUniqueId()) && reaches(strike, player) && hurt(player, current.animation(), share, strike.push())) onHit(current, player);
         }
         trampled.clear();
     }
@@ -826,8 +872,11 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         if (lost > 0 && !isDeadOrDying()) {
             sinceHit = 0;
             boolean open = move != null && move.isOpenAt(moveTick);
-            if (stopShare > 0) stop(lost / (getMaxHealth() * stopShare));
-            else damageBreakbar(100 * lost / (getMaxHealth() * postureShare) * (open ? OPENING_FACTOR : 1));
+            if (stopShare > 0) {
+                double part = lost / (getMaxHealth() * stopShare);
+                chronicle.damaged(part);
+                stop(part);
+            } else damageBreakbar(100 * lost / (getMaxHealth() * postureShare) * (open ? OPENING_FACTOR : 1));
         }
         return hurt;
     }
@@ -874,6 +923,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
 
     @Override
     protected void onBreakbarBroken() {
+        chronicle.kneels();
         endMove();
         pause = PAUSE_AFTER_STAGGER;
         breakbarBrokenDuration = form.staggerTicks();
@@ -927,6 +977,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     }
 
     private void startAgain() {
+        chronicle.end("RESET");
         echoes.clear();
         omen.hide();
         closeThreads();
@@ -958,6 +1009,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     }
 
     private void end() {
+        chronicle.end(isDeadOrDying() ? "DEFEATED" : "REMOVED");
         marks.clear();
         reflection.close();
         echoes.clear();

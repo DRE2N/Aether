@@ -330,7 +330,7 @@ public class BroodmotherBoss extends ActionBoss {
             blasts.strike(getBukkitLivingEntity(), Blasts.Area.circle(place, WEB_RADIUS), TelegraphStyle.STEEL, WEB_TICKS, TelegraphVolume.NONE, hit -> {
                 BlockBurst.show(getBukkitLivingEntity(), place.clone().add(0, 0.3, 0), Material.COBWEB, 40, 1.2, 0.2);
                 for (Player player : hit) {
-                    if (!hurt(player, damageOf("web"), 0)) continue;
+                    if (!hurt(player, "web", 0)) continue;
                     webs.cover(player);
                     caught.add(player);
                 }
@@ -655,7 +655,7 @@ public class BroodmotherBoss extends ActionBoss {
                 Location place = player.getLocation();
                 // Exactly as far as the circle, so that nobody is hit who stands outside of it.
                 boolean inside = Math.hypot(place.getX() - target.getX(), place.getZ() - target.getZ()) <= SLAM_RADIUS;
-                if (inside && Math.abs(place.getY() - target.getY()) <= 3) hurt(player, damageOf("slam"), 1);
+                if (inside && Math.abs(place.getY() - target.getY()) <= 3) hurt(player, "slam", 1);
             }
             for (Location egg : brood.crush(target, SLAM_RADIUS)) puddle(Blasts.Area.circle(egg, PUDDLE_RADIUS), PUDDLE_TICKS);
         }
@@ -700,7 +700,7 @@ public class BroodmotherBoss extends ActionBoss {
         for (Rock rock : rocks(home(), her, ThreadLocalRandom.current())) {
             ticks += ROCK_GAP;
             boulders.drop(rock, ticks);
-            blasts.strike(getBukkitLivingEntity(), Blasts.Area.circle(rock.place(), rock.size().impact()), TelegraphStyle.QUAKE, ticks, TelegraphVolume.NONE, hit -> hit.forEach(player -> hurt(player, damageOf("rock"), 0.6)));
+            blasts.strike(getBukkitLivingEntity(), Blasts.Area.circle(rock.place(), rock.size().impact()), TelegraphStyle.QUAKE, ticks, TelegraphVolume.NONE, hit -> hit.forEach(player -> hurt(player, "rock", 0.6)));
         }
     }
 
@@ -809,7 +809,7 @@ public class BroodmotherBoss extends ActionBoss {
                 int flight = (int) Math.round(Math.hypot(player.getX() - middle.getX(), player.getZ() - middle.getZ()) / SPIKE_SPEED);
                 later(flight, () -> {
                     if (!players.contains(player) || boulders.covers(origin, player)) return;
-                    if (hurt(player, damageOf("wave"), 0.2, PDamageType.MAGIC)) poison(player, 1);
+                    if (hurt(player, "wave", 0.2, PDamageType.MAGIC)) poison(player, 1);
                 });
             }
         }

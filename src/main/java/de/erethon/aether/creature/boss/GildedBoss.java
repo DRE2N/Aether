@@ -114,6 +114,7 @@ public class GildedBoss extends ActionBoss {
     /** At least that many, even if fewer players fight. */
     private static final int BURDENS = 5;
     /** More than anybody has, because a skull has to mean death. */
+    private static final String BURDEN = "burden";
     private static final double BURDEN_DAMAGE = 4;
 
     private static final double CRYSTAL_RADIUS = 17;
@@ -347,7 +348,7 @@ public class GildedBoss extends ActionBoss {
             for (Player player : players) {
                 Location place = player.getLocation();
                 if (Math.hypot(place.getX() - here.getX(), place.getZ() - here.getZ()) > DASH_WIDTH || Math.abs(place.getY() - here.getY()) > 3) continue;
-                if (passed.add(player.getUniqueId())) hurt(player, damageOf("turn"), 0.8);
+                if (passed.add(player.getUniqueId())) hurt(player, "turn", 0.8);
             }
         }
         if (frame != dash.to() + 2 || trail == null) return;
@@ -378,20 +379,20 @@ public class GildedBoss extends ActionBoss {
     }
 
     private void ring(Location middle) {
-        strike(Blasts.Area.ring(middle, RING_INNER, RING_OUTER), RING_TICKS, TelegraphVolume.FLAMES, damageOf("ring"), GOLD_SOUND);
+        strike(Blasts.Area.ring(middle, RING_INNER, RING_OUTER), RING_TICKS, TelegraphVolume.FLAMES, "ring", GOLD_SOUND);
     }
 
     private void cracks(Location middle) {
         for (int side = -1; side <= 1; side += 2) {
             Vector way = facing().rotateAroundY(side * CRACK_ANGLE);
-            strike(Blasts.Area.lane(middle.clone().add(way.clone().multiply(CRACK_START)), way, CRACK_LENGTH - CRACK_START, CRACK_WIDTH), CRACK_TICKS, TelegraphVolume.FLAMES, damageOf("crack"), GOLD_SOUND);
+            strike(Blasts.Area.lane(middle.clone().add(way.clone().multiply(CRACK_START)), way, CRACK_LENGTH - CRACK_START, CRACK_WIDTH), CRACK_TICKS, TelegraphVolume.FLAMES, "crack", GOLD_SOUND);
         }
     }
 
-    void strike(Blasts.Area area, int ticks, TelegraphVolume light, double damage, Key sound) {
+    void strike(Blasts.Area area, int ticks, TelegraphVolume light, String attack, Key sound) {
         blasts.strike(getBukkitLivingEntity(), area, ticks, light, hit -> {
             soundAt(area.place(), sound, 1.4f, 0.8f);
-            hit.forEach(player -> hurt(player, damage, 0.3, PDamageType.MAGIC));
+            hit.forEach(player -> hurt(player, attack, 0.3, PDamageType.MAGIC));
         });
     }
 
@@ -401,7 +402,7 @@ public class GildedBoss extends ActionBoss {
     }
 
     private void burn(Blasts.Area area, int ticks) {
-        blasts.burn(getBukkitLivingEntity(), area, ticks, hit -> hit.forEach(player -> hurt(player, damageOf("trail"), 0, PDamageType.MAGIC)));
+        blasts.burn(getBukkitLivingEntity(), area, ticks, hit -> hit.forEach(player -> hurt(player, "trail", 0, PDamageType.MAGIC)));
     }
 
     // -- Spells
@@ -433,7 +434,7 @@ public class GildedBoss extends ActionBoss {
     private void spears(int volleys) {
         for (int i = 0; i < volleys; i++) {
             later(i * SPEAR_TICKS, () -> {
-                for (Player player : players) strike(Blasts.Area.circle(player.getLocation(), SPEAR_RADIUS), SPEAR_TICKS, TelegraphVolume.SPEARS, damageOf("spear"), SPEAR_SOUND);
+                for (Player player : players) strike(Blasts.Area.circle(player.getLocation(), SPEAR_RADIUS), SPEAR_TICKS, TelegraphVolume.SPEARS, "spear", SPEAR_SOUND);
             });
         }
     }
@@ -446,7 +447,7 @@ public class GildedBoss extends ActionBoss {
             carrier.playSound(net.kyori.adventure.sound.Sound.sound(TOLL, net.kyori.adventure.sound.Sound.Source.HOSTILE, 1, 1.4f));
             blasts.carry(getBukkitLivingEntity(), carrier, SEAL_RADIUS, SEAL_TICKS, TelegraphVolume.PILLAR, (place, hit) -> {
                 sound(GOLD_SOUND, 2, 0.5f);
-                hit.forEach(player -> hurt(player, player == carrier ? damageOf("sealOwn") : damageOf("seal"), 0.3, PDamageType.MAGIC));
+                hit.forEach(player -> hurt(player, player == carrier ? "sealOwn" : "seal", 0.3, PDamageType.MAGIC));
                 burn(Blasts.Area.circle(place, SEAL_BURN_RADIUS), SEAL_BURN_TICKS);
             });
         }
@@ -457,7 +458,7 @@ public class GildedBoss extends ActionBoss {
         burden = settings.skullTicks();
         List<Location> places = Blasts.apart(players.stream().map(Player::getLocation).toList(), home(), HALL - 2 * BURDEN_RADIUS, BURDEN_RADIUS, BURDENS, ThreadLocalRandom.current());
         for (Location place : places) {
-            blasts.kill(getBukkitLivingEntity(), place, BURDEN_RADIUS, settings.skullTicks(), TelegraphVolume.PILLAR, hit -> hit.forEach(player -> hurt(player, BURDEN_DAMAGE, 0, PDamageType.PURE)));
+            blasts.kill(getBukkitLivingEntity(), place, BURDEN_RADIUS, settings.skullTicks(), TelegraphVolume.PILLAR, hit -> hit.forEach(player -> hurt(player, BURDEN, BURDEN_DAMAGE, 0, PDamageType.PURE)));
         }
         later(settings.skullTicks(), () -> sound(FALL_SOUND, 2.5f, 0.6f));
     }
@@ -501,7 +502,7 @@ public class GildedBoss extends ActionBoss {
         if (done != Rite.CONSECRATION) return;
         cannotBeStopped();
         sound(SPEAR_SOUND, 4, 0.6f);
-        fighters.forEach(player -> hurt(player, damageOf("consecration"), 0.6, PDamageType.MAGIC));
+        fighters.forEach(player -> hurt(player, "consecration", 0.6, PDamageType.MAGIC));
     }
 
     private void beginJudgement() {
@@ -539,7 +540,7 @@ public class GildedBoss extends ActionBoss {
     private void tide(List<Integer> rings) {
         for (int i = 0; i < rings.size(); i++) {
             Blasts.Area area = tideRing(home(), rings.get(i));
-            later(i * TIDE_GAP, () -> strike(area, TIDE_TICKS, TelegraphVolume.WAVE, damageOf("tide"), GOLD_SOUND));
+            later(i * TIDE_GAP, () -> strike(area, TIDE_TICKS, TelegraphVolume.WAVE, "tide", GOLD_SOUND));
         }
     }
 
@@ -549,7 +550,7 @@ public class GildedBoss extends ActionBoss {
         effects.hide(JUDGEMENT);
         for (Player player : fighters) {
             // Armor does not help, and neither does a roll. That only stops damage that comes from somebody.
-            if (hidden.contains(player) || hurt(player, damageOf("judgement"), 0.6, PDamageType.PURE)) continue;
+            if (hidden.contains(player) || hurt(player, "judgement", 0.6, PDamageType.PURE)) continue;
             AttributeInstance health = player.getAttribute(Attribute.MAX_HEALTH);
             if (health != null) player.damage(health.getValue() * damageOf("judgement"));
         }
@@ -578,7 +579,7 @@ public class GildedBoss extends ActionBoss {
             crystals.remove(entry.getKey());
             sound(SHATTER_SOUND, 3, 0.6f);
             // Its last light drives away whoever has just destroyed it.
-            if (!crystals.isEmpty()) strike(Blasts.Area.circle(crystal.getBukkitEntity().getLocation(), SHARD_RADIUS), SHARD_TICKS, TelegraphVolume.WAVE, damageOf("shard"), GOLD_SOUND);
+            if (!crystals.isEmpty()) strike(Blasts.Area.circle(crystal.getBukkitEntity().getLocation(), SHARD_RADIUS), SHARD_TICKS, TelegraphVolume.WAVE, "shard", GOLD_SOUND);
         }
         if (crystals.isEmpty()) {
             fall();
@@ -682,8 +683,8 @@ public class GildedBoss extends ActionBoss {
     /** One half of the hall and then the other. The line between them lies elsewhere every time. */
     private void weigh() {
         Vector line = new Vector(1, 0, 0).rotateAroundY(ThreadLocalRandom.current().nextDouble(2 * Math.PI));
-        strike(half(home(), line), SCALES_TICKS, TelegraphVolume.FLAMES, damageOf("scales"), GOLD_SOUND);
-        later(SCALES_TICKS, () -> strike(half(home(), line.clone().multiply(-1)), SCALES_TICKS, TelegraphVolume.FLAMES, damageOf("scales"), GOLD_SOUND));
+        strike(half(home(), line), SCALES_TICKS, TelegraphVolume.FLAMES, "scales", GOLD_SOUND);
+        later(SCALES_TICKS, () -> strike(half(home(), line.clone().multiply(-1)), SCALES_TICKS, TelegraphVolume.FLAMES, "scales", GOLD_SOUND));
     }
 
     /** Four rays out of the middle, a little further around every time. */
@@ -691,7 +692,7 @@ public class GildedBoss extends ActionBoss {
         double angle = crossed++ * CROSS_STEP;
         for (int i = 0; i < 2; i++) {
             Vector way = new Vector(1, 0, 0).rotateAroundY(-angle - i * Math.PI / 2);
-            strike(Blasts.Area.across(home(), way, 2 * HALL, CROSS_WIDTH), CROSS_TICKS, TelegraphVolume.BEAM, damageOf("cross"), GOLD_SOUND);
+            strike(Blasts.Area.across(home(), way, 2 * HALL, CROSS_WIDTH), CROSS_TICKS, TelegraphVolume.BEAM, "cross", GOLD_SOUND);
         }
     }
 
@@ -702,7 +703,7 @@ public class GildedBoss extends ActionBoss {
         acts = 0;
         sinceHammer = HAMMER_PERIOD;
         standBy();
-        strike(Blasts.Area.circle(home(), SHOCK_RADIUS), SHOCK_TICKS, TelegraphVolume.WAVE, damageOf("shock"), FALL_SOUND);
+        strike(Blasts.Area.circle(home(), SHOCK_RADIUS), SHOCK_TICKS, TelegraphVolume.WAVE, "shock", FALL_SOUND);
         later(SHOCK_TICKS, this::placeCrystals);
     }
 
@@ -723,7 +724,7 @@ public class GildedBoss extends ActionBoss {
         effects.hide(JUDGEMENT);
         sound(SPEAR_SOUND, 4, 0.6f);
         stopMagic();
-        fighters.forEach(player -> hurt(player, damageOf("sunset"), 0, PDamageType.MAGIC));
+        fighters.forEach(player -> hurt(player, "sunset", 0, PDamageType.MAGIC));
         beat = 0;
         step = 0;
     }
@@ -731,7 +732,7 @@ public class GildedBoss extends ActionBoss {
     private void fall() {
         stopMagic();
         beat = -1;
-        strike(Blasts.Area.circle(home(), FALL_RADIUS), FALL_TICKS, TelegraphVolume.WAVE, damageOf("fall"), FALL_SOUND);
+        strike(Blasts.Area.circle(home(), FALL_RADIUS), FALL_TICKS, TelegraphVolume.WAVE, "fall", FALL_SOUND);
         sound(AWAKE_SOUND, 3, 0.5f);
         later(FALL_TICKS - FALLING, () -> {
             lying = SUN.staggerTicks();
@@ -897,7 +898,7 @@ public class GildedBoss extends ActionBoss {
         Player crushed = held;
         letGo();
         thud(crushed.getLocation());
-        hurt(crushed, damageOf("grip"), 0.9);
+        hurt(crushed, "grip", 0.9);
     }
 
     @Override

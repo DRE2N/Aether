@@ -164,7 +164,7 @@ final class StrixDive {
             Vector there = player.getLocation().toVector().subtract(start.toVector());
             double along = there.dot(way) / (2 * REACH), aside = Math.abs(there.getX() * way.getZ() - there.getZ() * way.getX());
             boolean passed = along > before - 0.02 && along <= part + 0.02;
-            if (passed && aside <= WIDTH / 2 + 0.3 && struck.add(player)) her.hurt(player, her.damageOf("dive"), 1);
+            if (passed && aside <= WIDTH / 2 + 0.3 && struck.add(player)) her.hurt(player, "dive", 1);
         }
     }
 

@@ -249,7 +249,7 @@ public class ZamuelBoss extends ActionBoss {
             Location place = player.getLocation();
             double x = (place.getX() - getX()) / size(), z = (place.getZ() - getZ()) / size();
             if (!rams(x * way.getX() + z * way.getZ(), x * way.getZ() - z * way.getX(), place.getY() - getY())) continue;
-            if (!nip(player, damageOf("charge"))) continue;
+            if (!nip(player, "charge")) continue;
             player.setVelocity(way.clone().multiply(push).setY(PUSH_UP));
             if (form().hit() != null) player.getWorld().playSound(Sound.sound(form().hit(), Sound.Source.HOSTILE, 1.2f, 1), player);
             landed = true;

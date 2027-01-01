@@ -89,7 +89,7 @@ final class Chains implements Listener {
             if (amount == null || !chains.containsKey(player.getUniqueId())) continue;
             paying = player.getUniqueId();
             try {
-                boss.enchantBy(player, within(amount, player.getHealth()));
+                boss.enchantBy(player, "chains", within(amount, player.getHealth()));
             } finally {
                 paying = null;
             }

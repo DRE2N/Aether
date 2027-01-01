@@ -203,7 +203,7 @@ final class StrixBeam {
     private void burn(List<Player> players, int turned, Vector way) {
         if (turned > BURNS) return;
         for (Player player : players) {
-            if (!struck.contains(player) && Blasts.Area.lane(here, way, LENGTH, WIDTH).hits(player) && her.hurt(player, her.damageOf("beam"), PUSH)) struck.add(player);
+            if (!struck.contains(player) && Blasts.Area.lane(here, way, LENGTH, WIDTH).hits(player) && her.hurt(player, "beam", PUSH)) struck.add(player);
         }
     }
 

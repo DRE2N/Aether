@@ -1589,6 +1589,11 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         setCustomName(PaperAdventure.asVanilla(name));
     }
 
+    /** What it hurts somebody with in this very moment, for statistics, or null if that has no name of its own. */
+    public @Nullable String currentAttack() {
+        return null;
+    }
+
     public NPCData getData() {
         return data;
     }

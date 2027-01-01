@@ -302,7 +302,7 @@ final class StrixScales extends StrixTrial {
                 mark(Telegraph.circle(pan(left), PAN).by(her.getBukkitLivingEntity()).style(TelegraphStyle.PYRE).strike(12));
                 StrixPorcelainShards.dust(her.getBukkitLivingEntity(), pan(left).add(0, 0.5, 0), 60, 2.5);
             }
-            for (Player player : players()) her.hurt(player, settings().trials().failDamage(), 0.4);
+            for (Player player : players()) her.hurt(player, "verdict", settings().trials().failDamage(), 0.4);
         });
         return VERDICT_TICKS + 10;
     }

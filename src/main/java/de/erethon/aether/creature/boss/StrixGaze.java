@@ -209,7 +209,7 @@ final class StrixGaze implements Listener {
 
     private void pierce(Player player) {
         if (player.isDead() || !player.isValid()) return;
-        her.nip(player, settings.damage() / FEATHERS);
+        her.nip(player, "gaze", settings.damage() / FEATHERS);
         player.getWorld().playSound(Sound.sound(PIERCES, Sound.Source.HOSTILE, 1.4f, 0.8f), player);
         BlockBurst.show(player, player.getLocation().add(0, CHEST, 0), Material.SMOOTH_QUARTZ, 20, 0.3, 0.4);
     }
