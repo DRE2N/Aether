@@ -355,7 +355,7 @@ final class GildedHands {
         Telegraph[] mark = {null};
         hand.begin(HAMMER, 4, frame -> {
             hunt(hand, prey, frame, 0, HAMMER.follows());
-            mark[0] = markBelow(hand, mark[0], frame, GLIDE, HAMMER.lands(), HAMMER_RADIUS, true);
+            mark[0] = markBelow(hand, mark[0], frame, GLIDE, HAMMER.lands(), HAMMER_RADIUS);
             if (frame == HAMMER.lands()) {
                 pound(hand, HAMMER_RADIUS, him.damageOf("hammer"));
                 him.crackCrystals(hand.place(), HAMMER_RADIUS, HAMMER_CRACKS);
@@ -459,7 +459,7 @@ final class GildedHands {
         Telegraph[] mark = {null};
         hand.begin(FIST, 4, frame -> {
             hunt(hand, prey, frame, 0, FIST.follows());
-            mark[0] = markBelow(hand, mark[0], frame, GLIDE, FIST.lands(), FIST_RADIUS, false);
+            mark[0] = markBelow(hand, mark[0], frame, GLIDE, FIST.lands(), FIST_RADIUS);
             if (frame == FIST.lands()) pound(hand, FIST_RADIUS, him.damageOf("fist"));
             if (frame >= FIST.back()) home(hand, FIST, frame);
         });
@@ -550,7 +550,7 @@ final class GildedHands {
                 } else home(hand, SLAM, frame);
                 if (side != Side.RIGHT) return;
                 Location middle = floor(him.getBukkitEntity().getLocation());
-                if (frame == 2) mark(Telegraph.circle(middle, SLAM_RADIUS), SLAM.lands() - frame, false);
+                if (frame == 2) mark(Telegraph.circle(middle, SLAM_RADIUS), SLAM.lands() - frame, true);
                 if (frame == SLAM.lands() - SWING_AHEAD) play(middle, SWING, 2, 0.8f);
                 if (frame != SLAM.lands()) return;
                 him.thud(middle);
@@ -569,7 +569,7 @@ final class GildedHands {
         Telegraph[] mark = {null};
         hand.begin(GRAB, 4, frame -> {
             hunt(hand, prey, frame, 0, GRAB.follows());
-            mark[0] = markBelow(hand, mark[0], frame, GLIDE, GRAB.lands(), GRAB_RADIUS, false);
+            mark[0] = markBelow(hand, mark[0], frame, GLIDE, GRAB.lands(), GRAB_RADIUS);
             if (frame > GRAB.back()) home(hand, GRAB, frame);
             if (frame != GRAB.lands()) return;
             Location place = hand.place();
@@ -613,7 +613,7 @@ final class GildedHands {
                 if (frame == THREE_CLANG && side == Side.RIGHT) play(hand.place(), CLANG, 2, 0.6f);
             } else if (frame < move.huntsFrom()) toRest(hand);
             hunt(hand, prey, frame, move.huntsFrom(), move.huntsUntil());
-            mark[0] = markBelow(hand, mark[0], frame, move.huntsFrom() + GLIDE, move.pounds(), FIST_RADIUS, false);
+            mark[0] = markBelow(hand, mark[0], frame, move.huntsFrom() + GLIDE, move.pounds(), FIST_RADIUS);
             if (frame == move.pounds()) {
                 pound(hand, FIST_RADIUS, him.damageOf("fist"));
                 if (side == Side.LEFT) threaten(prey.player, "aether.gilded.hunted.clap", move.hand().lands() - frame);
@@ -645,13 +645,16 @@ final class GildedHands {
         return floor(prey.player.getLocation());
     }
 
-    /** From the moment in which the hand has arrived the mark goes wherever it goes. */
-    private @Nullable Telegraph markBelow(GildedHand hand, @Nullable Telegraph mark, int frame, int from, int lands, double radius, boolean charged) {
+    /**
+     * From the moment in which the hand has arrived the mark goes wherever it goes. It counts as charged for every hand that
+     * falls on somebody, because his body does not show where that will be.
+     */
+    private @Nullable Telegraph markBelow(GildedHand hand, @Nullable Telegraph mark, int frame, int from, int lands, double radius) {
         if (mark != null) {
             if (frame < lands) mark.move(hand.place());
             return mark;
         }
-        return frame >= from && frame < lands ? mark(Telegraph.circle(hand.place(), radius), lands - frame, charged) : null;
+        return frame >= from && frame < lands ? mark(Telegraph.circle(hand.place(), radius), lands - frame, true) : null;
     }
 
     /** Like {@link BlowMarks}: only the blows that he charges, unless his creature says otherwise. */

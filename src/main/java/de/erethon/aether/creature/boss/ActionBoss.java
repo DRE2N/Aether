@@ -133,6 +133,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private final Posture posture = new Posture();
     /** Share of its health that stops what it is doing in a scene, or 0 if nothing can. */
     private double stopShare;
+    private double stopSturdiness;
     private double stopped;
     private boolean hurting;
     /** Tick of its life at which a move can come again. */
@@ -310,8 +311,14 @@ public abstract class ActionBoss extends AbstractAetherBoss {
      * @param share how much of its health that takes. Control skills help.
      */
     protected final void playStoppableScene(@NotNull String animation, int ticks, int fade, double share) {
+        playStoppableScene(animation, ticks, fade, share, 1);
+    }
+
+    /** @param sturdiness how many times the usual points of control it takes to stop it without any damage */
+    protected final void playStoppableScene(@NotNull String animation, int ticks, int fade, double share, double sturdiness) {
         playScene(animation, ticks, fade);
         stopShare = share;
+        stopSturdiness = sturdiness;
         stopped = 0;
     }
 
@@ -564,7 +571,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     public final boolean onControl(double pressure) {
         if (isBreakbarBroken() || isDeadOrDying()) return false;
         if (stopShare > 0) {
-            stop(pressure / Posture.controlToStop(fighters().size(), hostedPlayers != null));
+            stop(pressure / (stopSturdiness * Posture.controlToStop(fighters().size(), hostedPlayers != null)));
             return true;
         }
         if (scene > 0 || steady > 0 || !canBeBroken()) return false;

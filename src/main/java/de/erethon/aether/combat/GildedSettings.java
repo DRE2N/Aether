@@ -3,12 +3,14 @@ package de.erethon.aether.combat;
 import org.bukkit.configuration.ConfigurationSection;
 
 /**
- * What can be set for the Gilded: boss.skulls and boss.crystals of a mob.
+ * What can be set for the Gilded: boss.skulls, boss.consecration and boss.crystals of a mob.
  *
- * @param skullTicks from the skulls on the ground until they kill
- * @param crystal    each of the crystals that give him his spells
+ * @param skullTicks  from the skulls on the ground until they kill
+ * @param stopShare   damage that stops the consecration, as a share of his health
+ * @param stopControl control skills that stop it without any damage, compared with other scenes that can be stopped
+ * @param crystal     each of the crystals that give him his spells
  */
-public record GildedSettings(int skullTicks, HelperStats crystal) {
+public record GildedSettings(int skullTicks, double stopShare, double stopControl, HelperStats crystal) {
 
     public static final MobSettings SETTINGS = MobSettings.builder()
             .multiplier()
@@ -48,6 +50,11 @@ public record GildedSettings(int skullTicks, HelperStats crystal) {
             .attack("grab", "Grab", 20, 40, "Holds whoever it catches for the grip.")
             .group("Skulls on the ground")
             .number("boss.skulls.seconds", "Skulls kill after (seconds)", 4, 1, 20, 0.1, "How long players have to leave the skulls on the ground.")
+            .group("Stopping the consecration")
+            .number("boss.consecration.healthPercent", "Damage that stops it (%)", 3.5, 0.1, 20, 0.1,
+                    "Share of his health that players have to take within its 8 seconds. Damage and control skills add up.")
+            .number("boss.consecration.controlPercent", "Control skills that stop it (%)", 300, 10, 1000, 10,
+                    "Compared with what stops other bosses. Higher means that control skills count less. At 100 a few of them stop it without any damage.")
             .group("Crystals", "Gilded_Crystal_Cross", "Gilded_Crystal_Tide", "Gilded_Crystal_Scales", "Gilded_Crystal_Spears", "Gilded_Crystal_Seal", "Gilded_Crystal_Burden")
             .helper("boss.crystals.", "a crystal", "the Gilded", 5, 0)
             // They are as large as their blows, and it is their thread that breaks.
@@ -56,6 +63,7 @@ public record GildedSettings(int skullTicks, HelperStats crystal) {
 
     /** @param mob the configuration of a mob, or null for what is usual */
     public static GildedSettings of(ConfigurationSection mob) {
-        return new GildedSettings(SETTINGS.ticks(mob, "boss.skulls.seconds"), SETTINGS.helper(mob, "boss.crystals."));
+        return new GildedSettings(SETTINGS.ticks(mob, "boss.skulls.seconds"), SETTINGS.share(mob, "boss.consecration.healthPercent"),
+                SETTINGS.share(mob, "boss.consecration.controlPercent"), SETTINGS.helper(mob, "boss.crystals."));
     }
 }

@@ -835,7 +835,8 @@ boss:
   blowWarnings: charged # none (default), charged or all
 ```
 
-`charged` only marks moves that the boss charges up. The mark
+`charged` only marks moves that the boss charges up, and the hands of the Gilded that
+fall on somebody. The mark
 turns with the boss while it aims and stays where it is once the boss has
 committed. Other mobs ignore this setting. Hermes has it on the Boss page.
 
@@ -891,7 +892,7 @@ A boss that calls other creatures gives them their health, damage and size with
 
 ```java
 .group("Spiderlings", "Broodmother_Spiderling")
-.helper("boss.brood.hatchling", "a spiderling", "the Broodmother", 0.3, 16)
+.helper("boss.brood.hatchling", "a spiderling", "the Broodmother", 0.6, 16)
 ```
 
 That adds `boss.brood.hatchlingHealthPercent`, `...DamagePercent` and `...SizePercent`.
@@ -918,6 +919,9 @@ The values here are the defaults:
 boss:
   skulls:
     seconds: 4                  # 1 to 20, until the skulls on the ground kill
+  consecration:
+    healthPercent: 3.5          # 0.1 to 20, share of his own health that stops it
+    controlPercent: 300         # 10 to 1000, control skills that stop it compared with other bosses
   crystals:
     healthPercent: 5            # 0.01 to 20, share of his own health
     sizePercent: 100            # 25 to 300, compared to the files of the crystals
@@ -967,9 +971,9 @@ boss:
   brood:
     clutchSeconds: 7            # 2 to 300, a new egg every so often, two from half health on
     ripenSeconds: 14            # 3 to 120, until an egg hatches
-    eggHealthPercent: 0.5       # 0.01 to 20, share of her own health
+    eggHealthPercent: 1         # 0.01 to 20, share of her own health
     eggSizePercent: 100         # 25 to 300, compared to its own file
-    hatchlingHealthPercent: 0.3 # the same for a spiderling
+    hatchlingHealthPercent: 0.6 # the same for a spiderling
     hatchlingDamagePercent: 16  # 0 to 500, share of the health of a player that a bite takes
     hatchlingSizePercent: 100
     hatchlings: 3               # 1 to 6, spiderlings in an egg

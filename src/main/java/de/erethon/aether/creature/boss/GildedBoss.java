@@ -95,8 +95,6 @@ public class GildedBoss extends ActionBoss {
     private static final int JUDGEMENT_SCENE = 100;
     private static final int CONSECRATION_TICKS = 160;
     private static final int CONSECRATION_SCENE = 180;
-    /** The share of his health that stops it, which takes a group about half of the time. */
-    private static final double CONSECRATION_SHARE = 0.012;
     /** It draws the players towards him, so it is only marked around him. */
     private static final double CONSECRATION_RADIUS = 7;
     private static final int CONSECRATION_SPEARS = 50;
@@ -521,7 +519,7 @@ public class GildedBoss extends ActionBoss {
 
     /** He kneels and draws the gold out of the ground. No pillar helps, only striking him down. */
     private void beginConsecration() {
-        playStoppableScene("consecrate", CONSECRATION_SCENE, 5, CONSECRATION_SHARE);
+        playStoppableScene("consecrate", CONSECRATION_SCENE, 5, settings.stopShare(), settings.stopControl());
         sound(CAST_SOUND, 3, 0.5f);
         shadows.add(Telegraph.circle(home(), CONSECRATION_RADIUS).by(getBukkitLivingEntity()).aura().style(TelegraphStyle.BULWARK).gather().timer().charge(CONSECRATION_TICKS).show());
         for (int at = CONSECRATION_SPEARS / 2; at + SPEAR_TICKS < CONSECRATION_TICKS; at += CONSECRATION_SPEARS) later(at, () -> spears(1));

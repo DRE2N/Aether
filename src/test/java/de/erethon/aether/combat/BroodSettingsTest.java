@@ -11,7 +11,7 @@ class BroodSettingsTest {
 
     @Test
     void whatIsMissingIsAsUsual() {
-        BroodSettings usual = new BroodSettings(400, 140, 280, new HelperStats(0.005, 0, 1), new HelperStats(0.003, 0.16, 1), 3, 9, 120, 100, BroodSettings.Opacity.NORMAL);
+        BroodSettings usual = new BroodSettings(400, 140, 280, new HelperStats(0.01, 0, 1), new HelperStats(0.006, 0.16, 1), 3, 9, 120, 100, BroodSettings.Opacity.NORMAL);
         assertEquals(usual, BroodSettings.of(null));
         assertEquals(usual, BroodSettings.of(new YamlConfiguration()));
         assertEquals(List.of(), BroodSettings.SETTINGS.validate(new YamlConfiguration()));
@@ -33,7 +33,7 @@ class BroodSettingsTest {
         assertEquals(210, settings.ripenTicks());
         assertEquals(2, settings.hatchlings());
         assertEquals(new HelperStats(0.02, 1.5, 1), settings.hatchling());
-        assertEquals(new HelperStats(0.005, 0, 2), settings.egg());
+        assertEquals(new HelperStats(0.01, 0, 2), settings.egg());
         assertEquals(BroodSettings.Opacity.DENSE, settings.opacity());
     }
 

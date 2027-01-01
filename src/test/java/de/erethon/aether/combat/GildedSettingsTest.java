@@ -28,4 +28,19 @@ class GildedSettingsTest {
         mob.set("boss.skulls.seconds", "soon");
         assertEquals(List.of("boss.skulls.seconds must be a number."), GildedSettings.SETTINGS.validate(mob));
     }
+
+    /** In a dungeon, 75 points stop a scene for a single player, and the skills of a Bladeweaver had them within a second. */
+    @Test
+    void theConsecrationTakesMoreThanAFewControlSkills() {
+        YamlConfiguration mob = new YamlConfiguration();
+        assertEquals(0.035, GildedSettings.of(mob).stopShare(), 1e-9);
+        assertEquals(3, GildedSettings.of(mob).stopControl(), 1e-9);
+        mob.set("boss.consecration.healthPercent", 5);
+        mob.set("boss.consecration.controlPercent", 100);
+        assertEquals(0.05, GildedSettings.of(mob).stopShare(), 1e-9);
+        assertEquals(1, GildedSettings.of(mob).stopControl(), 1e-9);
+        assertEquals(List.of(), GildedSettings.SETTINGS.validate(mob));
+        mob.set("boss.consecration.controlPercent", 0);
+        assertEquals(List.of("boss.consecration.controlPercent must be between 10 and 1000."), GildedSettings.SETTINGS.validate(mob));
+    }
 }
