@@ -561,9 +561,14 @@ ai:
     reach: 2.4   # blocks from its middle to the farthest place where it hits. Without it, its hitbox decides.
     height: 2    # how far above or below it somebody can stand and still be hit
     ticks: 27    # length of its animation "attack", in which the blow has to land after 10 ticks
+    effects:     # effects of Spellbook for whoever is hit, with the ticks they last
+      Bleeding: 80
 ```
 
-Without `ticks`, the animation only begins when the blow hits.
+Without `ticks`, the animation only begins when the blow hits. Hermes offers the effects `Bleeding`, `Poison` and `Slow`.
+
+`ai.leader: true` makes the mob the leader of its camp. The others follow it, and animals scatter for a moment when it
+dies. A camp has at most one of them. Without one, it can get a random leader.
 
 ### Moves
 

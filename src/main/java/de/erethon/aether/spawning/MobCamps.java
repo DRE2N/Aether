@@ -307,7 +307,8 @@ public final class MobCamps {
             if (slot.mob == null) continue;
             camp.squad.add(slot.mob);
             if (slot.trait != null) promote(cell, camp, slot);
-            else if (slot.mob.getMobLevel() >= TEAMWORK_LEVEL && slot.mob.usesTactics()) strengthen(slot.mob, Attribute.MAX_HEALTH, TEAMWORK_HEALTH);
+            else if (slot.data.leadsCamp() && camp.squad.tactician().leader() == null) camp.squad.tactician().setLeader(slot.mob);
+            if (slot.trait == null && slot.mob.getMobLevel() >= TEAMWORK_LEVEL && slot.mob.usesTactics()) strengthen(slot.mob, Attribute.MAX_HEALTH, TEAMWORK_HEALTH);
         }
         if (camp.wantsTechnique && !camp.squad.members().isEmpty()) {
             camp.wantsTechnique = false;
@@ -343,7 +344,7 @@ public final class MobCamps {
         int campLevel = cell.cave() ? (int) camp.slots.stream().mapToInt(slot -> slot.data.getUsualLevel()).average().orElse(1)
                 : averageLevel(factions.getRegionManager().getRegionByLocation(toLocation(cell.level(), camp.center)));
         List<Slot> melee = camp.slots.stream().filter(slot -> !EncounterSpawnPlacement.isRanged(slot.data) && EncounterSpawnPlacement.isHostile(slot.data)).toList();
-        boolean hasLeader = !melee.isEmpty() && campLevel >= LEADER_LEVEL && random.nextDouble() < LEADER_CHANCE;
+        boolean hasLeader = !melee.isEmpty() && !hasBornLeader(camp.slots) && campLevel >= LEADER_LEVEL && random.nextDouble() < LEADER_CHANCE;
         if (hasLeader) {
             List<LeaderTrait> traits = new ArrayList<>(List.of(LeaderTrait.values()));
             if (camp.helper == null || campLevel < HELPER_LEVEL) traits.remove(LeaderTrait.CALLS_ARCHERS);
@@ -394,7 +395,7 @@ public final class MobCamps {
             List<Slot> archers = slots.stream().filter(slot -> EncounterSpawnPlacement.isRanged(slot.data)).toList();
             if (archers.size() * 2 <= slots.size()) break;
             NPCData other = next.get();
-            if (other == null || EncounterSpawnPlacement.isRanged(other)) continue;
+            if (other == null || EncounterSpawnPlacement.isRanged(other) || other.leadsCamp() && hasBornLeader(slots)) continue;
             slots.set(slots.indexOf(archers.getFirst()), new Slot(other));
         }
         return slots;
@@ -439,13 +440,20 @@ public final class MobCamps {
     private List<Slot> fill(Supplier<NPCData> next) {
         List<Slot> slots = new ArrayList<>();
         int size = random.nextInt(MIN_SIZE, MAX_SIZE + 1);
+        int attempts = COMPOSITION_ATTEMPTS;
         while (size > 0) {
             NPCData data = next.get();
             if (data == null) break;
+            // One leader is enough, as long as there are others to choose from
+            if (data.leadsCamp() && hasBornLeader(slots) && attempts-- > 0) continue;
             slots.add(new Slot(data));
             size -= data.getDisplayType().getWidth() > LARGE_MOB_WIDTH ? 2 : 1;
         }
         return balance(slots, next);
+    }
+
+    private static boolean hasBornLeader(List<Slot> slots) {
+        return slots.stream().anyMatch(slot -> slot.data.leadsCamp());
     }
 
     private WeightedList<NPCData> monsters(WeightedList<String> configured) {

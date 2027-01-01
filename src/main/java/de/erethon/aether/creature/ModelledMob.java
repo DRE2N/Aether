@@ -9,6 +9,8 @@ import de.erethon.aether.qxl.QxlInstanceScope;
 import de.erethon.hecate.Hecate;
 import de.erethon.hecate.ui.EntityStatusDisplay;
 import de.erethon.papyrus.CraftPDamageType;
+import de.erethon.spellbook.Spellbook;
+import de.erethon.spellbook.api.EffectData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.damagesource.DamageSource;
@@ -22,21 +24,29 @@ import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.World;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.craftbukkit.CraftSound;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Predicate;
 
 public class ModelledMob extends AetherBaseMob {
 
-    private static final String REACH = "ai.melee.reach", HEIGHT = "ai.melee.height", BLOW_TICKS = "ai.melee.ticks";
+    private static final String REACH = "ai.melee.reach", HEIGHT = "ai.melee.height", BLOW_TICKS = "ai.melee.ticks", EFFECTS = "ai.melee.effects";
     public static final MobSettings MELEE = MobSettings.builder().group("Ordinary blows")
             .number(REACH, "Reach (blocks)", 0, 0, 10, 0.1, "From the middle of its body to the farthest place where its weapon or its jaws hit. With 0, it is the reach of the hitbox.")
             .number(HEIGHT, "Height (blocks)", 2, 0.5, 10, 0.1, "How far above or below it somebody can stand and still be hit. Only used together with a reach.")
             .whole(BLOW_TICKS, "Length of the blow (ticks)", 0, 0, 100, "Length of its animation called attack, in which the blow has to land after 10 ticks. With 0, the animation only begins when it hits.")
+            .whole(EFFECTS + ".Bleeding", "Bleeding (ticks)", 0, 0, 400, "How long whoever it hits bleeds. Every hit is another wound.")
+            .whole(EFFECTS + ".Poison", "Poison (ticks)", 0, 0, 400, "How long whoever it hits is poisoned.")
+            .whole(EFFECTS + ".Slow", "Slowness (ticks)", 0, 0, 400, "How long whoever it hits is slowed down.")
+            .group("In a camp")
+            .toggle(NPCData.LEADER, "Leads its camp", false, "The others follow it, and animals scatter for a moment when it dies. Without such a mob, a camp can get a random leader.")
             .build();
 
     /** Blocks per tick from which on it runs instead of walking. */
@@ -53,6 +63,7 @@ public class ModelledMob extends AetherBaseMob {
     private final double reach;
     private final double reachHeight;
     private final int blowTicks;
+    private final Map<EffectData, Integer> blowEffects = new HashMap<>();
     private int struckAt = -100;
     private boolean running;
     private int fastTicks;
@@ -71,6 +82,12 @@ public class ModelledMob extends AetherBaseMob {
         reach = MELEE.number(data.cfg, REACH);
         reachHeight = MELEE.number(data.cfg, HEIGHT);
         blowTicks = MELEE.whole(data.cfg, BLOW_TICKS);
+        ConfigurationSection effects = data.cfg.getConfigurationSection(EFFECTS);
+        if (effects != null) for (String id : effects.getKeys(false)) {
+            EffectData effect = Spellbook.getEffectData(id);
+            if (effect == null) Aether.addException("ModelledMob " + data.getID(), "Unknown effect " + id, "Use the name of an effect of Spellbook in " + EFFECTS, null);
+            else if (effects.getInt(id) > 0) blowEffects.put(effect, effects.getInt(id));
+        }
         displayType = net.minecraft.world.entity.EntityTypes.PIG; // Hardcode this for now
         String id = data.cfg.getString("modelId");
         if (id == null) {
@@ -146,7 +163,17 @@ public class ModelledMob extends AetherBaseMob {
     @Override
     public boolean doHurtTarget(ServerLevel level, Entity target) {
         playAttackAnimation();
-        return super.doHurtTarget(level, target);
+        float before = vitality(target);
+        boolean result = super.doHurtTarget(level, target);
+        // The result only tells whether its weapon wore off, which is never the case for claws and teeth
+        if (vitality(target) < before && target.getBukkitEntity() instanceof org.bukkit.entity.LivingEntity victim) {
+            blowEffects.forEach((effect, ticks) -> victim.addEffect(getBukkitLivingEntity(), effect, ticks, 1));
+        }
+        return result;
+    }
+
+    private static float vitality(Entity entity) {
+        return entity instanceof LivingEntity living ? living.getHealth() + living.getAbsorptionAmount() : 0;
     }
 
     /** From its middle to the farthest place where it hits, or 0 if that is up to its hitbox. */

@@ -193,6 +193,14 @@ public class NPCData implements Cloneable {
     private FightingStyle fightingStyle;
     private Integer chaseDistance;
 
+    /** Whether its camp follows it, see {@link #leadsCamp}. */
+    public static final String LEADER = "ai.leader";
+
+    /** Whether it always is the leader of its camp, so that no other one is chosen at random. */
+    public boolean leadsCamp() {
+        return cfg != null && cfg.getBoolean(LEADER);
+    }
+
     public String getRank() {
         return cfg == null ? null : cfg.getString("rank", null);
     }
