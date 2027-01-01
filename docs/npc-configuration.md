@@ -1009,5 +1009,33 @@ blocks, and six grave slabs one block high save from the burning floor of
 Skarul. `/aether debug boss <part>` starts one of their moves, and `skarul`
 changes Algatus at once.
 
+The Waldschrat (`class: de.erethon.aether.creature.boss.LeshyBoss`) also reads
+these. The values here are the defaults:
+
+```yaml
+boss:
+  totems:
+    count: 3                    # they grow around him when the fight begins
+    healthPercent: 3            # share of his own health
+    regenPercentPerSecond: 0.25 # what every totem that is awake heals him
+    radius: 14                  # in blocks from where he rose
+  snare:
+    seconds: 1.5                # how long roots hold a player
+  crows:
+    seconds: 5                  # how long crows stay around a player
+  blink:
+    seconds: 14                 # between two moves to another tree
+  wolves:
+    count: 3                    # they come when no totem can be woken
+```
+
+A dodge frees from the roots and shakes off the crows. A totem without health
+falls asleep and he can wake it again. He needs the mobs `Waldschrat_Totem` and
+`Waldschrat_Wolf` in his own team and the models `waldschrat` and
+`waldschrat_totem`. Players further than 30 blocks from where he rose cannot hurt
+him or his totems, and he stays within 22 blocks of it. Only the lower part of
+his body needs room, so he can live in a dense forest. `mob-spawns.yml` lets him
+appear like other wild monsters. A boss always forms a camp of its own there.
+
 
 

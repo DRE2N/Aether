@@ -9,6 +9,7 @@ import de.erethon.aether.commands.CommandCache;
 import de.erethon.aether.combat.BroodSettings;
 import de.erethon.aether.combat.CryptSettings;
 import de.erethon.aether.combat.GildedSettings;
+import de.erethon.aether.combat.LeshySettings;
 import de.erethon.aether.combat.MobAttributeCurve;
 import de.erethon.aether.combat.MobRanks;
 import de.erethon.aether.combat.MobSettingsRegistry;
@@ -21,6 +22,7 @@ import de.erethon.aether.creature.SkinCache;
 import de.erethon.aether.creature.boss.AlgatusBoss;
 import de.erethon.aether.creature.boss.BroodmotherBoss;
 import de.erethon.aether.creature.boss.GildedBoss;
+import de.erethon.aether.creature.boss.LeshyBoss;
 import de.erethon.aether.creature.boss.StrixBoss;
 import de.erethon.aether.creature.boss.ZamuelBoss;
 import de.erethon.aether.creature.hellhound.Hellhound;
@@ -248,6 +250,7 @@ public final class Aether extends EPlugin implements Listener {
         MobSettingsRegistry.register(ZamuelBoss.class, CryptSettings.ZAMUEL);
         MobSettingsRegistry.register(AlgatusBoss.class, CryptSettings.ALGATUS);
         MobSettingsRegistry.register(StrixBoss.class, StrixSettings.SETTINGS);
+        MobSettingsRegistry.register(LeshyBoss.class, LeshySettings.SETTINGS);
     }
 
     private void loadTranslations() {

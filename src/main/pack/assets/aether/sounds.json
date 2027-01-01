@@ -118,5 +118,101 @@
     "name": "aether:twins/thread"
    }
   ]
+ },
+ "leshy.crows": {
+  "sounds": [
+   {
+    "name": "factions:atmosphere/voice/crow1",
+    "attenuation_distance": 48
+   },
+   {
+    "name": "factions:atmosphere/voice/crow2",
+    "attenuation_distance": 48
+   },
+   {
+    "name": "factions:atmosphere/voice/crow3",
+    "attenuation_distance": 48
+   }
+  ]
+ },
+ "leshy.raven": {
+  "sounds": [
+   {
+    "name": "factions:atmosphere/voice/raven1",
+    "attenuation_distance": 48
+   },
+   {
+    "name": "factions:atmosphere/voice/raven2",
+    "attenuation_distance": 48
+   },
+   {
+    "name": "factions:atmosphere/voice/raven3",
+    "attenuation_distance": 48
+   }
+  ]
+ },
+ "leshy.wings": {
+  "sounds": [
+   {
+    "name": "minecraft:entity.parrot.fly",
+    "type": "event",
+    "volume": 1,
+    "pitch": 0.8
+   },
+   {
+    "name": "minecraft:entity.phantom.flap",
+    "type": "event",
+    "volume": 0.5,
+    "pitch": 1.4
+   }
+  ]
+ },
+ "leshy.creak": {
+  "sounds": [
+   {
+    "name": "minecraft:entity.creaking.ambient",
+    "type": "event",
+    "volume": 1,
+    "pitch": 0.6
+   },
+   {
+    "name": "minecraft:entity.creaking.sway",
+    "type": "event",
+    "volume": 1,
+    "pitch": 0.6
+   }
+  ]
+ },
+ "leshy.crack": {
+  "sounds": [
+   {
+    "name": "minecraft:block.wood.break",
+    "type": "event",
+    "volume": 1,
+    "pitch": 0.5
+   },
+   {
+    "name": "minecraft:entity.creaking.twitch",
+    "type": "event",
+    "volume": 1,
+    "pitch": 0.7
+   }
+  ]
+ },
+ "leshy.rustle": {
+  "sounds": [
+   {
+    "name": "minecraft:block.azalea_leaves.break",
+    "type": "event",
+    "volume": 1,
+    "pitch": 0.6
+   },
+   {
+    "name": "minecraft:block.grass.break",
+    "type": "event",
+    "volume": 1,
+    "pitch": 0.6
+   }
+  ]
  }
 }
