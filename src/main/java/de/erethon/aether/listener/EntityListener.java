@@ -63,7 +63,7 @@ public class EntityListener implements Listener {
     @EventHandler
     public void onBossControl(BossControlEvent event) {
         if (event.getTarget() instanceof CraftCustomMob mob && mob.getHandle() instanceof ActionBoss boss) {
-            boolean accepted = QxlInstanceScope.canInteract(boss, event.getActor()) && boss.onControl(event.getPressure());
+            boolean accepted = QxlInstanceScope.canInteract(boss, event.getActor()) && boss.canBeControlledBy(event.getActor()) && boss.onControl(event.getPressure());
             event.setResult(accepted, boss.isBreakbarBroken());
             return;
         }

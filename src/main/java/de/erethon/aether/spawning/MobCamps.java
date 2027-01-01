@@ -5,6 +5,7 @@ import de.erethon.aether.ai.tactics.Squad;
 import de.erethon.aether.ai.tactics.Technique;
 import de.erethon.aether.creature.AetherBaseMob;
 import de.erethon.aether.creature.NPCData;
+import de.erethon.aether.creature.boss.AbstractAetherBoss;
 import de.erethon.aether.qxl.LeaderTraits;
 import de.erethon.aether.qxl.QxlInstanceScope;
 import de.erethon.factions.Factions;
@@ -422,7 +423,7 @@ public final class MobCamps {
     }
 
     private static boolean isLoner(NPCData data) {
-        return data.hasBossBreakbar() || data.isInstancable() || data.isInvulnerable();
+        return data.hasBossBreakbar() || data.isInstancable() || data.isInvulnerable() || AbstractAetherBoss.class.isAssignableFrom(data.getEntityClass());
     }
 
     private AetherBaseMob spawn(Cell cell, BlockPos center, NPCData data) {

@@ -1,8 +1,10 @@
 package de.erethon.aether.creature;
 
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.core.component.DataComponents;
 import com.magmaguy.freeminecraftmodels.utils.DataMappings;
+import de.erethon.aether.ai.LowClearanceNavigation;
 import de.erethon.papyrus.combat.CombatContext;
 import de.erethon.papyrus.combat.CombatSource;
 import de.erethon.aether.Aether;
@@ -117,6 +119,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
@@ -233,7 +236,12 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         hit.health = getHealth();
         if (applied <= 0) return;
         damageTracker.merge(hit.player.getUUID(), (double) applied, Double::sum);
-        if (hit.characterId != null) eventContributors.add(hit.characterId);
+        if (hit.characterId != null) addEventContributor(hit.characterId);
+    }
+
+    /** This character took part in the fight and gets credit in events when the mob dies. */
+    public void addEventContributor(@NotNull UUID characterId) {
+        eventContributors.add(characterId);
     }
 
     public boolean attachToEvent(QEvent event) {
@@ -473,6 +481,40 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
             return false;
         }
         return super.canCollideWith(entity);
+    }
+
+    /**
+     * How much of its height needs room, from its feet up. What is above that brushes through leaves and branches, but can
+     * still be hit. Somebody for whom this is less than its height should find its way with a {@link LowClearanceNavigation}.
+     */
+    public double clearance() {
+        return getBbHeight();
+    }
+
+    /** @return the part of a body of this mob that needs room */
+    public final AABB walkingBox(AABB body) {
+        return clearance() < body.getYsize() ? body.setMaxY(body.minY + clearance()) : body;
+    }
+
+    @Override
+    public void move(MoverType type, Vec3 movement) {
+        AABB body = getBoundingBox(), walking = walkingBox(body);
+        if (walking == body) {
+            super.move(type, movement);
+            return;
+        }
+        setBoundingBox(walking);
+        try {
+            super.move(type, movement);
+        } finally {
+            setBoundingBox(makeBoundingBox());
+        }
+    }
+
+    /** Its head is among the branches then. */
+    @Override
+    public boolean isInWall() {
+        return clearance() >= getEyeHeight() && super.isInWall();
     }
 
     private void logDebug(Supplier<String> text) {

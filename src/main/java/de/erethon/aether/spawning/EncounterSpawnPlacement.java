@@ -35,7 +35,7 @@ public final class EncounterSpawnPlacement {
         return level.hasChunksAt((int) Math.floor(bounds.minX), (int) Math.floor(bounds.minZ),
                         (int) Math.floor(bounds.maxX), (int) Math.floor(bounds.maxZ))
                 && level.getWorldBorder().isWithinBounds(bounds)
-                && level.noCollision(mob, bounds) && !level.containsAnyLiquid(bounds);
+                && level.noCollision(mob, mob.walkingBox(bounds)) && !level.containsAnyLiquid(bounds);
     }
 
     public static Location findEventPosition(ServerLevel level, AetherBaseMob mob, Location origin) {

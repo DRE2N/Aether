@@ -16,6 +16,7 @@ import de.erethon.spellbook.aoe.telegraph.Telegraph;
 import de.erethon.spellbook.aoe.telegraph.TelegraphStyle;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.sound.Sound;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
@@ -67,6 +68,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private static final double REACH_UP = 3;
     private static final int RETARGET_TICKS = 100;
     private static final int GIVE_UP_TICKS = 200;
+    private static final int AWAKE_TICKS = 20;
     /** Ticks before a blow at which its sound begins. */
     private static final int SWING_AHEAD = 3;
     /** Hits after its own attack count for more. */
@@ -541,6 +543,11 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         hideBossBar();
     }
 
+    /** Whether the control skills of somebody count at all. */
+    public boolean canBeControlledBy(@NotNull LivingEntity actor) {
+        return true;
+    }
+
     /** @return whether control skills wear it down right now */
     public final boolean onControl(double pressure) {
         if (isBreakbarBroken() || isDeadOrDying()) return false;
@@ -612,6 +619,8 @@ public abstract class ActionBoss extends AbstractAetherBoss {
             effects.tick(fighters);
             omen.tick(fighters);
             tickThreads();
+            // The server lets it rest as soon as everybody is far away. Then it would never start again, and keep its wounds.
+            if (alone < GIVE_UP_TICKS) activatedTick = MinecraftServer.currentTick + AWAKE_TICKS;
             if (++alone == GIVE_UP_TICKS && hostedPlayers == null) startAgain();
             return;
         }
@@ -722,6 +731,9 @@ public abstract class ActionBoss extends AbstractAetherBoss {
             Vector way = facing().multiply(dash.speed() * size());
             setDeltaMovement(way.getX(), getDeltaMovement().y, way.getZ());
             if (current.isTrampling()) trample(current, frame, fighters);
+        } else if (dash != null && frame == dash.to() && !onGround()) {
+            // In the air nothing would slow it down, and it would sail past everybody.
+            setDeltaMovement(0, getDeltaMovement().y, 0);
         }
         marks.tick(getBukkitLivingEntity(), current, frame, getBukkitEntity().getLocation(), facing(), size());
         onMove(current, frame);
