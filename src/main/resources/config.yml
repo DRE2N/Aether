@@ -1,3 +1,7 @@
 # How many monsters of camps there may be at once on the whole server. Once there are that many, no camp appears or
 # fills up again until some of them are gone. 0 means no limit.
 maxCampMobs: 0
+
+# How many blocks away from a dying monster somebody who hurt it still gets loot and experience. A monster always counts
+# everybody it would still follow, so this only matters if it is more than that. 0 leaves it at that distance.
+rewardDistance: 0

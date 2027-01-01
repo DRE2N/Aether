@@ -244,6 +244,11 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         eventContributors.add(characterId);
     }
 
+    /** For a mob that everybody left alone until it was whole again. Who hurt it before gets nothing for its death. */
+    public void forgetDamage() {
+        damageTracker.clear();
+    }
+
     public boolean attachToEvent(QEvent event) {
         if (!event.ownMob(getUUID(), () -> {
             if (isAlive()) remove(RemovalReason.DISCARDED);
@@ -829,14 +834,16 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         try {
             Map<Player, Double> nearbyParticipants = new HashMap<>();
             double totalDamage = 0.0;
+            // Whoever it would still follow is still part of the fight, such as an archer who shot it from afar
+            double rewardDistance = Math.max(plugin.getConfig().getInt("rewardDistance", 0), Squad.maxChaseRange(this));
 
             for (Map.Entry<UUID, Double> entry : damageTracker.entrySet()) {
                 Player player = MinecraftServer.getServer().getPlayerList().getPlayer(entry.getKey());
                 if (player == null) continue;
                 double damage = entry.getValue();
 
-                // Check if player is still nearby (within 16 blocks)
-                if (player.distanceToSqr(this) <= 16 * 16) {
+                // Check if player is still nearby
+                if (player.distanceToSqr(this) <= rewardDistance * rewardDistance) {
                     nearbyParticipants.put(player, damage);
                     totalDamage += damage;
                 }

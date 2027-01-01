@@ -145,7 +145,11 @@ public class CreatureManager {
         try {
             NPCData data = new NPCData(configuration, id);
             creatures.add(data);
-            byId.putIfAbsent(data.getID().toLowerCase(Locale.ROOT), data);
+            if (byId.putIfAbsent(data.getID().toLowerCase(Locale.ROOT), data) != null) {
+                // Only the first one can be spawned, and which one that is depends on the order of the folders
+                Aether.addException("NPCData " + id, "There are two creatures called " + id + ", one of them is " + Aether.CREATURES.toPath().relativize(file.toPath()),
+                        "Rename one of the files, as only one of them is used", null);
+            }
         } catch (Exception e) {
             Aether.addException("NPCData", "Error loading NPC data " + id, "Check the file for errors", e);
         }

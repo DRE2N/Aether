@@ -7,7 +7,6 @@ import de.erethon.aether.creature.CreatureManager;
 import de.erethon.aether.creature.NPCData;
 import de.erethon.aether.qxl.QxlInstanceScope;
 import de.erethon.hephaestus.utils.HRandom;
-import de.erethon.papyrus.entities.CustomMob;
 import de.erethon.questsxl.livingworld.QEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.scheduler.BukkitTask;
@@ -25,6 +24,18 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.*;
 
 public class AESpawner {
+
+    private static final Set<String> SETTINGS = Set.of("id", "isTicking", "loc", "radius", "radiusY", "mobsPerSpawn", "chance", "maxMobs",
+            "maxMobsRange", "maxMobsRangeY", "cooldown", "activationRange", "waveSize", "waveCooldown", "minLevel", "maxLevel");
+
+    private record Owner(String spawner, String instanceScope) {
+    }
+
+    /**
+     * The mobs of every spawner that are still around, by its ID and their instance. A spawner is created anew on every
+     * reload and for every scripted wave, while its mobs stay. One that forgot them would fill up a second time.
+     */
+    private static final Map<Owner, Set<AetherBaseMob>> SPAWNED = new HashMap<>();
 
     private final Aether plugin = Aether.getInstance();
     private final CreatureManager creatureManager = plugin.getCreatureManager();
@@ -50,6 +61,7 @@ public class AESpawner {
     private int mobsPerSpawn = 1;
     private double probability = 1.00;
     private int maxMobs = 5;
+    // Not used for counting anymore. Still read, as the files and the command have them
     private int maxMobsRange = 32;
     private int maxMobsRangeY = 16;
     private int cooldown = 5; // intra-spawn cooldown (ticks) within a wave
@@ -102,7 +114,7 @@ public class AESpawner {
             if (now < nextWaveTick) {
                 return;
             }
-            if (centerLocation.getNearbyPlayers(activationRange, p -> p.getGameMode() == GameMode.SURVIVAL || p.getGameMode() == GameMode.ADVENTURE).isEmpty()) {
+            if (!hasPlayersNearby()) {
                 nextWaveTick = now + 200; // retry in ~10s to avoid per-tick checks
                 return;
             }
@@ -116,8 +128,8 @@ public class AESpawner {
                 List<String> targetScopes = scopes.isEmpty()
                         ? Collections.singletonList(null)
                         : new ArrayList<>(scopes);
-                int nearby = targetScopes.stream().mapToInt(this::countNearbyMobs).max().orElse(0);
-                if (targetScopes.stream().allMatch(scope -> countNearbyMobs(scope) >= maxMobs)) {
+                int nearby = targetScopes.stream().mapToInt(this::countLivingMobs).max().orElse(0);
+                if (targetScopes.stream().allMatch(scope -> countLivingMobs(scope) >= maxMobs)) {
                     nextWaveTick = now + waveCooldown;
                     return;
                 }
@@ -132,12 +144,13 @@ public class AESpawner {
         if (now < nextIntraTick) {
             return;
         }
-        if (centerLocation.getNearbyPlayers(activationRange).isEmpty()) {
+        // Spectators and builders do not keep a wave going either
+        if (!hasPlayersNearby()) {
             endWave(now);
             return;
         }
         if (!entityIDs.isEmpty()) {
-            lastMobCount = countNearbyMobs(null);
+            lastMobCount = countLivingMobs(null);
         }
 
         // Attempt to spawn exactly one mob per intra cooldown
@@ -166,7 +179,7 @@ public class AESpawner {
         Set<String> activeScopes = QxlInstanceScope.getActiveScopesNear(loc, activationRange);
         List<String> targetScopes = activeScopes.isEmpty()
                 ? Collections.singletonList(null)
-                : activeScopes.stream().filter(scope -> countNearbyMobs(scope) < maxMobs).toList();
+                : activeScopes.stream().filter(scope -> countLivingMobs(scope) < maxMobs).toList();
         if (targetScopes.isEmpty()) {
             endWave(now);
             return;
@@ -211,6 +224,10 @@ public class AESpawner {
             return;
         }
         activeNPC.addToWorld();
+        if (activeNPC.isRemoved()) return; // It refused to spawn
+        if (activeNPC.getBukkitEntity().isValid()) {
+            SPAWNED.computeIfAbsent(new Owner(id, instanceScope), ignored -> Collections.newSetFromMap(new WeakHashMap<>())).add(activeNPC);
+        }
         BlockPos bp = new BlockPos(centerLocation.getBlockX(), centerLocation.getBlockY(),
                 centerLocation.getBlockZ());
         activeNPC.setHomeTo(bp, radius);
@@ -220,18 +237,21 @@ public class AESpawner {
         activeNPC.getGoalSelector().addGoal(7, new TowardsHomeGoal(activeNPC, 0.15));
     }
 
-    private int countNearbyMobs(String instanceScope) {
-        return centerLocation.getNearbyLivingEntities(maxMobsRange, maxMobsRangeY, entity -> {
-            if (!(entity instanceof CustomMob customMob)) {
-                return false;
-            }
-            String papyrusId = customMob.getPapyrusId();
-            if (papyrusId == null || !entityIDs.contains(papyrusId)) {
-                return false;
-            }
-            AetherBaseMob aetherMob = QxlInstanceScope.getAetherMob(entity);
-            return aetherMob != null && Objects.equals(instanceScope, aetherMob.getInstanceScope());
-        }).size();
+    /**
+     * Its own mobs, wherever they are. Counting those of its kind around the center would miss everything that spawns
+     * further out than that, and such a spawner would never stop.
+     */
+    private int countLivingMobs(String instanceScope) {
+        Owner owner = new Owner(id, instanceScope);
+        Set<AetherBaseMob> mobs = SPAWNED.get(owner);
+        if (mobs == null) return 0;
+        mobs.removeIf(mob -> !mob.isAlive() || mob.isRemoved());
+        if (mobs.isEmpty()) SPAWNED.remove(owner);
+        return mobs.size();
+    }
+
+    private boolean hasPlayersNearby() {
+        return !centerLocation.getNearbyPlayers(activationRange, p -> p.getGameMode() == GameMode.SURVIVAL || p.getGameMode() == GameMode.ADVENTURE).isEmpty();
     }
 
     private void endWave(int now) {
@@ -363,6 +383,13 @@ public class AESpawner {
         weightedIds.clear();
         npcCache.clear();
         entityIDs.clear();
+        // A misspelt setting would silently keep its default
+        for (String key : config.getKeys(false)) {
+            if (SETTINGS.contains(key)) continue;
+            String meant = SETTINGS.stream().filter(key::equalsIgnoreCase).findFirst().orElse(null);
+            Aether.addException("Spawner:" + id, "Unknown setting '" + key + "' in spawner", "It has no effect. "
+                    + (meant != null ? "Write it as " + meant : "Known settings: " + String.join(", ", new TreeSet<>(SETTINGS))), null);
+        }
         String rawId = config.getString("id");
         if (rawId != null && !rawId.isBlank()) {
             String[] parts = rawId.split(",");

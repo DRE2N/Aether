@@ -72,13 +72,21 @@ public class ModelledMob extends AetherBaseMob {
             return;
         }
         entityData = DataMappings.getSynchedEntityData(displayType);
-        this.model = new ModeledEntity(id, getBukkitEntity().getLocation());
-        model.setScaleModifier(data.cfg.getDouble("modelScale", 1));
-        if (model == null) {
+        ModeledEntity created = new ModeledEntity(id, getBukkitEntity().getLocation());
+        // An unknown model has no skeleton at all
+        if (created.getSkeletonBlueprint() == null) {
             Aether.addException("ModelledMob " + data.getID(), "Could not find model with id " + id, "Make sure the model is loaded correctly", null);
-            valid = false;
+            prepare();
             return;
         }
+        if (created.getSkeletonBlueprint().getHitbox() == null) {
+            created.remove();
+            Aether.addException("ModelledMob " + data.getID(), "Model " + id + " has no hitbox", "Add a bone called hitbox with one cube to the model", null);
+            prepare();
+            return;
+        }
+        this.model = created;
+        model.setScaleModifier(data.cfg.getDouble("modelScale", 1));
         hitboxHeight = model.getSkeletonBlueprint().getHitbox().getHeight() * model.getScaleModifier();
         getBukkitEntity().setVisibleByDefault(false);
         getBukkitEntity().getPersistentDataContainer().set(MARKER_KEY, PersistentDataType.BOOLEAN, true);
@@ -94,6 +102,7 @@ public class ModelledMob extends AetherBaseMob {
     @Override
     public void setSize(double factor) {
         super.setSize(factor);
+        if (model == null) return; // It will not spawn
         model.setScaleModifier(model.getScaleModifier() * factor);
         hitboxHeight *= factor;
     }
@@ -101,6 +110,11 @@ public class ModelledMob extends AetherBaseMob {
     @Override
     public void addToWorld() {
         if (isRemoved()) return; // Its spawn conditions are not met
+        if (model == null) {
+            // Its creature has no usable model, which was reported when it was created. Nobody could see it.
+            discard();
+            return;
+        }
         super.addToWorld();
         model.spawn(getBukkitEntity());
         model.setUnderlyingEntity(getBukkitEntity());
