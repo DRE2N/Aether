@@ -11,9 +11,9 @@ class StrixSettingsTest {
 
     @Test
     void whatIsMissingIsAsUsual() {
-        StrixSettings usual = new StrixSettings(new StrixSettings.Trials(0.05, 2, 0.4), new StrixSettings.Dictation(0.6, 0.3, 0.3), new StrixSettings.Scales(0.6, 40),
-                new StrixSettings.Games(2600, 0.15, 0.2), new StrixSettings.Gaze(500, 12, 55, 60, 0.5, 0.35), new StrixSettings.Guardians(0.5, 0.35, 0.25, 2, 2.25, 1, 1, 1),
-                new StrixSettings.Penalties(true, true, true), new StrixSettings.Finale(1.5, 700, 800, 900, 300, 600));
+        StrixSettings usual = new StrixSettings(new StrixSettings.Trials(0.05, 2, 0.7), new StrixSettings.Dictation(0.6, 0.6, 0.5), new StrixSettings.Scales(0.6, 40),
+                new StrixSettings.Games(2600, 0.15, 0.8), new StrixSettings.Gaze(500, 12, 55, 60, 0.5, 0.5), new StrixSettings.Guardians(0.24, 0.18, 0.08, 1, 1, 1),
+                new StrixSettings.Penalties(true, true, true), new StrixSettings.Finale(700, 800, 900, 300, 600));
         assertEquals(usual, StrixSettings.of(null));
         assertEquals(usual, StrixSettings.of(new YamlConfiguration()));
         assertEquals(List.of(), StrixSettings.SETTINGS.validate(new YamlConfiguration()));
@@ -33,19 +33,6 @@ class StrixSettingsTest {
         assertEquals(0.45, settings.dictation().needed(), 1e-9);
         assertFalse(settings.penalties().chains());
         assertTrue(settings.penalties().ink());
-    }
-
-    @Test
-    void herBlowsGrowInTheFinaleButNoneTakesEverything() {
-        YamlConfiguration mob = new YamlConfiguration();
-        StrixSettings.Finale usual = StrixSettings.of(mob).finale();
-        assertEquals(0.6, usual.hit(0.4, 1), 1e-9);
-        assertEquals(0.9, usual.hit(0.65, 1), 1e-9);
-        assertEquals(0.9, usual.hit(0.55, 1.3) * 1.3, 1e-9);
-        // The end of her verdict is meant to kill.
-        assertEquals(5, usual.hit(5, 1), 1e-9);
-        mob.set("boss.finale.damagePercent", 400);
-        assertEquals(0.9, StrixSettings.of(mob).finale().hit(0.3, 1), 1e-9);
     }
 
     @Test

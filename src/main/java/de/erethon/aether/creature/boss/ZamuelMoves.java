@@ -4,9 +4,9 @@ package de.erethon.aether.creature.boss;
 final class ZamuelMoves {
 
     static final BossForm ZAMUEL = BossForm.of("zamuel",
-                    BossMove.of("slash", 46, 0, 3.4, 12, Strike.sweep(18, 3.6, 180, 0.35)).often(3),
+                    BossMove.of("slash", 46, 0, 3.4, 12, Strike.sweep(18, 3.6, 180)).often(3),
                     // What brings the others is in ZamuelBoss.
-                    BossMove.of("quake", 62, 0, 6.5, 0, Strike.circle(30, 6.5, 0, 0.25)).charged().often(0),
+                    BossMove.of("quake", 62, 0, 6.5, 0, Strike.circle(30, 6.5, 0)).charged().often(0),
                     BossMove.of("charge", 100, 0, 40, 16).often(0),
                     BossMove.of("bash", 34, 0, 40, 0).often(0),
                     BossMove.of("brake", 44, 0, 40, 0).often(0).opening(),

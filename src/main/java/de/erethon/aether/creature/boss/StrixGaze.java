@@ -58,6 +58,8 @@ final class StrixGaze implements Listener {
     private static final int FEATHERS = 3;
     private static final int FEATHER_FLIGHT = 6;
     private static final double CHEST = 1.1;
+    /** Share of their health that porcelain can raise a single hit to. */
+    private static final double MOST = 0.9;
     private static final Color EMBER = Color.fromRGB(0xFF9A1E);
 
     /** Somebody who is made of porcelain. */
@@ -236,7 +238,7 @@ final class StrixGaze implements Listener {
     public void onDamage(EntityDamageEvent event) {
         if (!(event.getEntity() instanceof Player player) || !figures.containsKey(player.getUniqueId())) return;
         AttributeInstance health = player.getAttribute(Attribute.MAX_HEALTH);
-        double most = health == null ? Double.MAX_VALUE : health.getValue() * StrixSettings.Finale.MOST;
+        double most = health == null ? Double.MAX_VALUE : health.getValue() * MOST;
         // Nobody falls at once only because they are porcelain.
         event.setDamage(Math.max(event.getDamage(), Math.min(most, event.getDamage() * (1 + settings.porcelainMore()))));
     }

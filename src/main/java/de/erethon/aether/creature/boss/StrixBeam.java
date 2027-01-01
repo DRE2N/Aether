@@ -39,7 +39,6 @@ final class StrixBeam {
     static final double STEP = 360.0 / TURNS;
     /** At the end it lies where it began, and whoever has let it pass there is safe. */
     private static final int BURNS = TURNS - 3;
-    private static final double DAMAGE = 0.333;
     private static final double PUSH = 0.3;
     private static final double EDGE = 0.6;
     /** What it burns first is marked together with the place where it begins. */
@@ -171,7 +170,7 @@ final class StrixBeam {
     private void burn(List<Player> players, int turned, Vector way) {
         if (turned > BURNS) return;
         for (Player player : players) {
-            if (!struck.contains(player) && Blasts.Area.lane(here, way, LENGTH, WIDTH).hits(player) && her.hurt(player, DAMAGE, PUSH)) struck.add(player);
+            if (!struck.contains(player) && Blasts.Area.lane(here, way, LENGTH, WIDTH).hits(player) && her.hurt(player, her.damageOf("beam"), PUSH)) struck.add(player);
         }
     }
 

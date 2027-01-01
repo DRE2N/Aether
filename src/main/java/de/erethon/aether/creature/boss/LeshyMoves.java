@@ -46,13 +46,13 @@ final class LeshyMoves {
 
     // LeshyBoss brings every move that is never chosen by chance, because it needs a time, a target or nobody in his roots.
     private static final BossForm FORM = BossForm.of("waldschrat",
-                    BossMove.of("claw", 56, 0, 5, 14, Strike.sweep(18, 5, 140, 0.22), Strike.sweep(32, 5, 140, 0.22)).aims(20, 28),
-                    BossMove.of("slam", 60, 0, 7, 16, Strike.circle(26, 3.2, 3, 0.45)).often(0).rests(140),
+                    BossMove.of("claw", 56, 0, 5, 14, Strike.sweep(18, 5, 140), Strike.sweep(32, 5, 140)).aims(20, 28),
+                    BossMove.of("slam", 60, 0, 7, 16, Strike.circle(26, 3.2, 3)).charged().often(0).rests(140),
                     BossMove.of("roots", 52, 0, 24, ROOTS_HIT).often(0),
                     BossMove.of("crows", 50, 8, 28, CROWS_LEAVE).often(0),
-                    BossMove.of("ambush", 40, 0, 40, 8, Strike.line(14, 5, 2.5, 0.3)).often(0).dash(8, 14, 1.2),
+                    BossMove.of("ambush", 40, 0, 40, 8, Strike.line(14, 5, 2.5)).often(0).dash(8, 14, 1.2),
                     BossMove.of("thorns", 80, 0, 12.5, 0).often(0).phases(ESCALATION, DESPAIR),
-                    BossMove.of("frenzy", 92, 0, 5, 10, Strike.sweep(16, 5, 140, 0.2), Strike.sweep(34, 5, 140, 0.2), Strike.circle(56, 3.5, 0, 0.35))
+                    BossMove.of("frenzy", 92, 0, 5, 10, Strike.sweep(16, 5, 140).part(0.6), Strike.sweep(34, 5, 140).part(0.6), Strike.circle(56, 3.5, 0))
                             .aims(18, 28).aims(38, 48).often(4).phases(DESPAIR, DESPAIR))
             .walks(1, 3.2, 8).pauses(24).staggers(STAGGER_TICKS).sounds("minecraft:entity.creaking.attack", "minecraft:entity.player.attack.strong");
 

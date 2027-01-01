@@ -139,14 +139,14 @@ public class StrixFigurine extends StrixPorcelainGuardian {
         // The move itself hits whoever stands in the middle, and nobody is hit twice.
         for (Player player : opponents()) {
             if (isInLane(player, 0) || !isInLane(player, -1) && !isInLane(player, 1)) continue;
-            hurt(player, SHARD_DAMAGE, SHARD_PUSH);
+            hurt(player, damageOf("fan"), SHARD_PUSH);
         }
     }
 
     private boolean isInLane(Player player, int side) {
         if (Math.abs(player.getY() - getY()) > REACH_UP) return false;
         Vector way = way(side), to = player.getLocation().toVector().subtract(getBukkitEntity().getLocation().toVector()).setY(0).multiply(1 / size());
-        return Strike.line(0, LANE, LANE_WIDTH, 0).hits(to.dot(way), to.getX() * way.getZ() - to.getZ() * way.getX());
+        return Strike.line(0, LANE, LANE_WIDTH).hits(to.dot(way), to.getX() * way.getZ() - to.getZ() * way.getX());
     }
 
     private void closeLanes() {

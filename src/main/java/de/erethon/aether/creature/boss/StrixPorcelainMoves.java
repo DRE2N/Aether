@@ -37,11 +37,11 @@ final class StrixPorcelainMoves {
     static final double HAND = 4.5;
 
     static final BossForm BAILIFF = BossForm.of("strix_bailiff",
-                    BossMove.of("fist", 64, 0, 5.4, 16, Strike.circle(28, 3.5, 2.5, 0.4)).often(3),
-                    BossMove.of("charge", 80, 5.5, 12, 20, Strike.line(CHARGE_UNTIL, SHOULDER, 3, 0.45))
+                    BossMove.of("fist", 64, 0, 5.4, 16, Strike.circle(28, 3.5, 2.5)).often(3),
+                    BossMove.of("charge", 80, 5.5, 12, 20, Strike.line(CHARGE_UNTIL, SHOULDER, 3))
                             .dash(CHARGE_FROM, CHARGE_UNTIL, CHARGE_SPEED).tramples().often(3).rests(160),
                     // Who gets it and when is up to StrixBailiff.
-                    BossMove.of("backhand", 50, 0, HAND, 12, Strike.sweep(22, HAND, 200, 0.3)).often(0).rests(110),
+                    BossMove.of("backhand", 50, 0, HAND, 12, Strike.sweep(22, HAND, 200)).often(0).rests(110),
                     breaks())
             .walks(1, 3, 10).pauses(20).staggers(KNEELS).sounds("minecraft:entity.iron_golem.attack", "minecraft:block.decorated_pot.hit");
 
@@ -52,14 +52,13 @@ final class StrixPorcelainMoves {
     static final int THROW_AIMS = 17;
     static final double LANE = 12;
     static final double LANE_WIDTH = 1.8;
-    static final double SHARD_DAMAGE = 0.3;
     /** Whoever is closer than that has got hold of her. */
     static final double HELD = 4.4;
 
     static final BossForm FIGURINE = BossForm.of("strix_figurine",
                     // The two outer lanes come from StrixFigurine.
-                    BossMove.of("fan", 60, HELD, 13, THROW_AIMS, Strike.line(THROWS_AT, LANE, LANE_WIDTH, SHARD_DAMAGE)),
-                    BossMove.of("spin", 56, 0, HELD, 0, Strike.circle(28, 4, 0, 0.35)),
+                    BossMove.of("fan", 60, HELD, 13, THROW_AIMS, Strike.line(THROWS_AT, LANE, LANE_WIDTH)),
+                    BossMove.of("spin", 56, 0, HELD, 0, Strike.circle(28, 4, 0)),
                     breaks())
             .walks(1, 8, 9).pauses(22).staggers(KNEELS).sounds("minecraft:entity.player.attack.sweep", "minecraft:block.glass.break");
 
@@ -99,14 +98,14 @@ final class StrixPorcelainMoves {
     }
 
     static final BossForm MURMILLO = BossForm.of("strix_murmillo",
-                    BossMove.of("bash", 50, 1.5, 4.2, 10, new Strike(BASH_AT, Strike.Shape.SWEEP, 2.5, 120, 0, 0.25, BASH_PUSH))
+                    BossMove.of("bash", 50, 1.5, 4.2, 10, new Strike(BASH_AT, Strike.Shape.SWEEP, 2.5, 120, 0, 1, BASH_PUSH))
                             .dash(BASH_FROM, BASH_AT, BASH_SPEED).rests(110).then(36, "thrust", "slash"),
-                    BossMove.of("thrust", 40, 0, 3.1, 5, Strike.line(16, 3, 1.6, 0.2)).often(3).then(28, "slash"),
-                    BossMove.of("slash", 60, 0, 3, 16, Strike.sweep(28, 3, 160, 0.35)).then(44, "thrust"),
-                    BossMove.of("rush", RUSH_TICKS, 3.4, 6.4, RUSH_AIMS, new Strike(RUSH_AT, Strike.Shape.LINE, RUSH_SHIELD, 2.2, 0, 0.4, RUSH_PUSH))
+                    BossMove.of("thrust", 40, 0, 3.1, 5, Strike.line(16, 3, 1.6)).often(3).then(28, "slash"),
+                    BossMove.of("slash", 60, 0, 3, 16, Strike.sweep(28, 3, 160)).then(44, "thrust"),
+                    BossMove.of("rush", RUSH_TICKS, 3.4, 6.4, RUSH_AIMS, new Strike(RUSH_AT, Strike.Shape.LINE, RUSH_SHIELD, 2.2, 0, 1, RUSH_PUSH))
                             .dash(RUSH_FROM, RUSH_AT, RUSH_SPEED).tramples().often(3).rests(170),
                     // What bounces off meanwhile is up to StrixMurmillo.
-                    BossMove.of("guard", 80, 0, 4, GUARD_FROM, Strike.sweep(68, 3.3, 200, 0.367)).often(1.5).rests(240))
+                    BossMove.of("guard", 80, 0, 4, GUARD_FROM, Strike.sweep(68, 3.3, 200)).often(1.5).rests(240))
             .walks(1, 2.1, 11).pauses(10).staggers(GLADIATOR_KNEELS).sounds("minecraft:entity.player.attack.sweep", "minecraft:block.decorated_pot.hit");
 
     // -- The retiarius
@@ -120,7 +119,6 @@ final class StrixPorcelainMoves {
     /** It falls that far in front of him. */
     static final double NET_AHEAD = 4.5;
     private static final double NET_RADIUS = 1.7;
-    private static final double NET_DAMAGE = 0.1;
     /** How long it holds somebody. They have to be free again some time before the thrust lands. */
     static final int HOLD_TICKS = 38;
     static final int LONG_THRUST_AT = 28;
@@ -135,13 +133,13 @@ final class StrixPorcelainMoves {
     static final double NET_SAFE = 2;
 
     static final BossForm RETIARIUS = BossForm.of("strix_retiarius",
-                    BossMove.of("thrust", 56, 2.4, 5.2, 16, Strike.line(LONG_THRUST_AT, 5, 1.6, 0.35)).often(3).then(42, "sweep"),
+                    BossMove.of("thrust", 56, 2.4, 5.2, 16, Strike.line(LONG_THRUST_AT, 5, 1.6)).often(3).then(42, "sweep"),
                     // The thrust begins in its last frame, but only if it has caught somebody.
-                    BossMove.of("net", NET_TICKS, 3, 6.4, NET_AIMS, new Strike(NET_AT, Strike.Shape.CIRCLE, NET_RADIUS, 0, NET_AHEAD, NET_DAMAGE, 0))
+                    BossMove.of("net", NET_TICKS, 3, 6.4, NET_AIMS, new Strike(NET_AT, Strike.Shape.CIRCLE, NET_RADIUS, 0, NET_AHEAD, 1, 0))
                             .often(3).rests(220).then(NET_TICKS - 1, "thrust"),
-                    BossMove.of("sweep", 54, 0, 4.2, 12, Strike.sweep(24, 4.2, 180, 0.28)).then(40, "thrust"),
-                    BossMove.of("hurl", 64, 3, 6.6, HURL_AIMS, Strike.line(HURL_AT, 6.6, 1.4, 0.4)).often(2.5).rests(150),
-                    BossMove.of("whirl", 66, NET_SAFE, 6, 0, Strike.ring(NET_WHIRLS, NET_SAFE, 5.8, 0.333)).rests(180))
+                    BossMove.of("sweep", 54, 0, 4.2, 12, Strike.sweep(24, 4.2, 180)).then(40, "thrust"),
+                    BossMove.of("hurl", 64, 3, 6.6, HURL_AIMS, Strike.line(HURL_AT, 6.6, 1.4)).often(2.5).rests(150),
+                    BossMove.of("whirl", 66, NET_SAFE, 6, 0, Strike.ring(NET_WHIRLS, NET_SAFE, 5.8)).rests(180))
             .walks(1, 3.7, 11).pauses(10).staggers(GLADIATOR_KNEELS).sounds("minecraft:entity.player.attack.sweep", "minecraft:item.trident.hit");
 
     private StrixPorcelainMoves() {

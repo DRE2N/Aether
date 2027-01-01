@@ -73,14 +73,28 @@ class MobSettingsTest {
     }
 
     @Test
+    void attacksTakeWhatTheFileSays() {
+        MobSettings settings = MobSettings.builder().attacks().attack("bite", "Bite", 55, 26, "In front of it.").build();
+        MobSettings.Field bite = settings.groups().getFirst().fields().getFirst();
+        assertEquals("boss.damagePercent.bite", bite.path());
+        assertTrue(bite.description().contains("1.3 seconds"));
+        YamlConfiguration mob = new YamlConfiguration();
+        assertEquals(0.55, settings.damage(null, "bite"), 1e-9);
+        assertEquals(0.55, settings.damage(mob, "bite"), 1e-9);
+        mob.set("boss.damagePercent.bite", 120);
+        assertEquals(1.2, settings.damage(mob, "bite"), 1e-9);
+        assertThrows(IllegalArgumentException.class, () -> settings.damage(mob, "sting"));
+    }
+
+    @Test
     void creaturesThatItCallsHaveHealthDamageAndSize() {
         MobSettings settings = MobSettings.builder().group("Pups", "Wolf_Pup").helper("howl.pup", "a pup", "the wolf", 2, 5).group("Dens", "Wolf_Den").helper("howl.dens.", "a den", "the wolf", 4, 0).build();
         assertEquals(List.of("Wolf_Pup"), settings.groups().getFirst().mobs());
         assertEquals(List.of("howl.pupHealthPercent", "howl.pupDamagePercent", "howl.pupSizePercent"), settings.groups().getFirst().fields().stream().map(MobSettings.Field::path).toList());
         assertEquals(List.of("howl.dens.healthPercent", "howl.dens.sizePercent"), settings.groups().getLast().fields().stream().map(MobSettings.Field::path).toList());
-        assertEquals(new HelperStats(0.02, 1, 1), settings.helper(null, "howl.pup"));
+        assertEquals(new HelperStats(0.02, 0.05, 1), settings.helper(null, "howl.pup"));
         YamlConfiguration mob = new YamlConfiguration();
         mob.set("howl.dens.sizePercent", 150);
-        assertEquals(new HelperStats(0.04, 1, 1.5), settings.helper(mob, "howl.dens."));
+        assertEquals(new HelperStats(0.04, 0, 1.5), settings.helper(mob, "howl.dens."));
     }
 }

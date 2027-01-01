@@ -18,7 +18,7 @@ final class AlgatusMoves {
             .walks(0.8, 7, 7).pauses(20).staggers(80);
 
     static final BossForm SKARUL = BossForm.of("skarul",
-                    BossMove.of("scream", 56, 0, 6, 14, Strike.sweep(24, 6, 180, 0)).often(3).rests(90),
+                    BossMove.of("scream", 56, 0, 6, 14, Strike.sweep(24, 6, 180).part(0)).often(3).rests(90),
                     BossMove.of("floor", 170, 0, 40, 0).often(0),
                     BossMove.of("rain", 96, 0, 40, 20).often(0),
                     BossMove.of("bond", 24, 0, 40, 10).often(0))

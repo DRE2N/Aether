@@ -25,9 +25,8 @@ abstract class BossHelper extends ModelledMob {
      * @param closest so close it goes
      * @param begins  so close it has to be
      * @param hits    so far it still hits
-     * @param damage  share of the health of whoever it hits
      */
-    record Blow(@NotNull String animation, int ticks, int hitsAt, int rest, double closest, double begins, double hits, double damage, @NotNull Sound sound, float pitch) {
+    record Blow(@NotNull String animation, int ticks, int hitsAt, int rest, double closest, double begins, double hits, @NotNull Sound sound, float pitch) {
     }
 
     private static final int LOOK_AROUND = 20;
@@ -37,7 +36,7 @@ abstract class BossHelper extends ModelledMob {
     private final @Nullable Blow blow;
     private @Nullable Player prey;
     private int age;
-    private double damage = 1;
+    private double damage;
     /** A large one strikes farther. A small one still has to get past the body of whoever it strikes. */
     private double reach = 1;
     /** Ticks since it began to strike. */
@@ -62,9 +61,9 @@ abstract class BossHelper extends ModelledMob {
         play("rise", 0);
     }
 
-    /** @param factor multiplies the damage of its blow */
-    final void strikesWith(double factor) {
-        damage = factor;
+    /** @param share of the full health of whoever its blow hits */
+    final void strikesWith(double share) {
+        damage = share;
     }
 
     @Override
@@ -85,7 +84,7 @@ abstract class BossHelper extends ModelledMob {
             return;
         }
         if (struck <= blow.ticks()) {
-            if (struck == blow.hitsAt() && away(prey) <= blow.hits() * reach && master.nip(prey, blow.damage() * damage)) {
+            if (struck == blow.hitsAt() && away(prey) <= blow.hits() * reach && master.nip(prey, damage)) {
                 getBukkitEntity().getWorld().playSound(getBukkitEntity().getLocation(), blow.sound(), SoundCategory.HOSTILE, 0.8f, blow.pitch());
             }
             return;

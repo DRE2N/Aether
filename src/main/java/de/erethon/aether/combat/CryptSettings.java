@@ -16,15 +16,27 @@ public record CryptSettings(int domeTicks, double reflectMost, int knights, Help
                             int bondTicks, double bondShare, double bondMost) {
 
     public static final MobSettings ZAMUEL = MobSettings.builder()
+            .attacks()
+            .attack("slash", "Slash", 70, 18, "A sweep of half a circle in front of him.")
+            .attack("quake", "Quake", 50, 30, "All around him. It also slows.")
+            .attack("charge", "Charge", 50, 16, "He runs through the arena and throws whoever he hits far back. Twice in a row in the end.")
             .group("Reflecting dome")
             .number("boss.dome.seconds", "Dome stands for (seconds)", 8, 1, 60, 1, "It throws back what is shot into it from outside.")
             .number("boss.dome.reflectMostPercent", "Most a thrown back shot takes (%)", 25, 1, 100, 1, "Share of the health of the player it hits.")
             .build();
 
     public static final MobSettings ALGATUS = MobSettings.builder()
+            .attacks()
+            .attack("bolt", "Bolt", 27, 10, "Three volleys at every player. No more than one of each volley hits somebody.")
+            .attack("discharge", "Discharge, twice a second", 5, 20, "Close to him, for eight seconds.")
+            .attack("wave", "End of the discharge", 110, 184, "Everywhere within 13 blocks of him.")
+            .attack("scream", "Scream of Skarul", 50, 24, "In front of it. It also weakens.")
+            .attack("floor", "Burning floor of Skarul", 110, 100, "Everywhere except on the slabs.")
+            .attack("embers", "Embers, twice a second", 10, 0, "On the floor after it has caught fire.")
+            .attack("rain", "Rain of Skarul", 60, 26, "20 drops where somebody has just stood. Two or three can hit the same player within a second.")
             .group("Knights", "Crypt_Knight")
             .whole("boss.knights.count", "Knights that rise", 8, 1, 12, "No more than these stand at once.")
-            .helper("boss.knights.", "a knight", "Algatus", 0.7, 6)
+            .helper("boss.knights.", "a knight", "Algatus", 1.2, 16)
             .group("Chains and soul bond")
             .number("boss.chains.seconds", "Chains last (seconds)", 10, 1, 60, 1, "They tie every player to him.")
             .number("boss.chains.sharePercent", "Damage passed on by chains (%)", 50, 0, 100, 5, "What the other chained players take of the damage to one.")

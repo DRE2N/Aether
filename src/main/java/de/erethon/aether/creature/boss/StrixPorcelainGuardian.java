@@ -58,7 +58,6 @@ public abstract class StrixPorcelainGuardian extends StrixPorcelain implements S
     /** It has frozen before that, which is warning enough. */
     private static final int BURST_WARNING = 20;
     private static final double BURST_RADIUS = 5;
-    private static final double BURST_DAMAGE = 0.25;
     private static final double BURST_PUSH = 0.7;
 
     /** The hall is round, with a radius of 22. */
@@ -339,7 +338,7 @@ public abstract class StrixPorcelainGuardian extends StrixPorcelain implements S
     void onShatter(@NotNull Location place) {
         for (Player player : fighters) {
             if (!player.isValid() || player.getWorld() != place.getWorld() || Math.abs(player.getY() - place.getY()) > REACH_UP) continue;
-            if (Strike.circle(0, BURST_RADIUS, 0, 0).hits(player.getX() - place.getX(), player.getZ() - place.getZ())) hurt(player, BURST_DAMAGE, BURST_PUSH);
+            if (Strike.circle(0, BURST_RADIUS, 0).hits(player.getX() - place.getX(), player.getZ() - place.getZ())) hurt(player, damageOf("burst"), BURST_PUSH);
         }
     }
 }

@@ -1,6 +1,5 @@
 package de.erethon.aether.creature.boss;
 
-import de.erethon.aether.combat.StrixSettings;
 import de.erethon.aether.creature.NPCData;
 import de.erethon.papyrus.CraftPDamageType;
 import net.kyori.adventure.key.Key;
@@ -61,12 +60,6 @@ public abstract class StrixPorcelain extends ActionBoss {
 
     /** Frame of the animation of its death in which it falls to pieces. */
     abstract int shattersAt();
-
-    /** However hard it strikes, nobody at full health falls to a single hit. */
-    @Override
-    protected double strength(double share) {
-        return damageFactor() <= 0 ? share : Math.min(StrixSettings.Finale.MOST / damageFactor(), share);
-    }
 
     /** It falls to pieces. The body is still there. */
     void onShatter(@NotNull Location place) {

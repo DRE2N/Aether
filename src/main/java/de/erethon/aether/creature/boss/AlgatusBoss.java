@@ -61,8 +61,7 @@ public class AlgatusBoss extends ActionBoss {
     private static final Component SKARUL_NAME = Component.translatable().key("aether.crypt.skarul").fallback("Skarul, die Abscheulichkeit").build();
     private static final Color MAGENTA = Color.fromRGB(0xD838E0);
 
-    private static final double VITALITY = 2;
-    private static final double POSTURE = 0.13;
+    private static final double POSTURE = 0.1;
     private static final int RISE_TICKS = 84;
     private static final double HALF = 0.5;
 
@@ -77,9 +76,6 @@ public class AlgatusBoss extends ActionBoss {
     private static final double BOLT_SPEED = 0.75;
     private static final double BOLT_RADIUS = 0.7;
     private static final int BOLT_TICKS = 60;
-    private static final double BOLT_DAMAGE = 0.13;
-    private static final double DISCHARGE_DAMAGE = 0.02;
-    private static final double WAVE_DAMAGE = 0.6;
     private static final double WAVE_PUSH = 0.8;
 
     private static final int DEATH_TICKS = 110;
@@ -88,26 +84,22 @@ public class AlgatusBoss extends ActionBoss {
     private static final int LIGHT_AT = 70;
     private static final int SKARUL_RISE = 70;
 
-    private static final double SCREAM_DAMAGE = 0.15;
     private static final String WEAKNESS = "Weakness";
     private static final int WEAKNESS_STACKS = 2;
     private static final int WEAKNESS_TICKS = 120;
     private static final int FLOOR_PERIOD = 700;
     private static final int FIRST_FLOOR = 240;
-    private static final double FLOOR_DAMAGE = 0.7;
-    private static final double BURN_DAMAGE = 0.08;
     private static final int EMBERS_GAP = 10;
     private static final int EMBERS = 60;
     private static final double SLAB_GLOW = 2;
     private static final int RAIN_PERIOD = 360;
-    private static final double RAIN_DAMAGE = 0.39;
     private static final int BOND_PERIOD = 800;
     private static final int FIRST_BOND = 560;
 
     private final CryptSettings settings;
     /** What lies on the ground and ends as soon as he is broken. */
     private final Blasts ground = new Blasts();
-    private final Rain rain = new Rain(this, TelegraphStyle.SHADOW, TelegraphVolume.PILLAR, place -> { }, (place, hit) -> hit.forEach(player -> enchant(player, RAIN_DAMAGE)));
+    private final Rain rain = new Rain(this, TelegraphStyle.SHADOW, TelegraphVolume.PILLAR, place -> { }, (place, hit) -> hit.forEach(player -> enchant(player, damageOf("rain"))));
     private final Bolts bolts = new Bolts();
     private final List<CryptKnight> knights = new ArrayList<>();
     private final List<Location> graves = new ArrayList<>();
@@ -145,7 +137,7 @@ public class AlgatusBoss extends ActionBoss {
         super(data, world, overrideLevel, ALGATUS);
         settings = CryptSettings.of(data.getCfg());
         phaseThresholds = new double[]{HALF};
-        postureShare = POSTURE / VITALITY;
+        postureShare = POSTURE;
         resetCountdowns();
     }
 
@@ -159,11 +151,6 @@ public class AlgatusBoss extends ActionBoss {
     @Override
     protected int riseTicks() {
         return RISE_TICKS;
-    }
-
-    @Override
-    protected double vitality() {
-        return VITALITY;
     }
 
     @Override
@@ -187,7 +174,7 @@ public class AlgatusBoss extends ActionBoss {
     public boolean hurtServer(ServerLevel level, DamageSource source, float amount, CraftPDamageType type) {
         float before = getHealth();
         boolean hurt = super.hurtServer(level, source, amount, type);
-        if (bond != null) bond.takes((before - getHealth()) * vitality());
+        if (bond != null) bond.takes(before - getHealth());
         return hurt;
     }
 
@@ -320,7 +307,7 @@ public class AlgatusBoss extends ActionBoss {
         for (Player player : players) {
             Vector way = player.getLocation().add(0, 1.2, 0).toVector().subtract(orb.toVector());
             bolts.fly(Bolts.Kind.MAGIC, orb, way, BOLT_SPEED, BOLT_RADIUS, BOLT_TICKS, struck -> {
-                if (hit.add(struck.getUniqueId())) enchant(struck, BOLT_DAMAGE);
+                if (hit.add(struck.getUniqueId())) enchant(struck, damageOf("bolt"));
             });
         }
     }
@@ -337,7 +324,7 @@ public class AlgatusBoss extends ActionBoss {
         if (!discharging) return;
         if (frame <= DISCHARGE_UNTIL && (frame - DISCHARGE_FROM) % DISCHARGE_GAP == 0) {
             dust(orb(), 30, 1);
-            for (Player player : players) if (isWithin(player, middle, DISCHARGE_RADIUS)) enchant(player, DISCHARGE_DAMAGE);
+            for (Player player : players) if (isWithin(player, middle, DISCHARGE_RADIUS)) enchant(player, damageOf("discharge"));
         }
         if (frame == WAVE_AT) wave(middle);
     }
@@ -347,7 +334,7 @@ public class AlgatusBoss extends ActionBoss {
         sound(WAVE_SOUND, 4, 0.6f);
         Telegraph.circle(middle, WAVE_RADIUS).by(getBukkitLivingEntity()).aura().style(TelegraphStyle.SHADOW).volume(TelegraphVolume.WAVE).strike(12).show();
         for (Player player : players) {
-            if (!isWithin(player, middle, WAVE_RADIUS) || !enchant(player, WAVE_DAMAGE)) continue;
+            if (!isWithin(player, middle, WAVE_RADIUS) || !enchant(player, damageOf("wave"))) continue;
             Vector away = player.getLocation().toVector().subtract(middle.toVector()).setY(0);
             if (away.lengthSquared() > 0.01) player.setVelocity(away.normalize().multiply(WAVE_PUSH).setY(0.25));
         }
@@ -412,7 +399,7 @@ public class AlgatusBoss extends ActionBoss {
             if (Math.abs(way.getY()) > 3) continue;
             way.setY(0).multiply(1 / size());
             if (!strike.hits(way.dot(facing), way.getX() * facing.getZ() - way.getZ() * facing.getX())) continue;
-            if (enchant(player, SCREAM_DAMAGE) && weakness != null) player.addEffect(getBukkitLivingEntity(), weakness, WEAKNESS_TICKS, WEAKNESS_STACKS);
+            if (enchant(player, damageOf("scream")) && weakness != null) player.addEffect(getBukkitLivingEntity(), weakness, WEAKNESS_TICKS, WEAKNESS_STACKS);
         }
     }
 
@@ -432,9 +419,9 @@ public class AlgatusBoss extends ActionBoss {
             play(players, FLOOR_SOUND, 1.4f, 0.5f);
             play(players, IGNITE_SOUND, 0.9f, 0.7f);
             Telegraph.circle(home, ARENA).by(getBukkitLivingEntity()).aura().style(TelegraphStyle.PYRE).volume(TelegraphVolume.WAVE).strike(12).show();
-            for (Player player : players) if (isOnFloor(player)) enchant(player, FLOOR_DAMAGE);
+            for (Player player : players) if (isOnFloor(player)) enchant(player, damageOf("floor"));
             ground.burn(getBukkitLivingEntity(), Blasts.Area.circle(home, ARENA), FLOOR_UNTIL - FLOOR_BURNS,
-                    hit -> hit.stream().filter(this::isOnFloor).forEach(player -> enchant(player, BURN_DAMAGE)));
+                    hit -> hit.stream().filter(this::isOnFloor).forEach(player -> enchant(player, damageOf("embers"))));
         }
         if (frame >= FLOOR_BURNS && frame < FLOOR_UNTIL && (frame - FLOOR_BURNS) % EMBERS_GAP == 0) {
             play(players, BURN_SOUND, 1.4f, 0.8f);

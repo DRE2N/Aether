@@ -28,6 +28,13 @@ public final class MobSettingsRegistry {
         return Map.copyOf(SETTINGS);
     }
 
+    /** The settings of this class, which has to be registered. */
+    public static @NotNull MobSettings of(@NotNull Class<? extends AetherBaseMob> mob) {
+        MobSettings settings = SETTINGS.get(mob.getName());
+        if (settings == null) throw new IllegalStateException(mob.getSimpleName() + " has no settings. Register them in Aether.");
+        return settings;
+    }
+
     /** What is wrong with the settings that the class of this mob has. */
     public static @NotNull List<String> validate(@NotNull ConfigurationSection mob) {
         MobSettings settings = SETTINGS.get(mob.getString("class", ""));

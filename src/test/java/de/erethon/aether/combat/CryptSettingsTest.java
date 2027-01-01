@@ -11,7 +11,7 @@ class CryptSettingsTest {
 
     @Test
     void whatIsMissingIsAsUsual() {
-        CryptSettings usual = new CryptSettings(160, 0.25, 8, new HelperStats(0.7 / 100, 1, 1), 200, 0.5, 240, 1, 0.15);
+        CryptSettings usual = new CryptSettings(160, 0.25, 8, new HelperStats(1.2 / 100, 0.16, 1), 200, 0.5, 240, 1, 0.15);
         assertEquals(usual, CryptSettings.of(null));
         assertEquals(usual, CryptSettings.of(new YamlConfiguration()));
         assertEquals(List.of(), CryptSettings.ZAMUEL.validate(new YamlConfiguration()));
@@ -30,7 +30,7 @@ class CryptSettingsTest {
         CryptSettings settings = CryptSettings.of(mob);
         assertEquals(130, settings.domeTicks());
         assertEquals(5, settings.knights());
-        assertEquals(new HelperStats(0.7 / 100, 0.5, 1), settings.knight());
+        assertEquals(new HelperStats(1.2 / 100, 0.5, 1), settings.knight());
         assertEquals(0.2, settings.bondMost());
     }
 

@@ -49,12 +49,12 @@ class GildedBossTest {
         assertEquals(0, BlowMarks.way(thrust, blade, blade.tick()), 1e-9);
         BossMove four = GildedMoves.STATUE.move("four");
         assertEquals(List.of(8, 34, 54, 100), four.strikes().stream().map(strike -> BlowMarks.appears(four, strike)).toList());
-        for (Strike strike : four.strikes()) assertTrue(BlowMarks.isMarked(BlowWarnings.CHARGED, four, strike));
+        assertTrue(BlowMarks.isMarked(BlowWarnings.CHARGED, four));
         BossMove cleave = GildedMoves.STATUE.move("cleave"), wide = GildedMoves.STATUE.move("wide");
-        assertTrue(BlowMarks.isMarked(BlowWarnings.CHARGED, cleave, cleave.strikes().getFirst()));
-        assertFalse(BlowMarks.isMarked(BlowWarnings.CHARGED, wide, wide.strikes().getFirst()));
-        assertTrue(BlowMarks.isMarked(BlowWarnings.ALL, wide, wide.strikes().getFirst()));
-        assertFalse(BlowMarks.isMarked(BlowWarnings.NONE, four, four.strikes().getFirst()));
+        assertTrue(BlowMarks.isMarked(BlowWarnings.CHARGED, cleave));
+        assertFalse(BlowMarks.isMarked(BlowWarnings.CHARGED, wide));
+        assertTrue(BlowMarks.isMarked(BlowWarnings.ALL, wide));
+        assertFalse(BlowMarks.isMarked(BlowWarnings.NONE, four));
     }
 
     /** They start below the players, and there is always room between the skulls. */

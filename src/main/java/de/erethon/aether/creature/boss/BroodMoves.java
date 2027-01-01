@@ -20,10 +20,10 @@ final class BroodMoves {
     // Distances are for a model of the normal size. She is drawn 1.4 times as large, so 5 are 7 blocks.
     private static BossForm form(String model) {
         return BossForm.of(model,
-                        BossMove.of("bite", 56, 0, 4.6, 20, Strike.sweep(26, 4.8, 110, 0.35)).often(3).then(34, "snap"),
-                        BossMove.of("snap", 50, 0, 6, 8, Strike.line(18, 5, 1.9, 0.3)).dash(12, 18, 0.35).often(0),
-                        BossMove.of("sting", 98, 2.4, 7, 30, Strike.line(40, 7.2, 2, 0.6)).often(2).rests(160),
-                        BossMove.of("stomp", 58, 0, 3.6, 0, Strike.circle(24, 4, 0, 0.3)).often(0).rests(110),
+                        BossMove.of("bite", 56, 0, 4.6, 20, Strike.sweep(26, 4.8, 110)).often(3).then(34, "snap"),
+                        BossMove.of("snap", 50, 0, 6, 8, Strike.line(18, 5, 1.9)).dash(12, 18, 0.35).often(0),
+                        BossMove.of("sting", 98, 2.4, 7, 30, Strike.line(40, 7.2, 2)).charged().often(2).rests(160),
+                        BossMove.of("stomp", 58, 0, 3.6, 0, Strike.circle(24, 4, 0)).often(0).rests(110),
                         // What these do is in BroodmotherBoss.
                         BossMove.of("web", 66, 0, 30, 24).often(0),
                         BossMove.of("venom", 62, 0, 30, 20).often(0),

@@ -18,6 +18,9 @@ import java.util.stream.Collectors;
  */
 public final class MobSettings {
 
+    /** Where the file of a boss says what its attacks take, in percent of the full health of a player. */
+    public static final String DAMAGE = "boss.damagePercent.";
+
     /** One value in the file of a mob. The path starts at the top of the file. */
     public sealed interface Field {
 
@@ -135,10 +138,15 @@ public final class MobSettings {
         return chosen == null ? field.usual() : chosen;
     }
 
+    /** What an attack takes, as a share of the full health of a player before armor. See {@link Builder#attack}. */
+    public double damage(@Nullable ConfigurationSection mob, @NotNull String attack) {
+        return share(mob, DAMAGE + attack);
+    }
+
     /** What is set for a creature that it calls. The prefix is that of {@link Builder#helper}. */
     public @NotNull HelperStats helper(@Nullable ConfigurationSection mob, @NotNull String prefix) {
         String damage = helperPath(prefix, "damage");
-        return new HelperStats(share(mob, helperPath(prefix, "health")), fields.containsKey(damage) ? share(mob, damage) : 1, share(mob, helperPath(prefix, "size")));
+        return new HelperStats(share(mob, helperPath(prefix, "health")), fields.containsKey(damage) ? share(mob, damage) : 0, share(mob, helperPath(prefix, "size")));
     }
 
     private static String helperPath(String prefix, String stat) {
@@ -190,9 +198,32 @@ public final class MobSettings {
         public @NotNull Builder helper(@NotNull String prefix, @NotNull String name, @NotNull String master, double health, double blow) {
             number(helperPath(prefix, "health"), "Health of " + name + " (%)", health, 0.01, 20, 0.1, "Share of the health of " + master + ".");
             if (blow > 0) {
-                number(helperPath(prefix, "damage"), "Damage of " + name + " (%)", 100, 0, 1000, 10, "At 100 %, a blow takes " + NumberField.text(blow) + " % of the health of a player.");
+                number(helperPath(prefix, "damage"), "Damage of " + name + " (%)", blow, 0, 500, 1, "What a blow takes, as a share of the full health of a player before armor.");
             }
             return size(helperPath(prefix, "size"), name);
+        }
+
+        /**
+         * What an attack takes from whoever it hits. This is the only place for it: the code of a boss only says when and where
+         * it hits, see {@link MobSettings#damage}.
+         *
+         * @param attack a move with strikes is called like its animation
+         * @param usual  in percent of the full health of a player, before armor
+         * @param ticks  how long before it lands players can see it coming, or 0 if it lasts
+         * @param what   such as "A sweep in front of him."
+         */
+        public @NotNull Builder attack(@NotNull String attack, @NotNull String label, double usual, int ticks, @NotNull String what) {
+            return number(DAMAGE + attack, label + " (%)", usual, 0, 500, 5, what + (ticks > 0 ? " Players see it coming for " + NumberField.text(ticks / 20.0) + " seconds." : ""));
+        }
+
+        /** Begins the group for {@link #attack}. */
+        public @NotNull Builder attacks() {
+            return attacks("Damage of its attacks");
+        }
+
+        /** The same for a boss with so many that they need several groups. */
+        public @NotNull Builder attacks(@NotNull String title) {
+            return group(title + ", in % of the full health of a player before armor");
         }
 
         /** The size of a creature that the mob calls. */

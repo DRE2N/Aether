@@ -51,8 +51,7 @@ public class StrixBoss extends ActionBoss {
     private static final Key BREAKS = Key.key("item.shield.break");
     private static final Key DOOR = Key.key("block.iron_door.close");
 
-    private static final double VITALITY = 2;
-    private static final double POSTURE = 0.12;
+    private static final double POSTURE = 0.06;
     /** The way in lies farther from the middle than for others. */
     private static final double SIGHT = 40;
     /** How often she attacks a second time without a pause. */
@@ -110,7 +109,7 @@ public class StrixBoss extends ActionBoss {
     public StrixBoss(NPCData data, World world, Integer overrideLevel) {
         super(data, world, overrideLevel, OWL);
         settings = StrixSettings.of(data.getCfg());
-        postureShare = POSTURE / VITALITY;
+        postureShare = POSTURE;
         sight = SIGHT;
         chainChance = SECOND_ATTACK;
     }
@@ -146,11 +145,6 @@ public class StrixBoss extends ActionBoss {
     @Override
     protected EntityDimensions getDefaultDimensions(Pose pose) {
         return BODY;
-    }
-
-    @Override
-    protected double vitality() {
-        return VITALITY;
     }
 
     // -- What the parts of the fight use
@@ -214,14 +208,9 @@ public class StrixBoss extends ActionBoss {
         return mob;
     }
 
-    /** One of her creatures only fights these players, and as hard as she does. */
+    /** One of her creatures only fights these players. What its attacks take is in its own file. */
     final void enlist(@NotNull ActionBoss boss, @NotNull Supplier<? extends Collection<Player>> opponents) {
-        boss.host(opponents, boss instanceof StrixPorcelainGladiator ? gladiatorDamage() : damageFactor() * settings.guardians().damage());
-    }
-
-    /** What the damage of her gladiators is multiplied with. */
-    final double gladiatorDamage() {
-        return damageFactor() * settings.guardians().gladiatorDamage();
+        boss.host(opponents, damageFactor());
     }
 
     final void dismiss(@NotNull AetherBaseMob mob) {
@@ -241,7 +230,7 @@ public class StrixBoss extends ActionBoss {
             return;
         }
         progress.survivors().add(new StrixProgress.Survivor(gladiator.getData().getID(), gladiator.getMaxHealth() / getMaxHealth(), gladiator.getHealth() / getMaxHealth()));
-        if (gladiator instanceof StrixPorcelainGladiator duelist) duelist.duel(null, gladiatorDamage());
+        if (gladiator instanceof StrixPorcelainGladiator duelist) duelist.duel(null, damageFactor());
         gladiators.add(gladiator);
     }
 
@@ -423,7 +412,7 @@ public class StrixBoss extends ActionBoss {
             StrixPorcelainGladiator gladiator = place(survivor.creature(), StrixPorcelainGladiator.class, place, survivor.most());
             if (gladiator == null) continue;
             gladiator.setHealth((float) (getMaxHealth() * survivor.left()));
-            gladiator.duel(null, gladiatorDamage());
+            gladiator.duel(null, damageFactor());
             gladiators.add(gladiator);
         }
     }
@@ -457,7 +446,7 @@ public class StrixBoss extends ActionBoss {
         resetFight();
         phaseThresholds = new double[]{THIRDS[0] * health, THIRDS[1] * health};
         endScene();
-        for (AetherBaseMob gladiator : gladiators) if (gladiator instanceof StrixPorcelainGladiator duelist) duelist.release(this::players, gladiatorDamage());
+        for (AetherBaseMob gladiator : gladiators) if (gladiator instanceof StrixPorcelainGladiator duelist) duelist.release(this::players, damageFactor());
     }
 
     @Override
@@ -511,12 +500,6 @@ public class StrixBoss extends ActionBoss {
     @Override
     protected @Nullable String nextInChain(@NotNull BossMove move, double distance) {
         return finale() == null ? null : finale().nextInChain(move, distance);
-    }
-
-    /** What she does from her perch is as strong as it says, and in the finale she lets go. */
-    @Override
-    protected double strength(double share) {
-        return finale() == null ? share : settings.finale().hit(share, damageFactor());
     }
 
     @Override

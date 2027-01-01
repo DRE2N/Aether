@@ -11,7 +11,7 @@ import org.bukkit.World;
 public class Spiderling extends BossHelper {
 
     private static final int RISE_TICKS = 12;
-    private static final Blow BITE = new Blow("bite", 14, 8, 28, 1.5, 2.1, 2.5, 0.05, Sound.ENTITY_SPIDER_HURT, 1.9f);
+    private static final Blow BITE = new Blow("bite", 14, 8, 28, 1.5, 2.1, 2.5, Sound.ENTITY_SPIDER_HURT, 1.9f);
     private static final double HOP = 0.28;
 
     protected Spiderling(EntityType<? extends Mob> type, Level world) {

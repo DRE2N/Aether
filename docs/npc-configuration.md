@@ -835,7 +835,7 @@ boss:
   blowWarnings: charged # none (default), charged or all
 ```
 
-`charged` only marks heavy blows and moves that the boss charges up. The mark
+`charged` only marks moves that the boss charges up. The mark
 turns with the boss while it aims and stays where it is once the boss has
 committed. Other mobs ignore this setting. Hermes has it on the Boss page.
 
@@ -857,15 +857,41 @@ mob works. The class reads them with `SETTINGS.ticks(mob, path)` and the like. H
 shows the registered fields on the Special page of every mob with that class and
 checks them before publishing. It needs no change for a new field.
 
+What an attack takes from a player is only set in one place, below
+`boss.damagePercent`, for every attack by its name. It is a share of the full
+health of whoever is hit, before armor. `attack` of `MobSettings` adds the field,
+and `damageOf("slam")` of `ActionBoss` reads it. A move with strikes looks for the
+name of its animation, and `part(0.6)` makes one of several strikes weaker:
+
+```java
+.attacks()
+.attack("slam", "Slam", 90, 26, "A circle in front of him.") // usual value in percent, ticks until it lands
+```
+
+How hard it may hit depends on how long players can see it coming:
+
+| After armor | Attack |
+| --- | --- |
+| 3 to 10 % | Ground that burns, twice a second |
+| 12 to 20 % | Something on the side, helpers |
+| 35 to 50 % | Ordinary attack, announced for less than 1.2 seconds |
+| 55 to 90 % | Announced for 1.2 seconds or longer |
+| more than 100 % | Only what everybody can see coming and has an answer to |
+
+Armor lets through about 75 % at level 15 and 60 % at level 20. In a dungeon, `damage`
+of the guardian multiplies all of it and should stay at 1. The same numbers in two
+places are hard to balance.
+
 A boss that calls other creatures gives them their health, damage and size with
 `helper`. The group names the mobs, so that Hermes can link to them:
 
 ```java
 .group("Spiderlings", "Broodmother_Spiderling")
-.helper("boss.brood.hatchling", "a spiderling", "the Broodmother", 0.4, 5)
+.helper("boss.brood.hatchling", "a spiderling", "the Broodmother", 0.3, 16)
 ```
 
 That adds `boss.brood.hatchlingHealthPercent`, `...DamagePercent` and `...SizePercent`.
+The damage is a share of the health of a player as well, before armor.
 The boss places the creature with `helper(...)` of `ActionBoss`. What the file of the
 creature says about its health and damage does not count then.
 
@@ -875,8 +901,7 @@ mob in its `creatures` has the same paths as in the file here:
 ```yaml
 guardian:
   - id: Broodmother
-    health: 3.43
-    damage: 1
+    health: 8.5
     settings:
       boss:
         brood: {hatchlingHealthPercent: 0.3, hatchlingSizePercent: 150}
@@ -890,9 +915,43 @@ boss:
   skulls:
     seconds: 4                  # 1 to 20, until the skulls on the ground kill
   crystals:
-    healthPercent: 4            # 0.01 to 20, share of his own health
+    healthPercent: 5            # 0.01 to 20, share of his own health
     sizePercent: 100            # 25 to 300, compared to the files of the crystals
+  damagePercent:
+    wide: 80           # Wide swing, visible for 1.45 seconds
+    cleave: 130        # Cleaver, visible for 2 seconds
+    backhand: 60       # Backhand, visible for 0.8 seconds
+    stomp: 80          # Stomp, visible for 1.4 seconds
+    thrust: 90         # Thrust, visible for 1.2 seconds
+    turn: 60           # Dash out of a corner, visible for 0.9 seconds
+    four: 130          # Last of four blows, visible for 5.5 seconds
+    ring: 70           # Ring of gold, visible for 1.25 seconds
+    crack: 80          # Cracks of gold, visible for 1 seconds
+    trail: 10          # Burning gold, twice a second
+    judgement: 200     # Judgement, visible for 4 seconds
+    consecration: 120  # Consecration, visible for 8 seconds
+    tide: 70           # Golden tide, visible for 2 seconds
+    spear: 60          # Spear, visible for 1.2 seconds
+    seal: 70           # Seal on somebody else, visible for 5 seconds
+    sealOwn: 30        # Seal on its carrier, visible for 5 seconds
+    shard: 50          # Shattered crystal, visible for 1.5 seconds
+    shock: 50          # Shock, visible for 1.5 seconds
+    cross: 90          # Cross, visible for 2 seconds
+    scales: 90         # Scales, visible for 3 seconds
+    sunset: 145        # Sunset, visible for 3 seconds
+    fall: 80           # His fall, visible for 1.5 seconds
+    grip: 120          # Grip, visible for 4 seconds
+    hammer: 90         # Hammer, visible for 2.3 seconds
+    fist: 90           # Fist, visible for 1.6 seconds
+    sweep: 70          # Sweeping hand, visible for 2.1 seconds
+    clap: 120          # Clap, visible for 2 seconds
+    handWave: 70       # Wave after the clap, visible for 1 seconds
+    slam: 80           # Both hands, visible for 1.4 seconds
+    grab: 20           # Grab, visible for 2 seconds
 ```
+
+The judgement is the only attack that ignores armor and dodges. Whoever does not
+stand behind a pillar is dead.
 
 The Broodmother (`class: de.erethon.aether.creature.boss.BroodmotherBoss`) also
 reads these. The values here are the defaults:
@@ -904,10 +963,10 @@ boss:
   brood:
     clutchSeconds: 7            # 2 to 300, a new egg every so often, two from half health on
     ripenSeconds: 14            # 3 to 120, until an egg hatches
-    eggHealthPercent: 1         # 0.01 to 20, share of her own health
+    eggHealthPercent: 0.5       # 0.01 to 20, share of her own health
     eggSizePercent: 100         # 25 to 300, compared to its own file
-    hatchlingHealthPercent: 0.4 # the same for a spiderling
-    hatchlingDamagePercent: 100 # 0 to 1000, at 100 a bite takes 5 % of the health of a player
+    hatchlingHealthPercent: 0.3 # the same for a spiderling
+    hatchlingDamagePercent: 16  # 0 to 500, share of the health of a player that a bite takes
     hatchlingSizePercent: 100
     hatchlings: 3               # 1 to 6, spiderlings in an egg
     atMost: 9                   # 1 to 20, further eggs wait
@@ -916,6 +975,15 @@ boss:
   web:
     seconds: 5                  # 1 to 20, how long a web stays in the face
     opacity: normal             # light, normal or dense
+  damagePercent:
+    bite: 55           # Bite, visible for 1.3 seconds
+    snap: 48           # Snap, visible for 0.9 seconds
+    sting: 90          # Sting, visible for 2 seconds
+    stomp: 50          # Stomp, visible for 1.2 seconds
+    web: 40            # Web, visible for 1.4 seconds
+    slam: 115          # Jump on a player, visible for 2.3 seconds
+    rock: 50           # Falling rock, visible for 1.5 seconds
+    wave: 50           # Wave of her whirl, visible for 2.5 seconds
 ```
 
 She needs the mobs `Broodmother_Egg` and `Broodmother_Spiderling`, the models
@@ -933,31 +1001,29 @@ boss:
   trials:
     roundDamagePercent: 5       # 0 to 11, share of her health that a solved round costs
     roundsToPass: 2             # 1 to 3, solved rounds that pass a trial
-    failDamagePercent: 40       # 0 to 95, share of the health of every player that a lost round costs
+    failDamagePercent: 70       # 0 to 500, share of the health of every player that a lost round costs
   dictation:
     neededTimePercent: 60       # 20 to 95, share of the time that a group needs in the library if it makes no mistake and never hesitates
-    splashDamagePercent: 30     # 0 to 95, share of the health of whoever stands at a wrong desk
-    dropDamagePercent: 30       # 0 to 95, share of the health of whoever a drop of ink hits from the second round on
+    splashDamagePercent: 60     # 0 to 500, share of the health of whoever stands at a wrong desk
+    dropDamagePercent: 50       # 0 to 500, share of the health of whoever a drop of ink hits from the second round on
   scales:
     neededTimePercent: 60       # 20 to 95, the same for carrying the weights in the court
     manyWeightsSeconds: 2       # 0 to 10, more time for a round with 11 weights or more, and half of it with more than 8
   games:
     seconds: 130                # 10 to 300, time for all duels in the arena
     damagePercent: 15           # 0 to 33, share of her health that all won duels cost together
-    healthPerPlayerPercent: 20  # 0 to 300, what each further player adds to her health in the dungeon
+    healthPerPlayerPercent: 80  # 0 to 300, what each further player adds to her health in the dungeon
   gaze:
     everySeconds: 25            # 8 to 120, while she fights herself
     warningSeconds: 0.6         # 0.3 to 1.6, from the tone to the moment that counts
     angle: 55                   # 10 to 120, whoever looks closer at her head than that is caught
     porcelainSeconds: 3         # 0.5 to 5, how long they cannot move
     porcelainDamagePercent: 50  # 0 to 300, how much more damage they take meanwhile
-    damagePercent: 35           # 0 to 95, what her three feathers take together from whoever is caught. The line above multiplies it, and in the finale finale.damagePercent as well
+    damagePercent: 50           # 0 to 500, what her three feathers take together from whoever is caught. The line above multiplies it
   guardians:                    # shares of the health of Strix
-    bailiffHealthPercent: 50    # 0.1 to 200
-    figurineHealthPercent: 35   # 0.1 to 200
-    gladiatorHealthPercent: 25  # 0.1 to 200, against four players, and more in a small group
-    damagePercent: 200          # 10 to 400, multiplies the damage of the Bailiff and the Figurine, up to 90 % of a player's health per hit
-    gladiatorDamagePercent: 225 # 10 to 400, multiplies the damage of the gladiators, in duels and in the finale
+    bailiffHealthPercent: 24    # 0.1 to 200
+    figurineHealthPercent: 18   # 0.1 to 200
+    gladiatorHealthPercent: 8   # 0.1 to 200, against four players, and more in a small group
     bailiffSizePercent: 100     # 25 to 300, compared to their own files
     figurineSizePercent: 100
     gladiatorSizePercent: 100
@@ -966,13 +1032,30 @@ boss:
     chains: true                # court: only one dodge
     gladiators: true            # arena: whoever still stands fights on her side
   finale:
-    damagePercent: 150          # 10 to 400, multiplies the damage of everything she does herself, up to 90 % of a player's health per hit
     rainEverySeconds: 35        # 12 to 300, 20 feathers fall where somebody has just stood
     beamEverySeconds: 40        # 12 to 300, a ray from her eyes turns once around her
     nightEverySeconds: 45       # 15 to 300, only if the trial of the library was lost
     nightSeconds: 15            # 2 to 60
     verdictEverySeconds: 30     # 10 to 300, only if the trial of the court was lost
+  damagePercent:
+    sweep: 85          # Sweep, visible for 1.7 seconds
+    peck: 65           # Peck, visible for 0.9 seconds
+    peck2: 65          # Second peck, visible for 0.7 seconds
+    pounce: 95         # Pounce, visible for 1.4 seconds
+    lookback: 65       # Look back, visible for 0.8 seconds
+    whirl: 85          # Whirl, visible for 1.2 seconds
+    landing: 45        # Landing, visible for 0.8 seconds
+    fan: 65            # Fan of feathers, visible for 1.4 seconds
+    rain: 50           # Feather of the rain, visible for 1.3 seconds
+    beam: 75           # Beam from her eyes, visible for 1 seconds
+    dive: 110          # Dive, visible for 1.6 seconds
+    ring: 80           # Rings of the verdict, visible for 1.3 seconds
 ```
+
+Her figures have `boss.damagePercent` in their own files, with `fist`, `charge`,
+`backhand` and `burst` for the Bailiff, `fan`, `spin` and `burst` for the Figurine,
+`bash`, `thrust`, `slash`, `rush` and `guard` for the Murmillo and `thrust`, `net`,
+`sweep`, `hurl` and `whirl` for the Retiarius.
 
 She needs the mobs `Strix_Bailiff`, `Strix_Figurine`, `Strix_Murmillo` and
 `Strix_Retiarius` with their models and the effect `Stun`. Without a figure its
@@ -1006,8 +1089,8 @@ boss:
     reflectMostPercent: 25      # 1 to 100, most health of a player a thrown back projectile takes
   knights:
     count: 8                    # 1 to 12
-    healthPercent: 0.7          # 0.01 to 20, share of the health of Algatus
-    damagePercent: 100          # 0 to 1000, at 100 a blow takes 6 % of the health of a player
+    healthPercent: 1.2          # 0.01 to 20, share of the health of Algatus
+    damagePercent: 16           # 0 to 500, share of the health of a player that a blow takes
     sizePercent: 100            # 25 to 300, compared to its own file
   chains:
     seconds: 10                 # 1 to 60
@@ -1016,6 +1099,20 @@ boss:
     seconds: 12                 # 1 to 60
     sharePercent: 100           # 0 to 100, damage to Skarul that the bound player takes
     mostPerSecondPercent: 15    # 1 to 100, share of their health
+  # Zamuel
+  damagePercent:
+    slash: 70          # Slash, visible for 0.9 seconds
+    quake: 50          # Quake, visible for 1.5 seconds
+    charge: 50         # Charge, visible for 0.8 seconds
+  # Algatus
+  damagePercent:
+    bolt: 27           # Bolt, visible for 0.5 seconds
+    discharge: 5       # Discharge, twice a second, visible for 1 seconds
+    wave: 110          # End of the discharge, visible for 9.2 seconds
+    scream: 50         # Scream of Skarul, visible for 1.2 seconds
+    floor: 110         # Burning floor of Skarul, visible for 5 seconds
+    embers: 10         # Embers, twice a second
+    rain: 60           # Rain of Skarul, visible for 1.3 seconds
 ```
 
 Algatus needs the mob `Crypt_Knight` and the models `skarul` and
@@ -1025,6 +1122,27 @@ blocks, and six grave slabs one block high save from the burning floor of
 Skarul. `/aether debug boss <part>` starts one of their moves, and `skarul`
 changes Algatus at once.
 
+The Twice Born (`class: de.erethon.aether.creature.boss.TwinsBoss`) also reads these.
+The values here are the defaults:
+
+```yaml
+boss:
+  damagePercent:
+    slash: 75          # Oren: slash, visible for 1.6 seconds
+    backhand: 60       # Oren: backhand, visible for 0.65 seconds
+    slam: 120          # Oren: slam, visible for 1.85 seconds
+    thrust: 85         # Oren: thrust, visible for 1.25 seconds
+    wheel: 50          # Oren: wheel, visible for 1.35 seconds
+    flurry: 75         # Iva: last blow of the flurry, visible for 2.1 seconds
+    snip: 105          # Iva: snip, visible for 1.5 seconds
+    dash: 60           # Iva: dash, visible for 1.05 seconds
+    whirl: 40          # Iva: whirl, visible for 1 seconds
+    needles: 60        # Iva: needles, visible for 1.1 seconds
+    echo: 50           # Echo of a blow, visible for 1.7 seconds
+    web: 35            # Thread of her web, visible for 3.2 seconds
+    wave: 60           # Wave, visible for 1.3 seconds
+```
+
 The Waldschrat (`class: de.erethon.aether.creature.boss.LeshyBoss`) also reads
 these. The values here are the defaults:
 
@@ -1032,8 +1150,8 @@ these. The values here are the defaults:
 boss:
   totems:
     count: 3                    # they grow around him when the fight begins
-    healthPercent: 3            # share of his own health
-    regenPercentPerSecond: 0.25 # what every totem that is awake heals him
+    healthPercent: 2            # share of his own health
+    regenPercentPerSecond: 0.15 # what every totem that is awake heals him
     radius: 14                  # in blocks from where he rose
   snare:
     seconds: 1.5                # how long roots hold a player
@@ -1043,6 +1161,14 @@ boss:
     seconds: 14                 # between two moves to another tree
   wolves:
     count: 3                    # they come when no totem can be woken
+  damagePercent:
+    claw: 60           # Claw, visible for 0.9 seconds
+    slam: 90           # Slam, visible for 1.3 seconds
+    ambush: 60         # Ambush, visible for 0.7 seconds
+    frenzy: 70         # Last blow of his frenzy, visible for 2.8 seconds
+    roots: 20          # Roots, visible for 1.1 seconds
+    thorns: 65         # Thorns, visible for 1 seconds
+    rot: 6             # Rotten vines, twice a second
 ```
 
 A dodge frees from the roots and shakes off the crows. A totem without health

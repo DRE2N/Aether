@@ -3,6 +3,8 @@ package de.erethon.aether.creature.boss;
 import de.erethon.aether.Aether;
 import de.erethon.aether.combat.BlowWarnings;
 import de.erethon.aether.combat.HelperStats;
+import de.erethon.aether.combat.MobSettings;
+import de.erethon.aether.combat.MobSettingsRegistry;
 import de.erethon.aether.creature.AetherBaseMob;
 import de.erethon.aether.creature.NPCData;
 import de.erethon.aether.qxl.QxlInstanceScope;
@@ -201,9 +203,14 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         return next.isIn(getCurrentPhase()) && distance <= next.far() + CHAIN_SLACK ? next.animation() : null;
     }
 
-    /** What a blow really takes, for a boss that does not always strike equally hard. Both are shares of the health of a player. */
-    protected double strength(double share) {
-        return share;
+    /**
+     * What one of its attacks takes, as a share of the full health of a player before armor. That is in its file below
+     * {@link MobSettings#DAMAGE}, and nothing else changes it but the damage of a dungeon, which is usually 1.
+     *
+     * @param attack one of {@link MobSettings.Builder#attack}. Moves with strikes are called like their animation
+     */
+    protected final double damageOf(@NotNull String attack) {
+        return MobSettingsRegistry.of(getClass()).damage(data == null ? null : data.getCfg(), attack);
     }
 
     /** Everybody is gone and it is about to start again. */
@@ -434,7 +441,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         var health = player.getAttribute(Attribute.MAX_HEALTH);
         if (health == null) return false;
         double before = player.getHealth();
-        player.damage(health.getValue() * strength(share) * damageFactor, getBukkitLivingEntity(), type);
+        player.damage(health.getValue() * share * damageFactor, getBukkitLivingEntity(), type);
         return player.getHealth() < before;
     }
 
@@ -462,7 +469,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     /**
      * Places a creature that belongs to its fight. It has to be removed with the boss, and {@link #owns} has to know it.
      *
-     * @param stats its health is a share of that of the boss without the {@link #vitality}. Its damage only counts for a
+     * @param stats its health is a share of that of the boss. Its damage only counts for a
      *              {@link BossHelper}, others have to ask for it
      * @return null if there is no such creature, and then it fights without it
      */
@@ -760,9 +767,10 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     private void trample(BossMove current, int frame, List<Player> fighters) {
         Strike next = current.strikes().stream().filter(strike -> strike.tick() > frame).findFirst().orElse(null);
         if (next == null) return;
-        Strike body = Strike.line(frame, SHOULDER, next.size(), next.damage());
+        Strike body = Strike.line(frame, SHOULDER, next.size());
+        double damage = damageOf(current.animation()) * next.part();
         for (Player player : fighters) {
-            if (!trampled.contains(player.getUniqueId()) && reaches(body, player) && trampled.add(player.getUniqueId()) && hurt(player, next.damage(), next.push())) onHit(current, player);
+            if (!trampled.contains(player.getUniqueId()) && reaches(body, player) && trampled.add(player.getUniqueId()) && hurt(player, damage, next.push())) onHit(current, player);
         }
     }
 
@@ -780,8 +788,10 @@ public abstract class ActionBoss extends AbstractAetherBoss {
             Telegraph.circle(impact, strike.reach() * size()).by(getBukkitLivingEntity()).onlyFor(this::showsMarksTo).style(TelegraphStyle.QUAKE).strike(8).show();
         }
         onStrike(current, strike, impact);
+        if (strike.part() <= 0) return;
+        double damage = damageOf(current.animation()) * strike.part();
         for (Player player : fighters) {
-            if (!trampled.contains(player.getUniqueId()) && reaches(strike, player) && hurt(player, strike.damage(), strike.push())) onHit(current, player);
+            if (!trampled.contains(player.getUniqueId()) && reaches(strike, player) && hurt(player, damage, strike.push())) onHit(current, player);
         }
         trampled.clear();
     }
@@ -834,8 +844,8 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     }
 
     /**
-     * How many times its health it can take. The server allows no more than 9999 health, which is too little for a long fight
-     * against a full group. Damage numbers stay as they are.
+     * Divides what it loses, for a boss that is harder to hurt in a part of its fight. How long the whole fight takes belongs
+     * into its health.
      */
     protected double vitality() {
         return 1;

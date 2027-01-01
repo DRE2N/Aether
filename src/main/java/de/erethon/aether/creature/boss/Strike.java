@@ -8,35 +8,40 @@ package de.erethon.aether.creature.boss;
  * @param size   opening in degrees for a sweep to the front or behind, width in blocks for a line, radius of the safe middle
  *               for a ring, unused for a circle
  * @param ahead  how far in front of the boss the area begins, for circles their middle
- * @param damage share of the health of whoever it hits
+ * @param part   share of the damage of its move, see {@link ActionBoss#damageOf}. Only moves with blows of different strength need it
  * @param push   speed at which it throws them away
  */
-public record Strike(int tick, Shape shape, double reach, double size, double ahead, double damage, double push) {
+public record Strike(int tick, Shape shape, double reach, double size, double ahead, double part, double push) {
 
     public enum Shape { SWEEP, BEHIND, LINE, CIRCLE, RING }
 
     private static final double PLAYER_RADIUS = 0.3;
 
-    public static Strike sweep(int tick, double reach, double degrees, double damage) {
-        return new Strike(tick, Shape.SWEEP, reach, degrees, 0, damage, 0.5);
+    public static Strike sweep(int tick, double reach, double degrees) {
+        return new Strike(tick, Shape.SWEEP, reach, degrees, 0, 1, 0.5);
     }
 
     /** A sweep whose middle lies behind its back. */
-    public static Strike behind(int tick, double reach, double degrees, double damage) {
-        return new Strike(tick, Shape.BEHIND, reach, degrees, 0, damage, 0.5);
+    public static Strike behind(int tick, double reach, double degrees) {
+        return new Strike(tick, Shape.BEHIND, reach, degrees, 0, 1, 0.5);
     }
 
-    public static Strike line(int tick, double reach, double width, double damage) {
-        return new Strike(tick, Shape.LINE, reach, width, 0, damage, 0.7);
+    public static Strike line(int tick, double reach, double width) {
+        return new Strike(tick, Shape.LINE, reach, width, 0, 1, 0.7);
     }
 
-    public static Strike circle(int tick, double radius, double ahead, double damage) {
-        return new Strike(tick, Shape.CIRCLE, radius, 0, ahead, damage, 0.6);
+    public static Strike circle(int tick, double radius, double ahead) {
+        return new Strike(tick, Shape.CIRCLE, radius, 0, ahead, 1, 0.6);
     }
 
     /** Around the boss, but whoever stands closer to it than the inner radius is safe. */
-    public static Strike ring(int tick, double inner, double outer, double damage) {
-        return new Strike(tick, Shape.RING, outer, inner, 0, damage, 0.4);
+    public static Strike ring(int tick, double inner, double outer) {
+        return new Strike(tick, Shape.RING, outer, inner, 0, 1, 0.4);
+    }
+
+    /** The same blow with only a part of the damage of its move. */
+    public Strike part(double part) {
+        return new Strike(tick, shape, reach, size, ahead, part, push);
     }
 
     /**

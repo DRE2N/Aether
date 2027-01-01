@@ -60,9 +60,8 @@ public class BroodmotherBoss extends ActionBoss {
     private static final Key SPIKES = Key.key("entity.breeze.shoot");
     private static final Key WHIRR = Key.key("entity.breeze.whirl");
 
-    private static final double VITALITY = 2;
     private static final int RISE_TICKS = 84;
-    private static final double POSTURE = 0.12;
+    private static final double POSTURE = 0.06;
 
     /** The parts of the fight, by the number of thresholds she has passed. */
     private static final int FIELDS = 1;
@@ -77,7 +76,6 @@ public class BroodmotherBoss extends ActionBoss {
     private static final int WEB_PERIOD = 320;
     private static final int WEB_TICKS = 28;
     private static final double WEB_RADIUS = 2.4;
-    private static final double WEB_DAMAGE = 0.15;
     private static final int WEBS_AT_FIRST = 2;
     /** From the web until she stings whoever is caught. */
     private static final int WRAP_TICKS = 30;
@@ -97,7 +95,6 @@ public class BroodmotherBoss extends ActionBoss {
     /** Her middle hangs that high, so the wall has to be at least five blocks higher. */
     private static final double HANG = 11;
     private static final double SLAM_RADIUS = 7;
-    private static final double SLAM_DAMAGE = 0.8;
     /** Her feet must not end up in a wall. */
     private static final double SLAM_REACH = 14.5;
     /** The circle follows somebody, and then it stays where it is. */
@@ -114,10 +111,8 @@ public class BroodmotherBoss extends ActionBoss {
     private static final double PUDDLE_RADIUS = 2.2;
     private static final int ROCK_WARNING = 30;
     private static final int ROCK_GAP = 5;
-    private static final double ROCK_DAMAGE = 0.3;
     private static final int BURST_BROOD = 6;
 
-    private static final double WAVE_DAMAGE = 0.25;
     private static final int SPIKES_PER_WAVE = 22;
     /** Blocks per tick. */
     private static final double SPIKE_SPEED = 2.4;
@@ -174,7 +169,7 @@ public class BroodmotherBoss extends ActionBoss {
         super(data, world, overrideLevel, BROODING);
         settings = BroodSettings.of(data.getCfg());
         phaseThresholds = new double[]{0.75, 0.66, 0.5, 0.33, 0.25};
-        postureShare = POSTURE / VITALITY;
+        postureShare = POSTURE;
     }
 
     @Override
@@ -195,11 +190,6 @@ public class BroodmotherBoss extends ActionBoss {
     @Override
     protected EntityDimensions getDefaultDimensions(Pose pose) {
         return BODY;
-    }
-
-    @Override
-    protected double vitality() {
-        return VITALITY;
     }
 
     @Override
@@ -338,7 +328,7 @@ public class BroodmotherBoss extends ActionBoss {
             blasts.strike(getBukkitLivingEntity(), Blasts.Area.circle(place, WEB_RADIUS), TelegraphStyle.STEEL, WEB_TICKS, TelegraphVolume.NONE, hit -> {
                 place.getWorld().spawnParticle(Particle.BLOCK, place.clone().add(0, 0.3, 0), 40, 1.2, 0.2, 1.2, Material.COBWEB.createBlockData());
                 for (Player player : hit) {
-                    if (!hurt(player, WEB_DAMAGE, 0)) continue;
+                    if (!hurt(player, damageOf("web"), 0)) continue;
                     webs.cover(player);
                     caught.add(player);
                 }
@@ -663,7 +653,7 @@ public class BroodmotherBoss extends ActionBoss {
                 Location place = player.getLocation();
                 // Exactly as far as the circle, so that nobody is hit who stands outside of it.
                 boolean inside = Math.hypot(place.getX() - target.getX(), place.getZ() - target.getZ()) <= SLAM_RADIUS;
-                if (inside && Math.abs(place.getY() - target.getY()) <= 3) hurt(player, SLAM_DAMAGE, 1);
+                if (inside && Math.abs(place.getY() - target.getY()) <= 3) hurt(player, damageOf("slam"), 1);
             }
             for (Location egg : brood.crush(target, SLAM_RADIUS)) puddle(Blasts.Area.circle(egg, PUDDLE_RADIUS), PUDDLE_TICKS);
         }
@@ -708,7 +698,7 @@ public class BroodmotherBoss extends ActionBoss {
         for (Rock rock : rocks(home(), her, ThreadLocalRandom.current())) {
             ticks += ROCK_GAP;
             boulders.drop(rock, ticks);
-            blasts.strike(getBukkitLivingEntity(), Blasts.Area.circle(rock.place(), rock.size().impact()), TelegraphStyle.QUAKE, ticks, TelegraphVolume.NONE, hit -> hit.forEach(player -> hurt(player, ROCK_DAMAGE, 0.6)));
+            blasts.strike(getBukkitLivingEntity(), Blasts.Area.circle(rock.place(), rock.size().impact()), TelegraphStyle.QUAKE, ticks, TelegraphVolume.NONE, hit -> hit.forEach(player -> hurt(player, damageOf("rock"), 0.6)));
         }
     }
 
@@ -817,7 +807,7 @@ public class BroodmotherBoss extends ActionBoss {
                 int flight = (int) Math.round(Math.hypot(player.getX() - middle.getX(), player.getZ() - middle.getZ()) / SPIKE_SPEED);
                 later(flight, () -> {
                     if (!players.contains(player) || boulders.covers(origin, player)) return;
-                    if (hurt(player, WAVE_DAMAGE, 0.2, PDamageType.MAGIC)) poison(player, 1);
+                    if (hurt(player, damageOf("wave"), 0.2, PDamageType.MAGIC)) poison(player, 1);
                 });
             }
         }

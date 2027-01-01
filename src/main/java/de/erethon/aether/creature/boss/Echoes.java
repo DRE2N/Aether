@@ -47,7 +47,7 @@ public final class Echoes {
             if (player.getWorld() != from.getWorld()) return false;
             Vector way = player.getLocation().toVector().subtract(from.toVector());
             double aside = way.getX() * direction.getZ() - way.getZ() * direction.getX();
-            return Math.abs(way.getY()) <= REACH_UP && Strike.line(0, length, width, 0).hits(way.dot(direction), aside);
+            return Math.abs(way.getY()) <= REACH_UP && Strike.line(0, length, width).hits(way.dot(direction), aside);
         }
     }
 

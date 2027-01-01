@@ -37,7 +37,6 @@ final class StrixDive {
     static final int STAYS = 12;
     private static final int FLIGHT = 14;
     private static final double WIDTH = 6;
-    private static final double DAMAGE = 0.55;
     private static final double REACH = 19;
     private static final double HIGH = 9;
     private static final double LOW = 0.3;
@@ -165,7 +164,7 @@ final class StrixDive {
             Vector there = player.getLocation().toVector().subtract(start.toVector());
             double along = there.dot(way) / (2 * REACH), aside = Math.abs(there.getX() * way.getZ() - there.getZ() * way.getX());
             boolean passed = along > before - 0.02 && along <= part + 0.02;
-            if (passed && aside <= WIDTH / 2 + 0.3 && struck.add(player)) her.hurt(player, DAMAGE, 1);
+            if (passed && aside <= WIDTH / 2 + 0.3 && struck.add(player)) her.hurt(player, her.damageOf("dive"), 1);
         }
     }
 

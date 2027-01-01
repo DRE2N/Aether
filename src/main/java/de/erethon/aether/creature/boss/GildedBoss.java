@@ -61,7 +61,6 @@ public class GildedBoss extends ActionBoss {
     private static final Key SHATTER_SOUND = Key.key("block.glass.break");
     private static final Key AWAKE_SOUND = Key.key("block.beacon.activate");
 
-    private static final double VITALITY = 3.007;
     private static final int SECOND = 1;
     private static final int THIRD = 2;
     private static final double FIRST_ENDS = 0.7413;
@@ -78,17 +77,13 @@ public class GildedBoss extends ActionBoss {
     private static final double RING_INNER = 5;
     private static final double RING_OUTER = 11;
     private static final int RING_TICKS = 25;
-    private static final double RING_DAMAGE = 0.35;
     private static final int CRACK_TICKS = 20;
     private static final double CRACK_ANGLE = Math.PI / 6;
     private static final double CRACK_START = 4.5;
     private static final double CRACK_LENGTH = 20;
     private static final double CRACK_WIDTH = 2.5;
-    private static final double CRACK_DAMAGE = 0.4;
-    private static final double DASH_DAMAGE = 0.3;
     private static final double DASH_WIDTH = 2.2;
     private static final int TRAIL_TICKS = 60;
-    private static final double BURN_DAMAGE = 0.05;
 
     private static final int SPELL_TICKS = 200;
     private static final int CAST_FRAME = 16;
@@ -97,63 +92,51 @@ public class GildedBoss extends ActionBoss {
     private static final int RITE_WALK = 80;
     private static final int JUDGEMENT_TICKS = 80;
     private static final int JUDGEMENT_SCENE = 100;
-    private static final double JUDGEMENT_DAMAGE = 0.95;
     private static final int CONSECRATION_TICKS = 160;
     private static final int CONSECRATION_SCENE = 180;
     /** The share of his health that stops it, which takes a group about half of the time. */
-    private static final double CONSECRATION_SHARE = 0.0212 / VITALITY;
+    private static final double CONSECRATION_SHARE = 0.012;
     /** It draws the players towards him, so it is only marked around him. */
     private static final double CONSECRATION_RADIUS = 7;
-    private static final double CONSECRATION_DAMAGE = 0.6;
     private static final int CONSECRATION_SPEARS = 50;
     private static final int TIDE_TICKS = 40;
     private static final int TIDE_GAP = 24;
     private static final int TIDE_SCENE = 200;
-    private static final double TIDE_DAMAGE = 0.35;
     private static final int SPEARS = 3;
     private static final int SPEAR_TICKS = 24;
     /** Ticks of the small powers before the first volley. */
     private static final int SPEARS_AFTER = 5;
     private static final double SPEAR_RADIUS = 2.5;
-    private static final double SPEAR_DAMAGE = 0.3;
     private static final int SEAL_TICKS = 100;
     private static final double SEAL_RADIUS = 6;
-    private static final double SEAL_DAMAGE = 0.35;
-    private static final double SEAL_OWN_DAMAGE = 0.15;
     private static final double SEAL_BURN_RADIUS = 4.5;
     private static final int SEAL_BURN_TICKS = 400;
     private static final double BURDEN_RADIUS = 3.5;
     /** At least that many, even if fewer players fight. */
     private static final int BURDENS = 5;
     /** More than anybody has, because a skull has to mean death. */
-    private static final double BURDEN_DAMAGE = 2;
+    private static final double BURDEN_DAMAGE = 4;
 
     private static final double CRYSTAL_RADIUS = 17;
     /** The places lie beside the first rays of the cross. */
     private static final double CRYSTAL_ANGLE = Math.toRadians(7.5);
     private static final double SHARD_RADIUS = 5;
     private static final int SHARD_TICKS = 30;
-    private static final double SHARD_DAMAGE = 0.25;
-    /** What it takes to break him, as a share of his health without the vitality. */
-    private static final double POSTURE = 0.27;
+    /** What it takes to break him, as a share of his health. */
+    private static final double POSTURE = 0.15;
     private static final double SHOCK_RADIUS = 8;
     private static final int SHOCK_TICKS = 30;
-    private static final double SHOCK_DAMAGE = 0.2;
     private static final double CROSS_WIDTH = 4;
     private static final int CROSS_TICKS = 40;
     private static final double CROSS_STEP = Math.PI / 8;
-    private static final double CROSS_DAMAGE = 0.45;
     private static final int SCALES_TICKS = 60;
-    private static final double SCALES_DAMAGE = 0.45;
     private static final int SUNSET_TICKS = 60;
     /** Ticks that both hammers of a round take, so that both hands are back when the sun sets. */
     private static final int HAMMER_ROOM = 90;
-    private static final double SUNSET_DAMAGE = 0.8;
     private static final double FALL_RADIUS = 5;
     private static final int FALL_TICKS = 30;
     /** Ticks of the animation until he hits the ground. */
     private static final int FALLING = 17;
-    private static final double FALL_DAMAGE = 0.4;
 
     /** How long he fights on the ground before he rises again, and what is left of the damage he takes there. */
     private static final int GROUND_TICKS = 500;
@@ -163,8 +146,7 @@ public class GildedBoss extends ActionBoss {
     private static final int LIFT_TICKS = 30;
     private static final int GRIP_TICKS = 80;
     /** The share of his health that opens his hand, which takes a group about half of the time. */
-    private static final double GRIP_SHARE = 0.0074 / VITALITY;
-    private static final double GRIP_DAMAGE = 0.6;
+    private static final double GRIP_SHARE = 0.005;
     private static final double GRIP_ROOM = 0.8;
     private static final NamespacedKey GRIP = new NamespacedKey("aether", "gilded_grip");
     /** How long he lies there after both threads have snapped, and when he hits the ground. */
@@ -249,7 +231,7 @@ public class GildedBoss extends ActionBoss {
         settings = GildedSettings.of(data.getCfg());
         hands = new GildedHands(this, BlowWarnings.of(data.getCfg()));
         phaseThresholds = new double[]{FIRST_ENDS, SECOND_ENDS};
-        postureShare = POSTURE / VITALITY;
+        postureShare = POSTURE;
     }
 
     @Override
@@ -261,7 +243,7 @@ public class GildedBoss extends ActionBoss {
     /** Each part of the fight has a bar of its own, although the parts are not equally long. */
     @Override
     protected double vitality() {
-        return grounded && !collapsed ? VITALITY / GROUND_DAMAGE : VITALITY;
+        return grounded && !collapsed ? 1 / GROUND_DAMAGE : 1;
     }
 
     @Override
@@ -366,7 +348,7 @@ public class GildedBoss extends ActionBoss {
             for (Player player : players) {
                 Location place = player.getLocation();
                 if (Math.hypot(place.getX() - here.getX(), place.getZ() - here.getZ()) > DASH_WIDTH || Math.abs(place.getY() - here.getY()) > 3) continue;
-                if (passed.add(player.getUniqueId())) hurt(player, DASH_DAMAGE, 0.8);
+                if (passed.add(player.getUniqueId())) hurt(player, damageOf("turn"), 0.8);
             }
         }
         if (frame != dash.to() + 2 || trail == null) return;
@@ -397,13 +379,13 @@ public class GildedBoss extends ActionBoss {
     }
 
     private void ring(Location middle) {
-        strike(Blasts.Area.ring(middle, RING_INNER, RING_OUTER), RING_TICKS, TelegraphVolume.FLAMES, RING_DAMAGE, GOLD_SOUND);
+        strike(Blasts.Area.ring(middle, RING_INNER, RING_OUTER), RING_TICKS, TelegraphVolume.FLAMES, damageOf("ring"), GOLD_SOUND);
     }
 
     private void cracks(Location middle) {
         for (int side = -1; side <= 1; side += 2) {
             Vector way = facing().rotateAroundY(side * CRACK_ANGLE);
-            strike(Blasts.Area.lane(middle.clone().add(way.clone().multiply(CRACK_START)), way, CRACK_LENGTH - CRACK_START, CRACK_WIDTH), CRACK_TICKS, TelegraphVolume.FLAMES, CRACK_DAMAGE, GOLD_SOUND);
+            strike(Blasts.Area.lane(middle.clone().add(way.clone().multiply(CRACK_START)), way, CRACK_LENGTH - CRACK_START, CRACK_WIDTH), CRACK_TICKS, TelegraphVolume.FLAMES, damageOf("crack"), GOLD_SOUND);
         }
     }
 
@@ -420,7 +402,7 @@ public class GildedBoss extends ActionBoss {
     }
 
     private void burn(Blasts.Area area, int ticks) {
-        blasts.burn(getBukkitLivingEntity(), area, ticks, hit -> hit.forEach(player -> hurt(player, BURN_DAMAGE, 0, PDamageType.MAGIC)));
+        blasts.burn(getBukkitLivingEntity(), area, ticks, hit -> hit.forEach(player -> hurt(player, damageOf("trail"), 0, PDamageType.MAGIC)));
     }
 
     // -- Spells
@@ -452,7 +434,7 @@ public class GildedBoss extends ActionBoss {
     private void spears(int volleys) {
         for (int i = 0; i < volleys; i++) {
             later(i * SPEAR_TICKS, () -> {
-                for (Player player : players) strike(Blasts.Area.circle(player.getLocation(), SPEAR_RADIUS), SPEAR_TICKS, TelegraphVolume.SPEARS, SPEAR_DAMAGE, SPEAR_SOUND);
+                for (Player player : players) strike(Blasts.Area.circle(player.getLocation(), SPEAR_RADIUS), SPEAR_TICKS, TelegraphVolume.SPEARS, damageOf("spear"), SPEAR_SOUND);
             });
         }
     }
@@ -465,7 +447,7 @@ public class GildedBoss extends ActionBoss {
             carrier.playSound(net.kyori.adventure.sound.Sound.sound(TOLL, net.kyori.adventure.sound.Sound.Source.HOSTILE, 1, 1.4f));
             blasts.carry(getBukkitLivingEntity(), carrier, SEAL_RADIUS, SEAL_TICKS, TelegraphVolume.PILLAR, (place, hit) -> {
                 sound(GOLD_SOUND, 2, 0.5f);
-                hit.forEach(player -> hurt(player, player == carrier ? SEAL_OWN_DAMAGE : SEAL_DAMAGE, 0.3, PDamageType.MAGIC));
+                hit.forEach(player -> hurt(player, player == carrier ? damageOf("sealOwn") : damageOf("seal"), 0.3, PDamageType.MAGIC));
                 burn(Blasts.Area.circle(place, SEAL_BURN_RADIUS), SEAL_BURN_TICKS);
             });
         }
@@ -520,7 +502,7 @@ public class GildedBoss extends ActionBoss {
         if (done != Rite.CONSECRATION) return;
         cannotBeStopped();
         sound(SPEAR_SOUND, 4, 0.6f);
-        fighters.forEach(player -> hurt(player, CONSECRATION_DAMAGE, 0.6, PDamageType.MAGIC));
+        fighters.forEach(player -> hurt(player, damageOf("consecration"), 0.6, PDamageType.MAGIC));
     }
 
     private void beginJudgement() {
@@ -558,7 +540,7 @@ public class GildedBoss extends ActionBoss {
     private void tide(List<Integer> rings) {
         for (int i = 0; i < rings.size(); i++) {
             Blasts.Area area = tideRing(home(), rings.get(i));
-            later(i * TIDE_GAP, () -> strike(area, TIDE_TICKS, TelegraphVolume.WAVE, TIDE_DAMAGE, GOLD_SOUND));
+            later(i * TIDE_GAP, () -> strike(area, TIDE_TICKS, TelegraphVolume.WAVE, damageOf("tide"), GOLD_SOUND));
         }
     }
 
@@ -566,7 +548,12 @@ public class GildedBoss extends ActionBoss {
         List<Player> hidden = pillars.hide(fighters);
         sound(SPEAR_SOUND, 4, 0.6f);
         effects.hide(JUDGEMENT);
-        for (Player player : fighters) if (!hidden.contains(player)) hurt(player, JUDGEMENT_DAMAGE, 0.6, PDamageType.MAGIC);
+        for (Player player : fighters) {
+            // Armor does not help, and neither does a roll. That only stops damage that comes from somebody.
+            if (hidden.contains(player) || hurt(player, damageOf("judgement"), 0.6, PDamageType.PURE)) continue;
+            AttributeInstance health = player.getAttribute(Attribute.MAX_HEALTH);
+            if (health != null) player.damage(health.getValue() * damageOf("judgement"));
+        }
     }
 
     // -- The hovering sun
@@ -592,7 +579,7 @@ public class GildedBoss extends ActionBoss {
             crystals.remove(entry.getKey());
             sound(SHATTER_SOUND, 3, 0.6f);
             // Its last light drives away whoever has just destroyed it.
-            if (!crystals.isEmpty()) strike(Blasts.Area.circle(crystal.getBukkitEntity().getLocation(), SHARD_RADIUS), SHARD_TICKS, TelegraphVolume.WAVE, SHARD_DAMAGE, GOLD_SOUND);
+            if (!crystals.isEmpty()) strike(Blasts.Area.circle(crystal.getBukkitEntity().getLocation(), SHARD_RADIUS), SHARD_TICKS, TelegraphVolume.WAVE, damageOf("shard"), GOLD_SOUND);
         }
         if (crystals.isEmpty()) {
             fall();
@@ -696,8 +683,8 @@ public class GildedBoss extends ActionBoss {
     /** One half of the hall and then the other. The line between them lies elsewhere every time. */
     private void weigh() {
         Vector line = new Vector(1, 0, 0).rotateAroundY(ThreadLocalRandom.current().nextDouble(2 * Math.PI));
-        strike(half(home(), line), SCALES_TICKS, TelegraphVolume.FLAMES, SCALES_DAMAGE, GOLD_SOUND);
-        later(SCALES_TICKS, () -> strike(half(home(), line.clone().multiply(-1)), SCALES_TICKS, TelegraphVolume.FLAMES, SCALES_DAMAGE, GOLD_SOUND));
+        strike(half(home(), line), SCALES_TICKS, TelegraphVolume.FLAMES, damageOf("scales"), GOLD_SOUND);
+        later(SCALES_TICKS, () -> strike(half(home(), line.clone().multiply(-1)), SCALES_TICKS, TelegraphVolume.FLAMES, damageOf("scales"), GOLD_SOUND));
     }
 
     /** Four rays out of the middle, a little further around every time. */
@@ -705,7 +692,7 @@ public class GildedBoss extends ActionBoss {
         double angle = crossed++ * CROSS_STEP;
         for (int i = 0; i < 2; i++) {
             Vector way = new Vector(1, 0, 0).rotateAroundY(-angle - i * Math.PI / 2);
-            strike(Blasts.Area.across(home(), way, 2 * HALL, CROSS_WIDTH), CROSS_TICKS, TelegraphVolume.BEAM, CROSS_DAMAGE, GOLD_SOUND);
+            strike(Blasts.Area.across(home(), way, 2 * HALL, CROSS_WIDTH), CROSS_TICKS, TelegraphVolume.BEAM, damageOf("cross"), GOLD_SOUND);
         }
     }
 
@@ -716,7 +703,7 @@ public class GildedBoss extends ActionBoss {
         acts = 0;
         sinceHammer = HAMMER_PERIOD;
         standBy();
-        strike(Blasts.Area.circle(home(), SHOCK_RADIUS), SHOCK_TICKS, TelegraphVolume.WAVE, SHOCK_DAMAGE, FALL_SOUND);
+        strike(Blasts.Area.circle(home(), SHOCK_RADIUS), SHOCK_TICKS, TelegraphVolume.WAVE, damageOf("shock"), FALL_SOUND);
         later(SHOCK_TICKS, this::placeCrystals);
     }
 
@@ -737,7 +724,7 @@ public class GildedBoss extends ActionBoss {
         effects.hide(JUDGEMENT);
         sound(SPEAR_SOUND, 4, 0.6f);
         stopMagic();
-        fighters.forEach(player -> hurt(player, SUNSET_DAMAGE, 0, PDamageType.MAGIC));
+        fighters.forEach(player -> hurt(player, damageOf("sunset"), 0, PDamageType.MAGIC));
         beat = 0;
         step = 0;
     }
@@ -745,7 +732,7 @@ public class GildedBoss extends ActionBoss {
     private void fall() {
         stopMagic();
         beat = -1;
-        strike(Blasts.Area.circle(home(), FALL_RADIUS), FALL_TICKS, TelegraphVolume.WAVE, FALL_DAMAGE, FALL_SOUND);
+        strike(Blasts.Area.circle(home(), FALL_RADIUS), FALL_TICKS, TelegraphVolume.WAVE, damageOf("fall"), FALL_SOUND);
         sound(AWAKE_SOUND, 3, 0.5f);
         later(FALL_TICKS - FALLING, () -> {
             lying = SUN.staggerTicks();
@@ -842,12 +829,12 @@ public class GildedBoss extends ActionBoss {
 
     /** A stuck hand has been hurt. It is no part of the body that takes less on the ground. */
     void feel(DamageSource source, double damage) {
-        suffer(source, damage * vitality() / VITALITY);
+        suffer(source, damage * vitality());
     }
 
     /** The share of his health that this damage to a hand costs him. */
     double shareOf(double damage) {
-        return damage / VITALITY / getMaxHealth();
+        return damage / getMaxHealth();
     }
 
     /** Without both threads there is nothing left that holds him up. */
@@ -911,7 +898,7 @@ public class GildedBoss extends ActionBoss {
         Player crushed = held;
         letGo();
         thud(crushed.getLocation());
-        hurt(crushed, GRIP_DAMAGE, 0.9);
+        hurt(crushed, damageOf("grip"), 0.9);
     }
 
     @Override

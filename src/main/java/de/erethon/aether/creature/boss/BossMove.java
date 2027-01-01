@@ -129,7 +129,7 @@ public final class BossMove {
         return this;
     }
 
-    /** All of its blows count as charged, see {@link de.erethon.aether.combat.BlowWarnings}. Heavy ones always do. */
+    /** All of its blows count as charged, see {@link de.erethon.aether.combat.BlowWarnings}. */
     public BossMove charged() {
         this.charged = true;
         return this;

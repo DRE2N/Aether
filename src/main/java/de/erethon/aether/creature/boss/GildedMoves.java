@@ -18,24 +18,24 @@ final class GildedMoves {
 
     // Distances are for a model of the normal size. It is drawn 1.3 times as large, so 5.4 are 7 blocks.
     static final BossForm STATUE = BossForm.of("gilded_statue",
-                    BossMove.of("wide", 60, 0, 5.4, 28, Strike.sweep(34, 5.4, 170, 0.4)).often(3),
-                    BossMove.of("cleave", 84, 0, 6, 32, Strike.line(42, 6.9, 2.3, 0.65)),
-                    BossMove.of("backhand", 42, 0, 4.2, 0, Strike.behind(16, 4.2, 160, 0.3)).only(BEHIND),
-                    BossMove.of("stomp", 54, 0, 4.2, 0, Strike.circle(28, 4.2, 0, 0.4)).only(CROWD),
-                    BossMove.of("thrust", 56, 4.6, 10.8, 20, Strike.line(26, 6.2, 1.9, 0.45)).dash(21, 27, 0.75).tramples().against(PUNISH).often(3),
+                    BossMove.of("wide", 60, 0, 5.4, 28, Strike.sweep(34, 5.4, 170)).often(3),
+                    BossMove.of("cleave", 84, 0, 6, 32, Strike.line(42, 6.9, 2.3)).charged(),
+                    BossMove.of("backhand", 42, 0, 4.2, 0, Strike.behind(16, 4.2, 160)).only(BEHIND),
+                    BossMove.of("stomp", 54, 0, 4.2, 0, Strike.circle(28, 4.2, 0)).only(CROWD),
+                    BossMove.of("thrust", 56, 4.6, 10.8, 20, Strike.line(26, 6.2, 1.9)).dash(21, 27, 0.75).tramples().charged().against(PUNISH).often(3),
                     BossMove.of("turn", 48, 0, 0, 18).dash(18, 29, 0.8).homewards().only(CORNERED).often(4).rests(240),
-                    BossMove.of("four", 176, 0, 5.4, 28, Strike.sweep(34, 5.4, 170, 0.4), Strike.sweep(54, 5.4, 170, 0.4), Strike.circle(80, 5.4, 0, 0.4), Strike.line(126, 6.9, 2.3, 0.65))
+                    BossMove.of("four", 176, 0, 5.4, 28, Strike.sweep(34, 5.4, 170).part(0.6), Strike.sweep(54, 5.4, 170).part(0.6), Strike.circle(80, 5.4, 0).part(0.6), Strike.line(126, 6.9, 2.3))
                             .aims(37, 49).aims(84, 115).charged().often(1).rests(500))
             .walks(0.85, 2.7, 6).pauses(18).staggers(90).sounds("minecraft:item.mace.smash_air", "minecraft:entity.iron_golem.attack");
 
     static final BossForm RIFT = BossForm.of("gilded_rift",
-                    BossMove.of("wide", 52, 0, 5.4, 24, Strike.sweep(29, 5.4, 170, 0.4)).often(3),
-                    BossMove.of("cleave", 76, 0, 6, 30, Strike.line(40, 6.9, 2.3, 0.65)),
-                    BossMove.of("backhand", 38, 0, 4.2, 0, Strike.behind(16, 4.2, 160, 0.3)).only(BEHIND),
-                    BossMove.of("stomp", 50, 0, 4.2, 0, Strike.circle(28, 4.2, 0, 0.4)).only(CROWD),
-                    BossMove.of("thrust", 50, 4.6, 10.8, 18, Strike.line(24, 6.2, 1.9, 0.45)).dash(19, 25, 0.75).tramples().against(PUNISH).often(3),
+                    BossMove.of("wide", 52, 0, 5.4, 24, Strike.sweep(29, 5.4, 170)).often(3),
+                    BossMove.of("cleave", 76, 0, 6, 30, Strike.line(40, 6.9, 2.3)).charged(),
+                    BossMove.of("backhand", 38, 0, 4.2, 0, Strike.behind(16, 4.2, 160)).only(BEHIND),
+                    BossMove.of("stomp", 50, 0, 4.2, 0, Strike.circle(28, 4.2, 0)).only(CROWD),
+                    BossMove.of("thrust", 50, 4.6, 10.8, 18, Strike.line(24, 6.2, 1.9)).dash(19, 25, 0.75).tramples().charged().against(PUNISH).often(3),
                     BossMove.of("turn", 46, 0, 0, 18).dash(18, 29, 0.8).homewards().only(CORNERED).often(4).rests(140),
-                    BossMove.of("four", 160, 0, 5.4, 24, Strike.sweep(29, 5.4, 170, 0.4), Strike.sweep(46, 5.4, 170, 0.4), Strike.circle(70, 5.4, 0, 0.4), Strike.line(110, 6.9, 2.3, 0.65))
+                    BossMove.of("four", 160, 0, 5.4, 24, Strike.sweep(29, 5.4, 170).part(0.6), Strike.sweep(46, 5.4, 170).part(0.6), Strike.circle(70, 5.4, 0).part(0.6), Strike.line(110, 6.9, 2.3))
                             .aims(32, 42).aims(74, 100).charged().often(1).rests(500),
                     BossMove.of("cast", 40, 0, 0, 14).often(0))
             .walks(1, 2.7, 7).pauses(14).staggers(90).sounds("minecraft:item.mace.smash_air", "minecraft:entity.iron_golem.attack");
@@ -266,7 +266,7 @@ final class GildedMoves {
      */
     static boolean sweeps(double forward, double aside, double before, double part) {
         double away = Math.hypot(forward, aside), angle = Math.toDegrees(Math.atan2(aside, forward));
-        return away >= SWEEP_INNER && Strike.circle(0, SWEEP_OUTER, 0, 0).hits(forward, aside)
+        return away >= SWEEP_INNER && Strike.circle(0, SWEEP_OUTER, 0).hits(forward, aside)
                 && angle <= sweepAngle(before) + SWEEP_MARGIN && angle >= sweepAngle(part) - SWEEP_MARGIN;
     }
 

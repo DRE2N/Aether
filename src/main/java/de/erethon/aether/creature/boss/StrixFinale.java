@@ -41,15 +41,11 @@ final class StrixFinale extends StrixSection {
 
     private static final int LANDING_WARNING = 16;
     private static final double LANDING_RADIUS = 8;
-    private static final double LANDING_DAMAGE = 0.2;
     private static final double CRASH_RADIUS = 4;
-    private static final double FEATHER_DAMAGE = 0.3;
-    private static final double RAIN_DAMAGE = 0.233;
     private static final int FEATHER_RISE = 8;
     /** How high above the ground the feathers of the rain are gone, and come back. */
     private static final double RAIN_UP = 13;
     private static final int FEATHER_FLIGHT = 6;
-    private static final double RING_DAMAGE = 0.35;
     private static final int RING_AHEAD = 14;
     /** Whoever is that high above the ground, in blocks, has jumped over a ring. */
     private static final double JUMPED = 0.4;
@@ -187,7 +183,7 @@ final class StrixFinale extends StrixSection {
         if (age == LEAVE + 1) her.pose("glide", 4);
         if (age == TOUCHES - LAND_AT - 1) her.gesture("land", 4);
         if (age == TOUCHES - LANDING_WARNING) {
-            blows.strike(her.getBukkitLivingEntity(), Blasts.Area.circle(middle, LANDING_RADIUS), TelegraphStyle.STEEL, LANDING_WARNING, TelegraphVolume.NONE, hit -> hit.forEach(player -> her.hurt(player, LANDING_DAMAGE, 1)));
+            blows.strike(her.getBukkitLivingEntity(), Blasts.Area.circle(middle, LANDING_RADIUS), TelegraphStyle.STEEL, LANDING_WARNING, TelegraphVolume.NONE, hit -> hit.forEach(player -> her.hurt(player, her.damageOf("landing"), 1)));
         }
         if (age > LEAVE_OFF && age <= TOUCHES) her.fly(between(from, middle, (double) (age - LEAVE_OFF) / (TOUCHES - LEAVE_OFF), JUMP_ARCH));
         if (age == TOUCHES) {
@@ -384,7 +380,7 @@ final class StrixFinale extends StrixSection {
     private void featherLands(Location place, List<Player> hit) {
         play(place, FEATHER_LANDS, 1.2f, 0.7f);
         place.getWorld().spawnParticle(Particle.BLOCK, place.clone().add(0, 0.2, 0), 12, 0.4, 0.1, 0.4, Material.SAND.createBlockData());
-        hit.forEach(player -> her.nip(player, RAIN_DAMAGE));
+        hit.forEach(player -> her.nip(player, her.damageOf("rain")));
     }
 
     private void beam(int frame) {
@@ -452,7 +448,7 @@ final class StrixFinale extends StrixSection {
     private void ring(Set<Player> caught, int ring, int ticks) {
         Blasts.Area area = ring == 0 ? Blasts.Area.circle(goal, RING) : Blasts.Area.ring(goal, ring * RING, (ring + 1) * RING);
         blows.strike(her.getBukkitLivingEntity(), area, TelegraphStyle.STEEL, ticks, TelegraphVolume.NONE, hit -> {
-            for (Player player : hit) if (!isOver(player.getY() - goal.getY()) && caught.add(player)) her.hurt(player, RING_DAMAGE, 0.3);
+            for (Player player : hit) if (!isOver(player.getY() - goal.getY()) && caught.add(player)) her.hurt(player, her.damageOf("ring"), 0.3);
         });
     }
 
@@ -506,7 +502,7 @@ final class StrixFinale extends StrixSection {
             Set<Player> caught = new HashSet<>();
             for (Vector way : StrixMoves.fan(her.facing())) {
                 blows.strike(her.getBukkitLivingEntity(), Blasts.Area.lane(goal, way, FAN_LENGTH, FAN_WIDTH), TelegraphStyle.STEEL, FAN_AT - marked, TelegraphVolume.NONE, hit -> {
-                    for (Player player : hit) if (caught.add(player)) her.hurt(player, FEATHER_DAMAGE, 0.5);
+                    for (Player player : hit) if (caught.add(player)) her.hurt(player, her.damageOf("fan"), 0.5);
                 });
             }
         }

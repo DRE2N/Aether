@@ -70,9 +70,9 @@ final class Blasts {
         /** Both are seen from its place. Whoever stands in the safe middle of a ring is not hit. */
         boolean hits(double x, double z) {
             return switch (shape) {
-                case CIRCLE -> Strike.circle(0, reach, 0, 0).hits(x, z);
-                case RING -> Strike.circle(0, reach, 0, 0).hits(x, z) && Math.hypot(x, z) > size;
-                case LANE -> Strike.line(0, reach, size, 0).hits(x * way.getX() + z * way.getZ(), x * way.getZ() - z * way.getX());
+                case CIRCLE -> Strike.circle(0, reach, 0).hits(x, z);
+                case RING -> Strike.circle(0, reach, 0).hits(x, z) && Math.hypot(x, z) > size;
+                case LANE -> Strike.line(0, reach, size).hits(x * way.getX() + z * way.getZ(), x * way.getZ() - z * way.getX());
             };
         }
 

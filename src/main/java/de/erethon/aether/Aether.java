@@ -14,6 +14,7 @@ import de.erethon.aether.combat.MobAttributeCurve;
 import de.erethon.aether.combat.MobRanks;
 import de.erethon.aether.combat.MobSettingsRegistry;
 import de.erethon.aether.combat.StrixSettings;
+import de.erethon.aether.combat.TwinsSettings;
 import de.erethon.aether.creature.ActiveCreatureManager;
 import de.erethon.aether.creature.CreatureManager;
 import de.erethon.aether.creature.MineSkinFetcher;
@@ -23,7 +24,12 @@ import de.erethon.aether.creature.boss.AlgatusBoss;
 import de.erethon.aether.creature.boss.BroodmotherBoss;
 import de.erethon.aether.creature.boss.GildedBoss;
 import de.erethon.aether.creature.boss.LeshyBoss;
+import de.erethon.aether.creature.boss.StrixBailiff;
 import de.erethon.aether.creature.boss.StrixBoss;
+import de.erethon.aether.creature.boss.StrixFigurine;
+import de.erethon.aether.creature.boss.StrixMurmillo;
+import de.erethon.aether.creature.boss.StrixRetiarius;
+import de.erethon.aether.creature.boss.TwinsBoss;
 import de.erethon.aether.creature.boss.ZamuelBoss;
 import de.erethon.aether.creature.hellhound.Hellhound;
 import de.erethon.aether.listener.EntityListener;
@@ -251,6 +257,11 @@ public final class Aether extends EPlugin implements Listener {
         MobSettingsRegistry.register(AlgatusBoss.class, CryptSettings.ALGATUS);
         MobSettingsRegistry.register(StrixBoss.class, StrixSettings.SETTINGS);
         MobSettingsRegistry.register(LeshyBoss.class, LeshySettings.SETTINGS);
+        MobSettingsRegistry.register(TwinsBoss.class, TwinsSettings.SETTINGS);
+        MobSettingsRegistry.register(StrixBailiff.class, StrixSettings.BAILIFF_ATTACKS);
+        MobSettingsRegistry.register(StrixFigurine.class, StrixSettings.FIGURINE_ATTACKS);
+        MobSettingsRegistry.register(StrixMurmillo.class, StrixSettings.MURMILLO_ATTACKS);
+        MobSettingsRegistry.register(StrixRetiarius.class, StrixSettings.RETIARIUS_ATTACKS);
     }
 
     private void loadTranslations() {

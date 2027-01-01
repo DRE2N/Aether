@@ -21,7 +21,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
-import static de.erethon.aether.creature.boss.BossMove.Purpose.*;
+import static de.erethon.aether.creature.boss.TwinsMoves.*;
 
 /**
  * Iva and Oren, the Twice-Born. They share one thread of life, so only one of them is alive at a time, each in a world
@@ -31,24 +31,6 @@ import static de.erethon.aether.creature.boss.BossMove.Purpose.*;
  * after another, in the order in which they were made. Whoever is above when the thread runs out falls, and the other one comes for revenge.
  */
 public class TwinsBoss extends ActionBoss {
-
-    static final BossForm OREN = BossForm.of("twin_oren",
-                    BossMove.of("slash", 52, 0, 6.5, 27, Strike.sweep(32, 5.6, 200, 0.42)).then(40, "backhand").often(3),
-                    BossMove.of("backhand", 44, 0, 5, 9, Strike.sweep(13, 5.6, 210, 0.36)).then(26, "slam", "thrust").against(BEHIND),
-                    BossMove.of("slam", 68, 0, 6.5, 33, Strike.line(37, 6.6, 2.4, 0.7), Strike.circle(38, 2.8, 5, 0.35)),
-                    BossMove.of("thrust", 50, 4, 11, 23, Strike.line(25, 6.8, 1.8, 0.5)).dash(22, 27, 0.95).against(PUNISH).often(3),
-                    BossMove.of("wheel", 66, 0, 5, 20, Strike.circle(27, 5.4, 0, 0.3), Strike.circle(36, 5.4, 0, 0.3), Strike.circle(44, 5.4, 0, 0.3)).dash(26, 44, 0.12).against(CROWD))
-            .walks(0.9, 2.8, 7).pauses(34).staggers(90).sounds("aether:twins.oren.swing", "aether:twins.oren.hit").sight(Key.key("aether", "twins_waking"))
-            // The water always shows the world of the other one.
-            .reflects(0xBFD2E6);
-
-    static final BossForm IVA = BossForm.of("twin_iva",
-                    BossMove.of("flurry", 66, 0, 5.5, 38, Strike.sweep(12, 4.6, 170, 0.16), Strike.sweep(20, 4.8, 170, 0.16), Strike.line(42, 5.2, 2.6, 0.42)).dash(10, 21, 0.14).then(52, "dash").often(3),
-                    BossMove.of("snip", 58, 2, 7.5, 27, Strike.line(30, 5.8, 3, 0.62)).dash(27, 31, 0.5),
-                    BossMove.of("dash", 44, 4, 15, 17, Strike.line(21, 3.4, 3, 0.28), Strike.line(23, 3.4, 3, 0.28)).dash(18, 25, 1.35).then(30, "flurry", "whirl").against(PUNISH).often(3),
-                    BossMove.of("whirl", 64, 0, 4.5, 16, Strike.circle(20, 4.7, 0, 0.16), Strike.circle(30, 4.7, 0, 0.16), Strike.circle(42, 4.7, 0, 0.16)).dash(20, 44, 0.2).against(CROWD),
-                    BossMove.of("needles", 50, 6, 18, 21, Strike.sweep(22, 15, 38, 0.3)))
-            .walks(1.3, 2.5, 11).pauses(16).staggers(80).sounds("aether:twins.iva.swing", "aether:twins.iva.hit").sight(Key.key("aether", "twins_hollow")).reflects(0xE0301F);
 
     private static final Key TO_WAKING = Key.key("aether", "twins_to_waking");
     private static final Key TO_HOLLOW = Key.key("aether", "twins_to_hollow");
@@ -85,7 +67,6 @@ public class TwinsBoss extends ActionBoss {
     /** Ticks after the flip, when everybody can see again. */
     private static final int FIRST_BLOW = 34;
     private static final int BLOW_GAP = 14;
-    private static final double BLOW_DAMAGE = 0.22;
     private static final int BREATHER = 12;
     private static final int THREAD_CUT_TICKS = 50;
     private static final BossMove FROM_IVA = IVA.move("snip");
@@ -101,12 +82,10 @@ public class TwinsBoss extends ActionBoss {
     private static final int WEAVE_GAP = 9;
     private static final int WEB_GAP = 7;
     private static final int WEB_FIRST = 64;
-    private static final double WEB_DAMAGE = 0.18;
     /** Waves as wide as the gaps between them. The next ones come where the gaps were. */
     private static final double WAVE_WIDTH = 5;
     private static final int WAVES = 4;
     private static final int WAVE_GAP = 26;
-    private static final double WAVE_DAMAGE = 0.3;
     private static final int FRAYED = 4;
 
     private static final int FALSE_VICTORY = 1;
@@ -198,7 +177,7 @@ public class TwinsBoss extends ActionBoss {
     protected void onFight(@NotNull List<Player> fighters) {
         if (tearing >= 0 && ++tearing == SWAP_TICKS) swapTwins();
         if (tearing >= TEAR_TICKS) tearing = -1;
-        echoes.tick(fighters, player -> hurt(player, getCurrentPhase() != LAST_ONE ? BLOW_DAMAGE : form() == IVA ? WEB_DAMAGE : WAVE_DAMAGE, 0.4), this::landed);
+        echoes.tick(fighters, player -> hurt(player, damageOf(getCurrentPhase() != LAST_ONE ? "echo" : form() == IVA ? "web" : "wave"), 0.4), this::landed);
         if (getCurrentPhase() == ONE_THREAD) tickThread(fighters);
         if (getCurrentPhase() == LAST_ONE) tickAlone(fighters);
         if (flipAt != 0 && level().getGameTime() >= flipAt) flip();

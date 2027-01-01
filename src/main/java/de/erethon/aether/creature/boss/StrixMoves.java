@@ -86,16 +86,16 @@ final class StrixMoves {
      * follows is up to StrixFinale.
      */
     static final BossForm OWL = BossForm.of("strix",
-                    BossMove.of("sweep", 64, 0, 5.2, 22, Strike.sweep(34, 5.7, 170, 0.4)).often(3).then(50, "peck", "lookback", "pounce", "fan"),
-                    BossMove.of("peck", 44, 0, 3.6, 10, Strike.line(18, 3.2, 1.8, 0.3)).often(3).then(26, "peck2"),
-                    BossMove.of("peck2", 44, 0, 3.6, 5, Strike.line(14, 3.2, 1.8, 0.3)).often(0).then(26, "lookback", "sweep", "pounce", "fan"),
-                    BossMove.of("pounce", 76, 5.2, 12.2, POUNCE_FOLLOWS, Strike.circle(POUNCE_AT, POUNCE_RADIUS, 0, 0.45)).unmarked().often(3).rests(105)
+                    BossMove.of("sweep", 64, 0, 5.2, 22, Strike.sweep(34, 5.7, 170)).often(3).then(50, "peck", "lookback", "pounce", "fan"),
+                    BossMove.of("peck", 44, 0, 3.6, 10, Strike.line(18, 3.2, 1.8)).often(3).then(26, "peck2"),
+                    BossMove.of("peck2", 44, 0, 3.6, 5, Strike.line(14, 3.2, 1.8)).often(0).then(26, "lookback", "sweep", "pounce", "fan"),
+                    BossMove.of("pounce", 76, 5.2, 12.2, POUNCE_FOLLOWS, Strike.circle(POUNCE_AT, POUNCE_RADIUS, 0)).unmarked().often(3).rests(105)
                             // As soon as her claws are free again.
                             .then(POUNCE_FREE, "pounce"),
                     // Who is hit by a feather is up to StrixFinale.
                     BossMove.of("fan", 60, 5, 16, FAN_AIMS).often(2).rests(84).then(46, "sweep", "peck", "pounce"),
-                    BossMove.of("lookback", 44, 0, 5, 0, Strike.behind(16, 5.1, 120, 0.3)).only(BossMove.Purpose.BEHIND).often(2).rests(63).then(32, "sweep", "peck", "pounce", "fan"),
-                    BossMove.of("whirl", 70, 0, 6, 0, Strike.circle(WHIRL_AT, WHIRL_INNER, 0, 0.367), Strike.ring(WHIRL_RING_AT, WHIRL_INNER, WHIRL_OUTER, 0.367)).often(0).rests(170),
+                    BossMove.of("lookback", 44, 0, 5, 0, Strike.behind(16, 5.1, 120)).only(BossMove.Purpose.BEHIND).often(2).rests(63).then(32, "sweep", "peck", "pounce", "fan"),
+                    BossMove.of("whirl", 70, 0, 6, 0, Strike.circle(WHIRL_AT, WHIRL_INNER, 0), Strike.ring(WHIRL_RING_AT, WHIRL_INNER, WHIRL_OUTER)).often(0).rests(170),
                     BossMove.of("rain", 56, 0, 0, 0).often(0),
                     BossMove.of("beam", 100, 0, 0, BEAM_AIMS).often(0),
                     BossMove.of("gaze", GAZE, 0, 0, 0).often(0),

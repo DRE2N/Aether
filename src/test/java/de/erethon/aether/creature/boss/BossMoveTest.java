@@ -11,10 +11,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class BossMoveTest {
 
-    private final BossMove slash = BossMove.of("slash", 52, 0, 6, 27, Strike.sweep(32, 5, 200, 0.4));
-    private final BossMove thrust = BossMove.of("thrust", 50, 0, 11, 23, Strike.line(25, 7, 2, 0.5)).against(BossMove.Purpose.PUNISH);
-    private final BossMove wheel = BossMove.of("wheel", 66, 0, 5, 20, Strike.circle(27, 5, 0, 0.3)).against(BossMove.Purpose.CROWD);
-    private final BossMove backhand = BossMove.of("backhand", 44, 0, 5, 9, Strike.sweep(13, 5, 210, 0.3)).against(BossMove.Purpose.BEHIND);
+    private final BossMove slash = BossMove.of("slash", 52, 0, 6, 27, Strike.sweep(32, 5, 200));
+    private final BossMove thrust = BossMove.of("thrust", 50, 0, 11, 23, Strike.line(25, 7, 2)).against(BossMove.Purpose.PUNISH);
+    private final BossMove wheel = BossMove.of("wheel", 66, 0, 5, 20, Strike.circle(27, 5, 0)).against(BossMove.Purpose.CROWD);
+    private final BossMove backhand = BossMove.of("backhand", 44, 0, 5, 9, Strike.sweep(13, 5, 210)).against(BossMove.Purpose.BEHIND);
 
     private Map<String, Integer> count(MoveChooser.Situation situation) {
         MoveChooser chooser = new MoveChooser(new Random(3));
@@ -39,11 +39,11 @@ class BossMoveTest {
 
     @Test
     void aRingSparesWhoeverStandsInside() {
-        Strike ring = Strike.ring(30, 2, 6, 0.5);
+        Strike ring = Strike.ring(30, 2, 6);
         assertFalse(ring.hits(1, 1));
         assertTrue(ring.hits(0, -4));
         assertFalse(ring.hits(5, 5));
-        BossMove spin = BossMove.of("spin", 70, 0, 6, 0, Strike.circle(24, 5, 0, 0.3), Strike.ring(44, 5, 10, 0.3));
+        BossMove spin = BossMove.of("spin", 70, 0, 6, 0, Strike.circle(24, 5, 0), Strike.ring(44, 5, 10));
         // Its mark comes when the first blow has landed, so that nobody reads both at once.
         assertEquals(24, BlowMarks.appears(spin, spin.strikes().getLast()));
     }
@@ -82,7 +82,7 @@ class BossMoveTest {
 
     @Test
     void sweepsLeaveTheBackFree() {
-        Strike sweep = Strike.sweep(0, 5, 200, 1);
+        Strike sweep = Strike.sweep(0, 5, 200);
         assertTrue(sweep.hits(4, 0));
         assertTrue(sweep.hits(0, 4));
         assertTrue(sweep.hits(0, -4));
@@ -92,11 +92,11 @@ class BossMoveTest {
 
     @Test
     void linesAndCircles() {
-        Strike line = Strike.line(0, 6, 2, 1);
+        Strike line = Strike.line(0, 6, 2);
         assertTrue(line.hits(6, 0.9));
         assertFalse(line.hits(4, 1.6));
         assertFalse(line.hits(-1, 0));
-        Strike circle = Strike.circle(0, 3, 5, 1);
+        Strike circle = Strike.circle(0, 3, 5);
         assertTrue(circle.hits(7, 1));
         assertFalse(circle.hits(0, 0));
     }

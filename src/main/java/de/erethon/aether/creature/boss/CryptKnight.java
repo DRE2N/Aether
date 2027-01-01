@@ -11,7 +11,7 @@ import org.bukkit.World;
 public class CryptKnight extends BossHelper {
 
     private static final int RISE_TICKS = 34;
-    private static final Blow SLASH = new Blow("slash", 26, 12, 24, 2, 2.2, 2.6, 0.06, Sound.ENTITY_PLAYER_ATTACK_STRONG, 0.7f);
+    private static final Blow SLASH = new Blow("slash", 26, 12, 24, 2, 2.2, 2.6, Sound.ENTITY_PLAYER_ATTACK_STRONG, 0.7f);
 
     protected CryptKnight(EntityType<? extends Mob> type, Level world) {
         super(type, world);

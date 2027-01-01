@@ -11,7 +11,7 @@ class LeshySettingsTest {
 
     @Test
     void whatIsMissingIsAsUsual() {
-        LeshySettings usual = new LeshySettings(3, new HelperStats(0.03, 1, 1), 0.25, 14, 1.5, 5, 14, 3, new HelperStats(0.01, 1, 1));
+        LeshySettings usual = new LeshySettings(3, new HelperStats(0.02, 0, 1), 0.15, 14, 1.5, 5, 14, 3, new HelperStats(0.01, 0, 1));
         assertEquals(usual, LeshySettings.of(null));
         assertEquals(usual, LeshySettings.of(new YamlConfiguration()));
         assertEquals(List.of(), LeshySettings.SETTINGS.validate(new YamlConfiguration()));
@@ -31,7 +31,7 @@ class LeshySettingsTest {
         mob.set("boss.wolves.count", 0);
         mob.set("boss.wolves.healthPercent", 2);
         assertEquals(List.of(), LeshySettings.SETTINGS.validate(mob));
-        assertEquals(new LeshySettings(4, new HelperStats(0.02, 1, 1.5), 0.4, 16, 2, 6.5, 10, 0, new HelperStats(0.02, 1, 1)), LeshySettings.of(mob));
+        assertEquals(new LeshySettings(4, new HelperStats(0.02, 0, 1.5), 0.4, 16, 2, 6.5, 10, 0, new HelperStats(0.02, 0, 1)), LeshySettings.of(mob));
     }
 
     @Test

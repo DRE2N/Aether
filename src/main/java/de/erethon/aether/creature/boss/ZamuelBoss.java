@@ -46,9 +46,8 @@ public class ZamuelBoss extends ActionBoss {
     private static final Key BRAKE = Key.key("item.shield.block");
     private static final Key RAISE = Key.key("block.beacon.activate");
 
-    private static final double VITALITY = 2;
     private static final int RISE_TICKS = 84;
-    private static final double POSTURE = 0.13;
+    private static final double POSTURE = 0.1;
 
     /** The parts of the fight, by the number of thresholds he has passed. */
     private static final int DOME = 1;
@@ -56,7 +55,6 @@ public class ZamuelBoss extends ActionBoss {
     private static final double FRENZY_PAUSE = 0.8;
 
     private static final int CHARGE_PERIOD = 120;
-    private static final double CHARGE_DAMAGE = 0.15;
     private static final int QUAKE_PERIOD = 280;
     private static final int SLOW_TICKS = 80;
     private static final int DOME_PERIOD = 600;
@@ -94,7 +92,7 @@ public class ZamuelBoss extends ActionBoss {
         settings = CryptSettings.of(data.getCfg());
         dome = new ReflectingDome(this, settings);
         phaseThresholds = new double[]{0.66, 0.33};
-        postureShare = POSTURE / VITALITY;
+        postureShare = POSTURE;
     }
 
     @Override
@@ -108,11 +106,6 @@ public class ZamuelBoss extends ActionBoss {
     @Override
     protected int riseTicks() {
         return RISE_TICKS;
-    }
-
-    @Override
-    protected double vitality() {
-        return VITALITY;
     }
 
     @Override
@@ -256,7 +249,7 @@ public class ZamuelBoss extends ActionBoss {
             Location place = player.getLocation();
             double x = (place.getX() - getX()) / size(), z = (place.getZ() - getZ()) / size();
             if (!rams(x * way.getX() + z * way.getZ(), x * way.getZ() - z * way.getX(), place.getY() - getY())) continue;
-            if (!nip(player, CHARGE_DAMAGE)) continue;
+            if (!nip(player, damageOf("charge"))) continue;
             player.setVelocity(way.clone().multiply(push).setY(PUSH_UP));
             if (form().hit() != null) player.getWorld().playSound(Sound.sound(form().hit(), Sound.Source.HOSTILE, 1.2f, 1), player);
             landed = true;

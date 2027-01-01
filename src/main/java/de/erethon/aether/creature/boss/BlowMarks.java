@@ -22,8 +22,6 @@ final class BlowMarks {
 
     /** Ticks before a blow at which its mark usually appears. */
     static final int AHEAD = 26;
-    /** Blows that take this share of the health of a player count as charged. */
-    private static final double HEAVY = 0.45;
 
     private final BlowWarnings which;
     private final Predicate<Player> viewers;
@@ -40,10 +38,10 @@ final class BlowMarks {
         this.ahead = ahead;
     }
 
-    static boolean isMarked(BlowWarnings which, BossMove move, Strike strike) {
+    static boolean isMarked(BlowWarnings which, BossMove move) {
         return switch (which) {
             case NONE -> false;
-            case CHARGED -> move.isCharged() || strike.damage() >= HEAVY;
+            case CHARGED -> move.isCharged();
             case ALL -> true;
         };
     }
@@ -75,7 +73,7 @@ final class BlowMarks {
             }
             Telegraph mark = marks.get(strike);
             if (mark == null) {
-                if (frame < appears(move, strike, ahead.getAsInt()) || !isMarked(which, move, strike)) continue;
+                if (frame < appears(move, strike, ahead.getAsInt()) || !isMarked(which, move)) continue;
                 marks.put(strike, mark(strike, way(move, strike, frame), feet, facing, size)
                         .by(boss).onlyFor(viewers).style(TelegraphStyle.STEEL).charge(strike.tick() - frame).show());
                 continue;
