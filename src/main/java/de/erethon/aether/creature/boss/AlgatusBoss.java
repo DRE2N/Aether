@@ -299,7 +299,7 @@ public class AlgatusBoss extends ActionBoss {
         if (frame == KNIGHTS_RISE) {
             for (Location grave : graves) {
                 if (knights.size() >= settings.knights()) break;
-                CryptKnight knight = helper("Crypt_Knight", CryptKnight.class, grave, settings.knightHealth());
+                CryptKnight knight = helper("Crypt_Knight", CryptKnight.class, grave, settings.knight());
                 if (knight != null) knights.add(knight);
             }
             graves.clear();

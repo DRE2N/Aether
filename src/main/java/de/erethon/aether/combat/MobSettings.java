@@ -75,8 +75,12 @@ public final class MobSettings {
         }
     }
 
-    /** Fields that Hermes shows together below a title. */
-    public record Group(@NotNull String title, @NotNull List<Field> fields) {
+    /**
+     * Fields that Hermes shows together below a title.
+     *
+     * @param mobs the creatures they are about, if the mob calls others. Hermes links to them
+     */
+    public record Group(@NotNull String title, @NotNull List<String> mobs, @NotNull List<Field> fields) {
     }
 
     private final List<Group> groups;
@@ -131,6 +135,20 @@ public final class MobSettings {
         return chosen == null ? field.usual() : chosen;
     }
 
+    /** What is set for a creature that it calls. The prefix is that of {@link Builder#helper}. */
+    public @NotNull HelperStats helper(@Nullable ConfigurationSection mob, @NotNull String prefix) {
+        String damage = helperPath(prefix, "damage");
+        return new HelperStats(share(mob, helperPath(prefix, "health")), fields.containsKey(damage) ? share(mob, damage) : 1, share(mob, helperPath(prefix, "size")));
+    }
+
+    private static String helperPath(String prefix, String stat) {
+        return prefix + (prefix.endsWith(".") ? stat : Character.toUpperCase(stat.charAt(0)) + stat.substring(1)) + "Percent";
+    }
+
+    public boolean has(@NotNull String path) {
+        return fields.containsKey(path);
+    }
+
     /** Everything that is set but makes no sense. */
     public @NotNull List<String> validate(@NotNull ConfigurationSection mob) {
         List<String> problems = new ArrayList<>();
@@ -154,9 +172,32 @@ public final class MobSettings {
         private Builder() {
         }
 
-        public @NotNull Builder group(@NotNull String title) {
-            groups.add(new Group(title, new ArrayList<>()));
+        /** @param mobs the ids of the creatures it is about, if the mob calls others */
+        public @NotNull Builder group(@NotNull String title, @NotNull String... mobs) {
+            groups.add(new Group(title, List.of(mobs), new ArrayList<>()));
             return this;
+        }
+
+        /**
+         * Health, damage and size of a creature that the mob calls. {@link MobSettings#helper} reads them.
+         *
+         * @param prefix of the paths: boss.brood.egg has boss.brood.eggHealthPercent, and boss.knights. has boss.knights.healthPercent
+         * @param name   such as "an egg"
+         * @param master such as "the Broodmother"
+         * @param health what it usually can take, in percent of the health of its master
+         * @param blow   what its blow usually takes, in percent of the health of a player. 0 if it never strikes
+         */
+        public @NotNull Builder helper(@NotNull String prefix, @NotNull String name, @NotNull String master, double health, double blow) {
+            number(helperPath(prefix, "health"), "Health of " + name + " (%)", health, 0.01, 20, 0.1, "Share of the health of " + master + ".");
+            if (blow > 0) {
+                number(helperPath(prefix, "damage"), "Damage of " + name + " (%)", 100, 0, 1000, 10, "At 100 %, a blow takes " + NumberField.text(blow) + " % of the health of a player.");
+            }
+            return size(helperPath(prefix, "size"), name);
+        }
+
+        /** The size of a creature that the mob calls. */
+        public @NotNull Builder size(@NotNull String path, @NotNull String name) {
+            return number(path, "Size of " + name + " (%)", 100, 25, 300, 10, "Compared to the size in its own file.");
         }
 
         public @NotNull Builder number(@NotNull String path, @NotNull String label, double usual, double min, double max, double step, @NotNull String description) {
@@ -189,7 +230,7 @@ public final class MobSettings {
         }
 
         public @NotNull MobSettings build() {
-            return new MobSettings(groups.stream().map(group -> new Group(group.title(), List.copyOf(group.fields()))).toList());
+            return new MobSettings(groups.stream().map(group -> new Group(group.title(), group.mobs(), List.copyOf(group.fields()))).toList());
         }
     }
 }

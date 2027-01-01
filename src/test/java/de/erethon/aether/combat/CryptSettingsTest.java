@@ -11,7 +11,7 @@ class CryptSettingsTest {
 
     @Test
     void whatIsMissingIsAsUsual() {
-        CryptSettings usual = new CryptSettings(160, 0.25, 8, 0.7 / 100, 200, 0.5, 240, 1, 0.15);
+        CryptSettings usual = new CryptSettings(160, 0.25, 8, new HelperStats(0.7 / 100, 1, 1), 200, 0.5, 240, 1, 0.15);
         assertEquals(usual, CryptSettings.of(null));
         assertEquals(usual, CryptSettings.of(new YamlConfiguration()));
         assertEquals(List.of(), CryptSettings.ZAMUEL.validate(new YamlConfiguration()));
@@ -23,12 +23,14 @@ class CryptSettingsTest {
         YamlConfiguration mob = new YamlConfiguration();
         mob.set("boss.dome.seconds", 6.5);
         mob.set("boss.knights.count", 5);
+        mob.set("boss.knights.damagePercent", 50);
         mob.set("boss.bond.mostPerSecondPercent", 20);
         assertEquals(List.of(), CryptSettings.ZAMUEL.validate(mob));
         assertEquals(List.of(), CryptSettings.ALGATUS.validate(mob));
         CryptSettings settings = CryptSettings.of(mob);
         assertEquals(130, settings.domeTicks());
         assertEquals(5, settings.knights());
+        assertEquals(new HelperStats(0.7 / 100, 0.5, 1), settings.knight());
         assertEquals(0.2, settings.bondMost());
     }
 

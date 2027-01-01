@@ -1,5 +1,6 @@
 package de.erethon.aether.creature.boss;
 
+import de.erethon.aether.combat.HelperStats;
 import de.erethon.aether.combat.StrixSettings;
 import de.erethon.aether.creature.AetherBaseMob;
 import de.erethon.aether.creature.NPCData;
@@ -203,7 +204,7 @@ public class StrixBoss extends ActionBoss {
      * {@link #dismiss}.
      */
     final <T extends AetherBaseMob> @Nullable T place(@NotNull String creature, @NotNull Class<T> type, @NotNull Location place, double health) {
-        T mob = helper(creature, type, place, health);
+        T mob = helper(creature, type, place, new HelperStats(health, 1, settings.guardians().size(creature)));
         if (mob == null) return null;
         mob.setYRot(place.getYaw());
         mob.yBodyRot = place.getYaw();

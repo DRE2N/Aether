@@ -11,7 +11,7 @@ class BroodSettingsTest {
 
     @Test
     void whatIsMissingIsAsUsual() {
-        BroodSettings usual = new BroodSettings(400, 140, 280, 0.01, 0.004, 3, 9, 120, 100, BroodSettings.Opacity.NORMAL);
+        BroodSettings usual = new BroodSettings(400, 140, 280, new HelperStats(0.01, 1, 1), new HelperStats(0.004, 1, 1), 3, 9, 120, 100, BroodSettings.Opacity.NORMAL);
         assertEquals(usual, BroodSettings.of(null));
         assertEquals(usual, BroodSettings.of(new YamlConfiguration()));
         assertEquals(List.of(), BroodSettings.SETTINGS.validate(new YamlConfiguration()));
@@ -23,12 +23,17 @@ class BroodSettingsTest {
         mob.set("boss.jump.everySeconds", 12);
         mob.set("boss.brood.ripenSeconds", 10.5);
         mob.set("boss.brood.hatchlings", 2);
+        mob.set("boss.brood.hatchlingHealthPercent", 2);
+        mob.set("boss.brood.hatchlingDamagePercent", 150);
+        mob.set("boss.brood.eggSizePercent", 200);
         mob.set("boss.web.opacity", "Dense");
         assertEquals(List.of(), BroodSettings.SETTINGS.validate(mob));
         BroodSettings settings = BroodSettings.of(mob);
         assertEquals(240, settings.jumpTicks());
         assertEquals(210, settings.ripenTicks());
         assertEquals(2, settings.hatchlings());
+        assertEquals(new HelperStats(0.02, 1.5, 1), settings.hatchling());
+        assertEquals(new HelperStats(0.01, 1, 2), settings.egg());
         assertEquals(BroodSettings.Opacity.DENSE, settings.opacity());
     }
 

@@ -2,6 +2,7 @@ package de.erethon.aether.creature.boss;
 
 import de.erethon.aether.Aether;
 import de.erethon.aether.combat.BlowWarnings;
+import de.erethon.aether.combat.HelperStats;
 import de.erethon.aether.creature.AetherBaseMob;
 import de.erethon.aether.creature.NPCData;
 import de.erethon.aether.qxl.QxlInstanceScope;
@@ -459,10 +460,11 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     /**
      * Places a creature that belongs to its fight. It has to be removed with the boss, and {@link #owns} has to know it.
      *
-     * @param health what it can take, as a share of the health of the boss without the {@link #vitality}
+     * @param stats its health is a share of that of the boss without the {@link #vitality}. Its damage only counts for a
+     *              {@link BossHelper}, others have to ask for it
      * @return null if there is no such creature, and then it fights without it
      */
-    protected final <T extends AetherBaseMob> @Nullable T helper(@NotNull String creature, @NotNull Class<T> type, @NotNull Location place, double health) {
+    protected final <T extends AetherBaseMob> @Nullable T helper(@NotNull String creature, @NotNull Class<T> type, @NotNull Location place, @NotNull HelperStats stats) {
         NPCData data = Aether.getInstance().getCreatureManager().getByID(creature);
         if (data == null) {
             Aether.log(getClass().getSimpleName() + " has no " + creature + ", so it fights without it.");
@@ -472,10 +474,12 @@ public abstract class ActionBoss extends AbstractAetherBoss {
             AetherBaseMob mob = QxlMobSpawner.create(data, place, mobLevel);
             if (!type.isInstance(mob)) throw new IllegalStateException(creature + " has to be a " + type.getSimpleName());
             mob.setEncounterMob(true);
+            mob.setSize(stats.size());
+            if (mob instanceof BossHelper helper) helper.strikesWith(stats.damage());
             mob.addToWorld();
             LivingEntity entity = mob.getBukkitLivingEntity();
             AttributeInstance most = entity.getAttribute(Attribute.MAX_HEALTH);
-            most.setBaseValue(getMaxHealth() * health);
+            most.setBaseValue(getMaxHealth() * stats.health());
             entity.setHealth(most.getValue());
             return type.cast(mob);
         } catch (ReflectiveOperationException | RuntimeException exception) {

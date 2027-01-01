@@ -2,8 +2,10 @@ package de.erethon.aether.combat;
 
 import de.erethon.aether.creature.AetherBaseMob;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.MemoryConfiguration;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -30,5 +32,23 @@ public final class MobSettingsRegistry {
     public static @NotNull List<String> validate(@NotNull ConfigurationSection mob) {
         MobSettings settings = SETTINGS.get(mob.getString("class", ""));
         return settings == null ? List.of() : settings.validate(mob);
+    }
+
+    /**
+     * What is wrong with settings that somebody else has for a mob, such as a dungeon, see {@link de.erethon.aether.creature.NPCData#with}.
+     *
+     * @param mob       the name of its class
+     * @param overrides values by their path in the file of the mob
+     */
+    public static @NotNull List<String> validateOverrides(@NotNull String mob, @NotNull Map<String, ?> overrides) {
+        MobSettings settings = SETTINGS.get(mob);
+        List<String> problems = new ArrayList<>();
+        ConfigurationSection values = new MemoryConfiguration();
+        overrides.forEach((path, value) -> {
+            if (settings == null || !settings.has(path)) problems.add("There is no setting " + path + ".");
+            else values.set(path, value);
+        });
+        if (settings != null) problems.addAll(settings.validate(values));
+        return problems;
     }
 }

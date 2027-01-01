@@ -6,6 +6,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -59,5 +60,27 @@ class MobSettingsTest {
         assertEquals(List.of(), MobSettingsRegistry.validate(mob));
         mob.set("class", AetherBaseMob.class.getName());
         assertEquals(List.of("howl.wolves must be a whole number."), MobSettingsRegistry.validate(mob));
+    }
+
+    @Test
+    void othersCanOnlyChangeTheFieldsOfItsClass() {
+        MobSettingsRegistry.register(AetherBaseMob.class, howls().build());
+        String name = AetherBaseMob.class.getName();
+        assertEquals(List.of(), MobSettingsRegistry.validateOverrides(name, Map.of("howl.wolves", 2, "howl.pitch", "high")));
+        assertEquals(List.of("howl.wolves must be between 0 and 8."), MobSettingsRegistry.validateOverrides(name, Map.of("howl.wolves", 9)));
+        assertEquals(List.of("There is no setting rank."), MobSettingsRegistry.validateOverrides(name, Map.of("rank", "boss")));
+        assertEquals(List.of("There is no setting howl.wolves."), MobSettingsRegistry.validateOverrides("some.Mob", Map.of("howl.wolves", 2)));
+    }
+
+    @Test
+    void creaturesThatItCallsHaveHealthDamageAndSize() {
+        MobSettings settings = MobSettings.builder().group("Pups", "Wolf_Pup").helper("howl.pup", "a pup", "the wolf", 2, 5).group("Dens", "Wolf_Den").helper("howl.dens.", "a den", "the wolf", 4, 0).build();
+        assertEquals(List.of("Wolf_Pup"), settings.groups().getFirst().mobs());
+        assertEquals(List.of("howl.pupHealthPercent", "howl.pupDamagePercent", "howl.pupSizePercent"), settings.groups().getFirst().fields().stream().map(MobSettings.Field::path).toList());
+        assertEquals(List.of("howl.dens.healthPercent", "howl.dens.sizePercent"), settings.groups().getLast().fields().stream().map(MobSettings.Field::path).toList());
+        assertEquals(new HelperStats(0.02, 1, 1), settings.helper(null, "howl.pup"));
+        YamlConfiguration mob = new YamlConfiguration();
+        mob.set("howl.dens.sizePercent", 150);
+        assertEquals(new HelperStats(0.04, 1, 1.5), settings.helper(mob, "howl.dens."));
     }
 }

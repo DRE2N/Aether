@@ -131,8 +131,6 @@ public class GildedBoss extends ActionBoss {
     private static final double CRYSTAL_RADIUS = 17;
     /** The places lie beside the first rays of the cross. */
     private static final double CRYSTAL_ANGLE = Math.toRadians(7.5);
-    /** What one crystal can take, as a share of his health without the vitality. */
-    private static final double CRYSTAL_HEALTH = 0.04;
     private static final double SHARD_RADIUS = 5;
     private static final int SHARD_TICKS = 30;
     private static final double SHARD_DAMAGE = 0.25;
@@ -726,7 +724,7 @@ public class GildedBoss extends ActionBoss {
         List<Power> powers = Round.of(round).powersFor(hostedGroup() > 0 ? hostedGroup() : players.size());
         for (int i = 0; i < powers.size(); i++) {
             double angle = CRYSTAL_ANGLE + crystalPlace(i, powers.size(), turn) * 2 * Math.PI / CRYSTAL_PLACES;
-            GildedCrystal crystal = helper(powers.get(i).creature(), GildedCrystal.class, home().add(Math.cos(angle) * CRYSTAL_RADIUS, 0, Math.sin(angle) * CRYSTAL_RADIUS), CRYSTAL_HEALTH);
+            GildedCrystal crystal = helper(powers.get(i).creature(), GildedCrystal.class, home().add(Math.cos(angle) * CRYSTAL_RADIUS, 0, Math.sin(angle) * CRYSTAL_RADIUS), settings.crystal());
             if (crystal != null) crystals.put(powers.get(i), crystal);
         }
         turn++;

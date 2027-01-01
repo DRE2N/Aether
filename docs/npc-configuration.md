@@ -841,13 +841,41 @@ mob works. The class reads them with `SETTINGS.ticks(mob, path)` and the like. H
 shows the registered fields on the Special page of every mob with that class and
 checks them before publishing. It needs no change for a new field.
 
-The Gilded (`class: de.erethon.aether.creature.boss.GildedBoss`) reads this.
-The value here is the default:
+A boss that calls other creatures gives them their health, damage and size with
+`helper`. The group names the mobs, so that Hermes can link to them:
+
+```java
+.group("Spiderlings", "Broodmother_Spiderling")
+.helper("boss.brood.hatchling", "a spiderling", "the Broodmother", 0.4, 5)
+```
+
+That adds `boss.brood.hatchlingHealthPercent`, `...DamagePercent` and `...SizePercent`.
+The boss places the creature with `helper(...)` of `ActionBoss`. What the file of the
+creature says about its health and damage does not count then.
+
+A dungeon can change all of these settings for its own fights. Below `settings`, the
+mob in its `creatures` has the same paths as in the file here:
+
+```yaml
+guardian:
+  - id: Broodmother
+    health: 3.43
+    damage: 1
+    settings:
+      boss:
+        brood: {hatchlingHealthPercent: 0.3, hatchlingSizePercent: 150}
+```
+
+The Gilded (`class: de.erethon.aether.creature.boss.GildedBoss`) reads these.
+The values here are the defaults:
 
 ```yaml
 boss:
   skulls:
     seconds: 4                  # 1 to 20, until the skulls on the ground kill
+  crystals:
+    healthPercent: 4            # 0.01 to 20, share of his own health
+    sizePercent: 100            # 25 to 300, compared to the files of the crystals
 ```
 
 The Broodmother (`class: de.erethon.aether.creature.boss.BroodmotherBoss`) also
@@ -861,7 +889,10 @@ boss:
     clutchSeconds: 7            # 2 to 300, a new egg every so often, two from half health on
     ripenSeconds: 14            # 3 to 120, until an egg hatches
     eggHealthPercent: 1         # 0.01 to 20, share of her own health
+    eggSizePercent: 100         # 25 to 300, compared to its own file
     hatchlingHealthPercent: 0.4 # the same for a spiderling
+    hatchlingDamagePercent: 100 # 0 to 1000, at 100 a bite takes 5 % of the health of a player
+    hatchlingSizePercent: 100
     hatchlings: 3               # 1 to 6, spiderlings in an egg
     atMost: 9                   # 1 to 20, further eggs wait
   poison:
@@ -911,6 +942,9 @@ boss:
     gladiatorHealthPercent: 25  # 0.1 to 200, against four players, and more in a small group
     damagePercent: 200          # 10 to 400, multiplies the damage of the Bailiff and the Figurine, up to 90 % of a player's health per hit
     gladiatorDamagePercent: 225 # 10 to 400, multiplies the damage of the gladiators, in duels and in the finale
+    bailiffSizePercent: 100     # 25 to 300, compared to their own files
+    figurineSizePercent: 100
+    gladiatorSizePercent: 100
   penalties:                    # what a lost trial costs in the next part of the fight
     ink: true                   # library: ink on the screen
     chains: true                # court: only one dodge
@@ -957,6 +991,8 @@ boss:
   knights:
     count: 8                    # 1 to 12
     healthPercent: 0.7          # 0.01 to 20, share of the health of Algatus
+    damagePercent: 100          # 0 to 1000, at 100 a blow takes 6 % of the health of a player
+    sizePercent: 100            # 25 to 300, compared to its own file
   chains:
     seconds: 10                 # 1 to 60
     sharePercent: 50            # 0 to 100, damage to one player that the other chained ones take

@@ -1,6 +1,7 @@
 package de.erethon.aether.creature.boss;
 
 import de.erethon.aether.combat.BlowWarnings;
+import de.erethon.aether.combat.HelperStats;
 import de.erethon.aether.creature.boss.GildedMoves.Attack;
 import de.erethon.aether.creature.boss.GildedMoves.HandMove;
 import de.erethon.aether.creature.boss.GildedMoves.Side;
@@ -156,7 +157,7 @@ final class GildedHands {
     void summon() {
         clear();
         for (Side side : Side.values()) {
-            GildedHand hand = him.helper(side.creature(), GildedHand.class, restOf(side), 1);
+            GildedHand hand = him.helper(side.creature(), GildedHand.class, restOf(side), new HelperStats(1, 1, 1));
             if (hand == null) continue;
             hand.belongsTo(this, side, newThread());
             hand.face(him.facing(), 360);

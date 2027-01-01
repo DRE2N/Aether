@@ -37,6 +37,9 @@ abstract class BossHelper extends ModelledMob {
     private final @Nullable Blow blow;
     private @Nullable Player prey;
     private int age;
+    private double damage = 1;
+    /** A large one strikes farther. A small one still has to get past the body of whoever it strikes. */
+    private double reach = 1;
     /** Ticks since it began to strike. */
     private int struck = Integer.MAX_VALUE / 2;
 
@@ -59,6 +62,17 @@ abstract class BossHelper extends ModelledMob {
         play("rise", 0);
     }
 
+    /** @param factor multiplies the damage of its blow */
+    final void strikesWith(double factor) {
+        damage = factor;
+    }
+
+    @Override
+    public void setSize(double factor) {
+        super.setSize(factor);
+        reach = Math.max(1, factor);
+    }
+
     /** To be called every tick with everybody who fights its master. */
     final void hunt(@NotNull ActionBoss master, @NotNull List<Player> players) {
         if (++age <= riseTicks || blow == null || isDeadOrDying() || isRemoved()) return;
@@ -71,14 +85,14 @@ abstract class BossHelper extends ModelledMob {
             return;
         }
         if (struck <= blow.ticks()) {
-            if (struck == blow.hitsAt() && away(prey) <= blow.hits() && master.nip(prey, blow.damage())) {
+            if (struck == blow.hitsAt() && away(prey) <= blow.hits() * reach && master.nip(prey, blow.damage() * damage)) {
                 getBukkitEntity().getWorld().playSound(getBukkitEntity().getLocation(), blow.sound(), SoundCategory.HOSTILE, 0.8f, blow.pitch());
             }
             return;
         }
-        if (away(prey) > blow.closest()) pursuit.follow(this, ((CraftPlayer) prey).getHandle(), 1);
+        if (away(prey) > blow.closest() * reach) pursuit.follow(this, ((CraftPlayer) prey).getHandle(), 1);
         else getNavigation().stop();
-        if (away(prey) > blow.begins() || struck <= blow.ticks() + blow.rest()) return;
+        if (away(prey) > blow.begins() * reach || struck <= blow.ticks() + blow.rest()) return;
         struck = 0;
         getNavigation().stop();
         getLookControl().setLookAt(((CraftPlayer) prey).getHandle());

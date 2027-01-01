@@ -7,12 +7,12 @@ import org.bukkit.configuration.ConfigurationSection;
  * All shares are from 0 to 1.
  *
  * @param reflectMost   the most that one projectile takes when the dome throws it back, as a share of the health of a player
- * @param knightHealth  what a knight can take, as a share of the health of the boss
+ * @param knights       how many stand at once
  * @param chainShare    how much of the damage to one player the others take as well
  * @param bondShare     how much of the damage to the boss the player at the other end takes
  * @param bondMost      the most that takes them in a second, as a share of their health
  */
-public record CryptSettings(int domeTicks, double reflectMost, int knights, double knightHealth, int chainTicks, double chainShare,
+public record CryptSettings(int domeTicks, double reflectMost, int knights, HelperStats knight, int chainTicks, double chainShare,
                             int bondTicks, double bondShare, double bondMost) {
 
     public static final MobSettings ZAMUEL = MobSettings.builder()
@@ -22,9 +22,10 @@ public record CryptSettings(int domeTicks, double reflectMost, int knights, doub
             .build();
 
     public static final MobSettings ALGATUS = MobSettings.builder()
-            .group("Knights, chains and soul bond")
+            .group("Knights", "Crypt_Knight")
             .whole("boss.knights.count", "Knights that rise", 8, 1, 12, "No more than these stand at once.")
-            .number("boss.knights.healthPercent", "Health of a knight (%)", 0.7, 0.01, 20, 0.1, "Share of the health of Algatus.")
+            .helper("boss.knights.", "a knight", "Algatus", 0.7, 6)
+            .group("Chains and soul bond")
             .number("boss.chains.seconds", "Chains last (seconds)", 10, 1, 60, 1, "They tie every player to him.")
             .number("boss.chains.sharePercent", "Damage passed on by chains (%)", 50, 0, 100, 5, "What the other chained players take of the damage to one.")
             .number("boss.bond.seconds", "Soul bond lasts (seconds)", 12, 1, 60, 1, "It ties one player to Skarul.")
@@ -35,7 +36,7 @@ public record CryptSettings(int domeTicks, double reflectMost, int knights, doub
     /** @param mob the configuration of a mob, or null for what is usual */
     public static CryptSettings of(ConfigurationSection mob) {
         return new CryptSettings(ZAMUEL.ticks(mob, "boss.dome.seconds"), ZAMUEL.share(mob, "boss.dome.reflectMostPercent"),
-                ALGATUS.whole(mob, "boss.knights.count"), ALGATUS.share(mob, "boss.knights.healthPercent"),
+                ALGATUS.whole(mob, "boss.knights.count"), ALGATUS.helper(mob, "boss.knights."),
                 ALGATUS.ticks(mob, "boss.chains.seconds"), ALGATUS.share(mob, "boss.chains.sharePercent"),
                 ALGATUS.ticks(mob, "boss.bond.seconds"), ALGATUS.share(mob, "boss.bond.sharePercent"), ALGATUS.share(mob, "boss.bond.mostPerSecondPercent"));
     }

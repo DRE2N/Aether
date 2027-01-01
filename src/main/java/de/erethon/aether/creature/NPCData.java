@@ -40,6 +40,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.attribute.Attributable;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.craftbukkit.attribute.CraftAttribute;
 import org.bukkit.craftbukkit.entity.CraftEntityType;
 import org.bukkit.plugin.Plugin;
@@ -57,7 +58,7 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 
-public class NPCData {
+public class NPCData implements Cloneable {
 
     public static final int MIN_CHASE_DISTANCE = 8;
     public static final int MAX_CHASE_DISTANCE = 64;
@@ -234,6 +235,27 @@ public class NPCData {
 
     public ConfigurationSection getCfg() {
         return cfg;
+    }
+
+    /**
+     * The same creature with other {@link de.erethon.aether.combat.MobSettings}, for example in a dungeon. Only its class reads
+     * them, when a mob is made. Everything else stays as it is in the file.
+     *
+     * @param settings values by their path in the file
+     */
+    public @NotNull NPCData with(@NotNull Map<String, ?> settings) {
+        if (settings.isEmpty()) return this;
+        try {
+            NPCData copy = (NPCData) clone();
+            copy.cfg = new MemoryConfiguration();
+            cfg.getValues(true).forEach((path, value) -> {
+                if (!(value instanceof ConfigurationSection)) copy.cfg.set(path, value);
+            });
+            settings.forEach(copy.cfg::set);
+            return copy;
+        } catch (CloneNotSupportedException impossible) {
+            throw new AssertionError(impossible);
+        }
     }
 
     public BoundingBox getHitbox() {

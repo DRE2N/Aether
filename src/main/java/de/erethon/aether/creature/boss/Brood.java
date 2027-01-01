@@ -53,7 +53,7 @@ final class Brood {
             Spot spot = free();
             if (spot == null) return;
             Location place = BroodMoves.eggs(BroodMoves.at(mother.home(), BroodMoves.CLUTCHES.get(spot.nest), BroodMoves.CLUTCH_RADIUS)).get(spot.number);
-            BroodEgg egg = mother.helper(EGG, BroodEgg.class, place, settings.eggHealth());
+            BroodEgg egg = mother.helper(EGG, BroodEgg.class, place, settings.egg());
             if (egg == null) return;
             eggs.put(egg, spot);
             egg.appear();
@@ -78,7 +78,7 @@ final class Brood {
 
     void hatch(@NotNull Location place, int count) {
         for (int i = 0; i < count && hatched.size() < settings.atMost(); i++) {
-            Spiderling small = mother.helper(SPIDERLING, Spiderling.class, place.clone().add(0, 0.4, 0), settings.hatchlingHealth());
+            Spiderling small = mother.helper(SPIDERLING, Spiderling.class, place.clone().add(0, 0.4, 0), settings.hatchling());
             if (small != null) hatched.add(small);
         }
     }
