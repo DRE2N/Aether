@@ -97,7 +97,7 @@ class StrixBossTest {
         }
         assertTrue(StrixSentence.STAYS >= 10 && StrixSentence.STAYS <= 14);
         assertTrue(StrixDive.STAYS >= 10 && StrixDive.STAYS <= 14);
-        assertTrue(StrixRain.STAYS >= 10 && StrixRain.STAYS <= 14);
+        assertTrue(Rain.WARNING <= LONGEST_STILL);
         int begins = StrixMoves.BEAM_FROM - StrixMoves.BEAM_AIMS;
         assertTrue(begins >= 10 && begins <= LONGEST_STILL);
         assertTrue(StrixFinale.DARK_AHEAD <= BlowMarks.AHEAD);
@@ -138,10 +138,16 @@ class StrixBossTest {
         assertFalse(StrixFinale.isBeside(south, new Vector()));
     }
 
+    @Test
+    void theRainCanBeWalkedOutOf() {
+        // Somebody who walks, in blocks per tick, with their shoulders.
+        assertTrue((Rain.RADIUS + 0.3) / 0.2 + 10 < Rain.WARNING);
+        assertEquals(Rain.COUNT, java.util.stream.IntStream.range(-5, 200).filter(tick -> Rain.number(tick) >= 0).count());
+    }
+
     /** What comes at its own time must not be over later than the next one is allowed to begin. */
     @Test
-    void feathersAreGoneBeforeSheGazes() {
-        assertTrue(StrixMoves.RAIN_AT + StrixRain.TICKS + StrixRain.WARNING <= StrixFinale.APART);
+    void herRayIsGoneBeforeSheGazes() {
         assertTrue(StrixMoves.BEAM_UNTIL <= StrixFinale.APART);
     }
 

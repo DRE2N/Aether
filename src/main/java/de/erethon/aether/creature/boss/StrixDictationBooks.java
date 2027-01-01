@@ -12,7 +12,7 @@ import java.util.Objects;
 import java.util.function.Function;
 
 /**
- * The shut books of the {@link StrixDictation} while they change places. A book is a part of its desk, so for that time each
+ * The books of the {@link StrixDictation} while they change places. A book is a part of its desk, so for that time each
  * desk hides its own, and a second model of which only the book is left takes off in its place.
  */
 final class StrixDictationBooks {
@@ -65,7 +65,7 @@ final class StrixDictationBooks {
             ModelProp book = desk == null ? null : models.apply(desk.place());
             books.add(book);
             if (book == null) continue;
-            book.pose("shut");
+            book.pose("open");
             book.showOnly(BOOK);
         }
         settles = SETTLES;
@@ -80,6 +80,12 @@ final class StrixDictationBooks {
         flights.add(new Flight(other, other.place(), one.place()));
         books.set(first, other);
         books.set(second, one);
+    }
+
+    /** Where the book is that belongs to a desk from now on, or null if there is none. */
+    @Nullable Location place(int desk) {
+        ModelProp book = books.isEmpty() ? null : books.get(desk);
+        return book == null ? null : book.place();
     }
 
     /** To be called every tick. */

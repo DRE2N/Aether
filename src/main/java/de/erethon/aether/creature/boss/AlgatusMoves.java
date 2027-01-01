@@ -37,10 +37,6 @@ final class AlgatusMoves {
     static final int FLOOR_BURNS = 100;
     static final int FLOOR_UNTIL = 160;
     static final int RAIN_FROM = 20;
-    static final int RAIN_COUNT = 20;
-    static final int RAIN_GAP = 2;
-    static final int RAIN_FALLS = 60;
-    static final int RAIN_FALL_GAP = 6;
     static final int BOND_AT = 10;
 
     /** In blocks. */

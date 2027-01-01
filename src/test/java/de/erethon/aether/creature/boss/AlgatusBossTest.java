@@ -42,16 +42,13 @@ class AlgatusBossTest {
     void everythingIsShotBeforeTheAnimationEnds() {
         assertEquals(6, AlgatusMoves.SHOTS.stream().distinct().count());
         assertTrue(AlgatusMoves.SHOTS.getLast() < AlgatusMoves.ALGATUS.move("bolts").ticks());
-        assertEquals(20, AlgatusMoves.RAIN_COUNT);
-        int lastUp = AlgatusMoves.RAIN_FROM + (AlgatusMoves.RAIN_COUNT - 1) * AlgatusMoves.RAIN_GAP;
-        assertTrue(lastUp < AlgatusMoves.RAIN_FALLS);
+        assertTrue(AlgatusMoves.RAIN_FROM + Rain.COUNT * Rain.RISE_GAP <= AlgatusMoves.SKARUL.move("rain").ticks());
     }
 
     /** Whoever stands on a slab has no room to dodge. */
     @Test
     void theRainIsOverBeforeTheFloorBurns() {
-        int warning = 26;
-        int lastHit = AlgatusMoves.RAIN_FALLS + (AlgatusMoves.RAIN_COUNT - 1) * AlgatusMoves.RAIN_FALL_GAP + warning;
+        int lastHit = AlgatusMoves.RAIN_FROM + Rain.TICKS;
         assertTrue(lastHit < AlgatusMoves.SKARUL.move("rain").ticks() + AlgatusMoves.SKARUL.pause() + AlgatusMoves.FLOOR_BURNS);
     }
 

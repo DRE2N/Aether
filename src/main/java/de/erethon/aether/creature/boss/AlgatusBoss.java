@@ -100,23 +100,17 @@ public class AlgatusBoss extends ActionBoss {
     private static final int EMBERS = 60;
     private static final double SLAB_GLOW = 2;
     private static final int RAIN_PERIOD = 360;
-    private static final double RAIN_RADIUS = 1.8;
-    private static final int RAIN_WARNING = 26;
     private static final double RAIN_DAMAGE = 0.39;
     private static final int BOND_PERIOD = 800;
     private static final int FIRST_BOND = 560;
 
-    private record Later(int at, Runnable what) {
-    }
-
     private final CryptSettings settings;
     /** What lies on the ground and ends as soon as he is broken. */
     private final Blasts ground = new Blasts();
-    private final Blasts rain = new Blasts();
+    private final Rain rain = new Rain(this, TelegraphStyle.SHADOW, TelegraphVolume.PILLAR, place -> { }, (place, hit) -> hit.forEach(player -> enchant(player, RAIN_DAMAGE)));
     private final Bolts bolts = new Bolts();
     private final List<CryptKnight> knights = new ArrayList<>();
     private final List<Location> graves = new ArrayList<>();
-    private final List<Later> plans = new ArrayList<>();
     private final List<Telegraph> graveMarks = new ArrayList<>();
     private final List<Telegraph> floorMarks = new ArrayList<>();
     private @Nullable Chains chains;
@@ -137,8 +131,6 @@ public class AlgatusBoss extends ActionBoss {
     private boolean discharging;
     /** Whether the floor is about to burn or burns. */
     private boolean flooring;
-    /** Drops of the rain that are still up in the air. */
-    private int falling;
 
     protected AlgatusBoss(EntityType<? extends Mob> type, Level world) {
         super(type, world);
@@ -209,14 +201,9 @@ public class AlgatusBoss extends ActionBoss {
         bondIn = FIRST_BOND;
     }
 
-    private void later(int ticks, Runnable what) {
-        plans.add(new Later(tickCount + ticks, what));
-    }
-
     @Override
     protected void onFight(@NotNull List<Player> fighters) {
         players = fighters;
-        for (Later plan : List.copyOf(plans)) if (plan.at <= tickCount && plans.remove(plan)) plan.what.run();
         ground.tick(fighters);
         rain.tick(fighters);
         bolts.tick(fighters);
@@ -279,8 +266,8 @@ public class AlgatusBoss extends ActionBoss {
             case "floor" -> floor(frame);
             case "rain" -> {
                 if (frame == 0) rainIn = RAIN_PERIOD;
-                int shot = frame - RAIN_FROM;
-                if (shot >= 0 && shot % RAIN_GAP == 0 && shot / RAIN_GAP < RAIN_COUNT) shootUp(shot / RAIN_GAP);
+                int shot = rain.shoot(frame - RAIN_FROM);
+                if (shot >= 0) shootUp(shot);
             }
             case "bond" -> {
                 if (frame == 0) bondIn = BOND_PERIOD;
@@ -480,16 +467,6 @@ public class AlgatusBoss extends ActionBoss {
         sound(RAIN_SOUND, 2, 0.6f + 0.025f * number);
         ThreadLocalRandom random = ThreadLocalRandom.current();
         bolts.fly(Bolts.Kind.MAGIC, orb(), new Vector(random.nextDouble(-0.3, 0.3), 1, random.nextDouble(-0.3, 0.3)), 1, 0, 20, struck -> { });
-        falling++;
-        later(RAIN_FALLS + number * RAIN_FALL_GAP - (RAIN_FROM + number * RAIN_GAP), this::drop);
-    }
-
-    private void drop() {
-        falling--;
-        if (players.isEmpty()) return;
-        Player target = players.get(ThreadLocalRandom.current().nextInt(players.size()));
-        rain.strike(getBukkitLivingEntity(), Blasts.Area.circle(target.getLocation(), RAIN_RADIUS), TelegraphStyle.SHADOW, RAIN_WARNING, TelegraphVolume.PILLAR,
-                hit -> hit.forEach(player -> enchant(player, RAIN_DAMAGE)));
     }
 
     // -- What the players are told
@@ -511,7 +488,7 @@ public class AlgatusBoss extends ActionBoss {
             omen.tell(bound, Component.translatable("aether.crypt.bond.you"), OmenBar.Mood.DEADLY, bond.share());
         } else if (chains.isHeld()) {
             omen.show(Component.translatable("aether.crypt.chains"), OmenBar.Mood.DANGER, chains.share());
-        } else if (falling > 0 || !rain.isEmpty()) {
+        } else if (!rain.isEmpty()) {
             omen.show(Component.translatable("aether.crypt.rain"), OmenBar.Mood.DANGER, 1);
         } else if (casting && acting.equals("raise") && frame < KNIGHTS_RISE) {
             omen.show(Component.translatable("aether.crypt.knights"), OmenBar.Mood.DANGER, (double) (KNIGHTS_RISE - frame) / KNIGHTS_RISE);
@@ -538,8 +515,6 @@ public class AlgatusBoss extends ActionBoss {
         stopGround();
         closeMarks(graveMarks);
         graves.clear();
-        plans.clear();
-        falling = 0;
         rain.clear();
         bolts.clear();
         if (chains != null) chains.clear();

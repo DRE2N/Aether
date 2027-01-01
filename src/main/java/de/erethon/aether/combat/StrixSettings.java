@@ -27,8 +27,11 @@ public record StrixSettings(Trials trials, Dictation dictation, Scales scales, G
     public record Dictation(double needed, double splashDamage, double dropDamage) {
     }
 
-    /** @param needed like that of {@link Dictation}, for carrying the weights */
-    public record Scales(double needed) {
+    /**
+     * @param needed        like that of {@link Dictation}, for carrying the weights
+     * @param countingTicks more time for a riddle with many weights, because they have to be added up
+     */
+    public record Scales(double needed, int countingTicks) {
     }
 
     /**
@@ -106,6 +109,8 @@ public record StrixSettings(Trials trials, Dictation dictation, Scales scales, G
             .group("Court: the Scales")
             .number("boss.scales.neededTimePercent", "Time to carry the weights (%)", 60, 20, 95, 5,
                     "How much of a round is over when a group is done that knows the solution and never hesitates. The riddle and the way to the weights decide how long that is. Lower it to give everybody more time.")
+            .number("boss.scales.manyWeightsSeconds", "More time for many weights (seconds)", 2, 0, 10, 0.5,
+                    "On top of the time for the way. Rounds with more than 8 weights get half of it, those with 11 or more all of it. What lies on the pans counts, and what still has to be carried there.")
             .group("Arena: the Games")
             .number("boss.games.seconds", "Time for all duels (seconds)", 130, 10, 300, 5,
                     "The trial is passed if every gladiator is broken by then.")
@@ -148,14 +153,14 @@ public record StrixSettings(Trials trials, Dictation dictation, Scales scales, G
             .number("boss.finale.damagePercent", "Damage in the finale (%)", 150, 10, 400, 10,
                     "Multiplies the damage of everything she does herself. A single hit never takes more than 90 % of the health of a player, except for the end of her verdict.")
             .number("boss.finale.rainEverySeconds", "Rain of feathers every (seconds)", 35, 12, 300, 5,
-                    "Feathers fall on every player for four seconds while she goes on fighting.")
+                    "She shoots 20 feathers up, and they fall one after the other where somebody has just stood. Meanwhile she goes on fighting.")
             .number("boss.finale.beamEverySeconds", "Beam from her eyes every (seconds)", 40, 12, 300, 5,
                     "It turns once around her. It never comes together with her gaze.")
             .group("Finale: attacks she keeps after a lost trial")
             .number("boss.finale.nightEverySeconds", "Night falls every (seconds)", 45, 15, 300, 5,
                     "Only if the trial in the library was lost.")
             .number("boss.finale.nightSeconds", "Night lasts (seconds)", 15, 2, 60, 1,
-                    "Her attacks are marked later while it is dark.")
+                    "Her attacks are marked later while it is dark, except for the rain of feathers.")
             .number("boss.finale.verdictEverySeconds", "Verdict every (seconds)", 30, 10, 300, 5,
                     "Three blows with her hammer, then the sentence on one player. Only if the trial in the court was lost.")
             .build();
@@ -165,7 +170,7 @@ public record StrixSettings(Trials trials, Dictation dictation, Scales scales, G
         return new StrixSettings(
                 new Trials(SETTINGS.share(mob, "boss.trials.roundDamagePercent"), SETTINGS.whole(mob, "boss.trials.roundsToPass"), SETTINGS.share(mob, "boss.trials.failDamagePercent")),
                 new Dictation(SETTINGS.share(mob, "boss.dictation.neededTimePercent"), SETTINGS.share(mob, "boss.dictation.splashDamagePercent"), SETTINGS.share(mob, "boss.dictation.dropDamagePercent")),
-                new Scales(SETTINGS.share(mob, "boss.scales.neededTimePercent")),
+                new Scales(SETTINGS.share(mob, "boss.scales.neededTimePercent"), SETTINGS.ticks(mob, "boss.scales.manyWeightsSeconds")),
                 new Games(SETTINGS.ticks(mob, "boss.games.seconds"), SETTINGS.share(mob, "boss.games.damagePercent"), SETTINGS.share(mob, "boss.games.healthPerPlayerPercent")),
                 new Gaze(SETTINGS.ticks(mob, "boss.gaze.everySeconds"), SETTINGS.ticks(mob, "boss.gaze.warningSeconds"), SETTINGS.number(mob, "boss.gaze.angle"), SETTINGS.ticks(mob, "boss.gaze.porcelainSeconds"),
                         SETTINGS.share(mob, "boss.gaze.porcelainDamagePercent"), SETTINGS.share(mob, "boss.gaze.damagePercent")),

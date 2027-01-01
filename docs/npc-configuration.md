@@ -893,6 +893,7 @@ boss:
     dropDamagePercent: 30       # 0 to 95, share of the health of whoever a drop of ink hits from the second round on
   scales:
     neededTimePercent: 60       # 20 to 95, the same for carrying the weights in the court
+    manyWeightsSeconds: 2       # 0 to 10, more time for a round with 11 weights or more, and half of it with more than 8
   games:
     seconds: 130                # 10 to 300, time for all duels in the arena
     damagePercent: 15           # 0 to 33, share of her health that all won duels cost together
@@ -916,7 +917,7 @@ boss:
     gladiators: true            # arena: whoever still stands fights on her side
   finale:
     damagePercent: 150          # 10 to 400, multiplies the damage of everything she does herself, up to 90 % of a player's health per hit
-    rainEverySeconds: 35        # 12 to 300, feathers fall on every player
+    rainEverySeconds: 35        # 12 to 300, 20 feathers fall where somebody has just stood
     beamEverySeconds: 40        # 12 to 300, a ray from her eyes turns once around her
     nightEverySeconds: 45       # 15 to 300, only if the trial of the library was lost
     nightSeconds: 15            # 2 to 60

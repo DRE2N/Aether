@@ -25,9 +25,8 @@ import java.util.UUID;
 
 /**
  * The trial of the library. Six desks carry a sign each. She reads some of the signs aloud, and then the players have to
- * step in front of these desks in the same order, and nobody twice in a row. In the first round the signs stay where they
- * are. Later the books slam shut after she has read, and ink falls from the ceiling. In the last round the shut books fly
- * to other desks before anybody may answer.
+ * step in front of these desks in the same order, and nobody twice in a row. From the second round on ink falls from the
+ * ceiling. In the last round the books fly to other desks before anybody may answer. Each sign always floats above its book.
  */
 final class StrixDictation extends StrixTrial {
 
@@ -59,7 +58,7 @@ final class StrixDictation extends StrixTrial {
     private static final int SIGN_GAP = 4;
     private static final int TAIL = 10;
 
-    /** The books are shut and lie still before the first two take off. */
+    /** She has closed her own book before the first two take off. */
     private static final int SWAP_FIRST = 16;
     static final int SWAP_TICKS = 18;
     /** From one swap to the next, so that everybody can look for the next two books. */
@@ -74,10 +73,7 @@ final class StrixDictation extends StrixTrial {
     private static final int DROP_EVERY = 60;
     private static final int WAVE_TICKS = 10;
 
-    private static final int SLAM = 8;
-    private static final int UNFOLD = 12;
-
-    private static final Key BOOK_SHUT = Key.key("block.wooden_trapdoor.close");
+    private static final Key BOOK_LANDS = Key.key("block.wooden_trapdoor.close");
     private static final Key BOOK_OPEN = Key.key("item.book.page_turn");
     private static final Key RIGHT = Key.key("entity.experience_orb.pickup");
     private static final Key WRONG = Key.key("block.note_block.didgeridoo");
@@ -88,10 +84,9 @@ final class StrixDictation extends StrixTrial {
 
     private final class Desk {
         private final Location circle;
-        private final Location above;
+        private final Location place;
         private final @Nullable ModelProp model;
         private Sign sign = Sign.HEART;
-        private boolean open = true;
         private @Nullable ItemDisplay shown;
         private @Nullable Telegraph blue;
         /** What whoever has to wait sees instead. */
@@ -99,26 +94,24 @@ final class StrixDictation extends StrixTrial {
         private @Nullable Telegraph filling;
 
         private Desk(int angle) {
-            Location place = StrixHalls.at(middle(), angle, StrixHalls.PLACE_RADIUS);
+            place = StrixHalls.at(middle(), angle, StrixHalls.PLACE_RADIUS);
             circle = StrixHalls.at(middle(), angle, CIRCLE_RADIUS);
-            above = place.clone().add(0, SIGN_UP, 0);
             model = prop("strix_lectern", place, DESK_SIZE);
             if (model != null) model.pose("open");
         }
 
-        private void open() {
-            if (shown == null) shown = signs.show(above, sign, SIGN_SIZE);
-            if (open) return;
-            open = true;
-            if (model != null) model.play("unfold", UNFOLD, "open");
+        private void show(Sign sign) {
+            this.sign = sign;
+            shown = signs.show(above(place), sign, SIGN_SIZE);
         }
 
-        private void shut() {
-            signs.remove(shown);
-            shown = null;
-            if (!open) return;
-            open = false;
-            if (model != null) model.play("slam", SLAM, "shut");
+        /** The sign floats above the book, wherever that is. */
+        private void follow(@Nullable Location book) {
+            if (shown != null) shown.teleport(above(book == null ? place : book));
+        }
+
+        private static Location above(Location book) {
+            return book.clone().add(0, SIGN_UP, 0);
         }
 
         private void pulse() {
@@ -190,7 +183,7 @@ final class StrixDictation extends StrixTrial {
 
     @Override
     protected @NotNull Component task(int round) {
-        if (!isRunning() || order == null) return Component.translatable("aether.strix.dictation." + (swapping ? "swap" : hides(round) ? "listen_and_look" : "listen"));
+        if (!isRunning() || order == null) return Component.translatable("aether.strix.dictation." + (swapping ? "swap" : "listen"));
         return Component.translatable("aether.strix.dictation." + (takesTurns() ? "turns" : "task"), progress());
     }
 
@@ -243,12 +236,7 @@ final class StrixDictation extends StrixTrial {
         steps.clear();
         List<Sign> shuffled = new ArrayList<>(List.of(Sign.values()));
         Collections.shuffle(shuffled, random());
-        for (int i = 0; i < desks.size(); i++) {
-            Desk desk = desks.get(i);
-            desk.shown = null;
-            desk.sign = shuffled.get(i);
-            desk.open();
-        }
+        for (int i = 0; i < desks.size(); i++) desks.get(i).show(shuffled.get(i));
         play(BOOK_OPEN, 1.4f, 0.8f);
         List<Desk> places = new ArrayList<>(desks);
         Collections.shuffle(places, random());
@@ -270,7 +258,7 @@ final class StrixDictation extends StrixTrial {
         later(1, () -> signs.resize(shown, READ_SIZE));
         later(ticks, () -> signs.remove(shown));
         tone(desk);
-        // Only the first round shows where it is. Later they have to listen or to look for it.
+        // Only the first round shows where it is. Later they have to look for it.
         if (round == 0) desk.pulse();
     }
 
@@ -290,8 +278,7 @@ final class StrixDictation extends StrixTrial {
         if (isRunning()) return;
         swapping = true;
         read(false);
-        shut();
-        later(SLAM, () -> books.take(place -> prop("strix_lectern", place, DESK_SIZE)));
+        books.take(place -> prop("strix_lectern", place, DESK_SIZE));
         List<StrixDictationPlan.Swap> swaps = StrixDictationPlan.swaps(desks.size(), random());
         for (int i = 0; i < swaps.size(); i++) {
             StrixDictationPlan.Swap swap = swaps.get(i);
@@ -299,26 +286,29 @@ final class StrixDictation extends StrixTrial {
             int at = SWAP_FIRST + i * SWAP_EVERY;
             later(at, () -> {
                 books.swap(swap.first(), swap.second());
+                Sign sign = first.sign;
+                first.sign = second.sign;
+                second.sign = sign;
+                ItemDisplay shown = first.shown;
+                first.shown = second.shown;
+                second.shown = shown;
                 play(first.circle, TAKES_OFF, 2, 0.8f);
                 play(second.circle, TAKES_OFF, 2, 0.8f);
             });
             later(at + SWAP_TICKS, () -> {
-                Sign sign = first.sign;
-                first.sign = second.sign;
-                second.sign = sign;
-                play(first.circle, BOOK_SHUT, 1.6f, 1.1f);
-                play(second.circle, BOOK_SHUT, 1.6f, 1.1f);
+                play(first.circle, BOOK_LANDS, 1.6f, 1.1f);
+                play(second.circle, BOOK_LANDS, 1.6f, 1.1f);
             });
         }
         int over = SWAP_FIRST + swaps.size() * SWAP_EVERY;
-        for (int tick = SLAM; tick < over; tick++) later(tick + 1, books::tick);
+        for (int tick = 1; tick <= over; tick++) later(tick, this::fly);
         later(over - StrixDictationBooks.SETTLES, books::putBack);
         later(over, books::remove);
     }
 
-    private void shut() {
-        desks.forEach(Desk::shut);
-        play(BOOK_SHUT, 1.5f, 0.7f);
+    private void fly() {
+        books.tick();
+        for (int i = 0; i < desks.size(); i++) desks.get(i).follow(books.place(i));
     }
 
     // -- They repeat it
@@ -329,14 +319,9 @@ final class StrixDictation extends StrixTrial {
         signs.remove(large);
         swapping = false;
         answering = 0;
-        if (hides(round) && desks.stream().anyMatch(desk -> desk.open)) shut();
         for (int i = 0; i < read.size(); i++) steps.add(signs.show(front((i - (read.size() - 1) / 2.0) * STEP_GAP), null, STEP_SIZE));
         order = new StrixDictationOrder(places(), standing());
         desks.forEach(Desk::invite);
-    }
-
-    private static boolean hides(int round) {
-        return round > 0;
     }
 
     /** At which desk everybody stands who stands at one. */
@@ -362,11 +347,11 @@ final class StrixDictation extends StrixTrial {
         if (answer != null) {
             Desk desk = desks.get(answer.desk());
             if (answer.right()) right(desk);
-            else wrong(desk, round);
+            else wrong(desk);
         }
         if (!isRunning()) return;
         for (Player player : players()) if (waits(player)) tell(player, Component.translatable("aether.strix.dictation.wait", progress()), OmenBar.Mood.DONE);
-        if (hides(round) && answering >= DROP_FIRST && (answering - DROP_FIRST) % DROP_EVERY == 0 && left > DROP_TICKS) drip();
+        if (round > 0 && answering >= DROP_FIRST && (answering - DROP_FIRST) % DROP_EVERY == 0 && left > DROP_TICKS) drip();
     }
 
     private void right(Desk desk) {
@@ -375,7 +360,6 @@ final class StrixDictation extends StrixTrial {
         signs.resize(step, PULSE_SIZE);
         later(10, () -> signs.resize(step, STEP_SIZE));
         desk.dismiss();
-        desk.open();
         desk.pulse();
         flash(desk.circle, CIRCLE, TelegraphStyle.HOLY, true);
         tone(desk);
@@ -383,12 +367,9 @@ final class StrixDictation extends StrixTrial {
         if (order.isComplete()) solve(desk.circle);
     }
 
-    private void wrong(Desk desk, int round) {
+    private void wrong(Desk desk) {
         for (ItemDisplay step : steps) signs.change(step, null);
-        for (Desk other : desks) {
-            if (hides(round)) other.shut();
-            other.invite();
-        }
+        desks.forEach(Desk::invite);
         flash(desk.circle, SPLASH, TelegraphStyle.PYRE, false);
         desk.circle.getWorld().spawnParticle(Particle.SQUID_INK, desk.circle.clone().add(0, 1, 0), 90, 1.1, 0.6, 1.1, 0.12);
         play(desk.circle, INK, 1.8f, 0.7f);

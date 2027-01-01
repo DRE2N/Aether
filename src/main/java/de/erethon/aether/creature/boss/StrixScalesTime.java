@@ -20,6 +20,10 @@ final class StrixScalesTime {
     /** In the last round: the beam settles, she throws, and they see where it falls. */
     static final int LAST_WEIGHT = 24;
 
+    /** Nobody needs longer to add up that many weights, and from the other number on it takes longest. */
+    static final int FEW = 8;
+    static final int MANY = 11;
+
     /** A weight that can be carried. */
     record Load(double x, double z, int pips) {
     }
@@ -46,6 +50,17 @@ final class StrixScalesTime {
     /** Ticks for one more weight, from a pan and back to it. Only few weights fit then, so it counts with the one that is farthest away. */
     static int oneMore(@NotNull List<Load> loads) {
         return (int) Math.round(loads.stream().mapToDouble(load -> Math.min(again(load, true, true), again(load, false, false))).max().orElse(0));
+    }
+
+    /**
+     * Ticks to add up the weights, on top of the time for the way.
+     *
+     * @param weights those on the pans and those that have to be carried there
+     * @param most    for {@link #MANY} of them. It begins with half of that as soon as there are more than {@link #FEW}
+     */
+    static int counting(int weights, int most) {
+        if (weights <= FEW) return 0;
+        return (int) Math.round(most * (0.5 + 0.5 * Math.min(1, (double) (weights - FEW - 1) / (MANY - FEW - 1))));
     }
 
     private record Carry(Load load, boolean left) {

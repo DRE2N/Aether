@@ -10,6 +10,7 @@ import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Color;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
@@ -34,6 +35,7 @@ final class StrixFinale extends StrixSection {
     private static final Key IMPACT = Key.key("item.mace.smash_ground_heavy");
     private static final Key WINGS = Key.key("entity.ender_dragon.flap");
     private static final Key FEATHERS = Key.key("entity.breeze.shoot");
+    private static final Key FEATHER_LANDS = Key.key("item.trident.hit_ground");
     private static final Key NIGHT_FALLS = Key.key("ambient.cave");
     private static final Key NIGHT = Key.key("aether", "strix_night");
 
@@ -42,6 +44,10 @@ final class StrixFinale extends StrixSection {
     private static final double LANDING_DAMAGE = 0.2;
     private static final double CRASH_RADIUS = 4;
     private static final double FEATHER_DAMAGE = 0.3;
+    private static final double RAIN_DAMAGE = 0.233;
+    private static final int FEATHER_RISE = 8;
+    /** How high above the ground the feathers of the rain are gone, and come back. */
+    private static final double RAIN_UP = 13;
     private static final int FEATHER_FLIGHT = 6;
     private static final double RING_DAMAGE = 0.35;
     private static final int RING_AHEAD = 14;
@@ -65,6 +71,7 @@ final class StrixFinale extends StrixSection {
     private static final double CLOSE = 5;
     /** How often she turns when that would hit somebody. */
     private static final double WHIRLS = 0.45;
+    private static final int NEVER = Integer.MAX_VALUE;
     private static final Color EMBER = Color.fromRGB(0xFF9A1E);
     /** She does not land in the wall. */
     private static final double INSIDE = 19;
@@ -97,7 +104,9 @@ final class StrixFinale extends StrixSection {
     private int summoned;
     private @Nullable StrixDive dive;
     private @Nullable StrixSentence sentence;
-    private @Nullable StrixRain rain;
+    private final Rain rain;
+    /** When she begins to shoot her feathers up. */
+    private int rainAt = NEVER;
     private @Nullable StrixBeam beam;
     /** When the ray has last moved. It only burns for as long as she stares. */
     private int beamAt;
@@ -110,6 +119,7 @@ final class StrixFinale extends StrixSection {
         this.progress = progress;
         settings = her.settings().finale();
         gazes = her.settings().gaze();
+        rain = new Rain(her, TelegraphStyle.STEEL, TelegraphVolume.NONE, this::featherFalls, this::featherLands);
         her.pauseFactor = 1;
         gazeIn = gazes.everyTicks() / 2;
         rainIn = settings.rainEveryTicks() / 4;
@@ -136,10 +146,9 @@ final class StrixFinale extends StrixSection {
             dark--;
             her.omen.show(Component.translatable("aether.strix.night"), OmenBar.Mood.DANGER, (double) dark / settings.nightTicks());
         }
-        if (rain != null) {
-            her.omen.show(Component.translatable("aether.strix.rain"), OmenBar.Mood.DANGER, 1);
-            if (rain.tick(players())) rain = null;
-        }
+        if (rain.shoot(age() - rainAt) >= 0) featherRises();
+        rain.tick(players());
+        if (!rain.isEmpty()) her.omen.show(Component.translatable("aether.strix.rain"), OmenBar.Mood.DANGER, 1);
         if (beam != null) {
             if (age() - beamAt > 1) stopBeam();
             else tellBeam();
@@ -156,7 +165,7 @@ final class StrixFinale extends StrixSection {
             nightIn--;
             verdictIn--;
         }
-        if ("dive".equals(due.peek()) && rain == null && her.isFree()) {
+        if ("dive".equals(due.peek()) && rain.isEmpty() && her.isFree()) {
             due.poll();
             dive = new StrixDive(her, her.marksAhead());
         }
@@ -236,7 +245,7 @@ final class StrixFinale extends StrixSection {
         // One thing at a time: nobody can look away and carry the circle to somebody else, or away from the feathers.
         if (sentence != null || her.gaze().isComing()) return null;
         if (has(StrixHalls.LIBRARY) && nightIn <= 0) return "night";
-        if (rain != null) return null;
+        if (!rain.isEmpty()) return null;
         if (gazeIn <= 0) return "gaze";
         if (beamIn <= 0) return "beam";
         if (rainIn <= 0) return "rain";
@@ -352,11 +361,30 @@ final class StrixFinale extends StrixSection {
         gazeIn = Math.max(gazeIn, APART);
         beamIn = Math.max(beamIn, APART);
         verdictIn = Math.max(verdictIn, APART);
-        if (rain != null) rain.close();
-        rain = new StrixRain(her, shots, her.marksAhead());
+        stopRain();
+        rainAt = age() + 1;
         her.screech();
         Location above = her.eyes().add(0, 1, 0);
         above.getWorld().spawnParticle(Particle.CLOUD, above, 40, 1.5, 1, 1.5, 0.15);
+    }
+
+    private void featherRises() {
+        Location above = her.eyes().add(0, 1, 0);
+        Location gone = above.clone().add(random().nextDouble(-3, 3), 0, random().nextDouble(-3, 3));
+        gone.setY(middle().getY() + RAIN_UP);
+        shots.fly(Shots.Kind.FEATHER, above, gone, FEATHER_RISE, 0);
+        play(above, FEATHERS, 1, 1.3f);
+    }
+
+    /** It can be seen for as long as its circle. */
+    private void featherFalls(Location place) {
+        shots.fly(Shots.Kind.FEATHER, place.clone().add(0, RAIN_UP, 0), place, Rain.WARNING, 0);
+    }
+
+    private void featherLands(Location place, List<Player> hit) {
+        play(place, FEATHER_LANDS, 1.2f, 0.7f);
+        place.getWorld().spawnParticle(Particle.BLOCK, place.clone().add(0, 0.2, 0), 12, 0.4, 0.1, 0.4, Material.SAND.createBlockData());
+        hit.forEach(player -> her.nip(player, RAIN_DAMAGE));
     }
 
     private void beam(int frame) {
@@ -375,8 +403,8 @@ final class StrixFinale extends StrixSection {
     }
 
     private void stopRain() {
-        if (rain != null) rain.close();
-        rain = null;
+        rain.clear();
+        rainAt = NEVER;
     }
 
     private void tellBeam() {

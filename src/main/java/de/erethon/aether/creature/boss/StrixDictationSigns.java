@@ -60,6 +60,7 @@ final class StrixDictationSigns {
     private static final char BLANK_GLYPH = '\ue706';
     private static final Key FONT = Key.key("aether", "strix_dictation");
     private static final int GROW_TICKS = 5;
+    private static final int GLIDE_TICKS = 2;
     private static final float DROP_SIZE = 0.7f;
 
     private final List<Display> shown = new ArrayList<>();
@@ -81,6 +82,7 @@ final class StrixDictationSigns {
             made.setPersistent(false);
             made.setItemStack(item(sign));
             made.setBillboard(Display.Billboard.CENTER);
+            made.setTeleportDuration(GLIDE_TICKS);
             made.setBrightness(new Display.Brightness(15, 15));
             made.setViewRange(2);
             made.setTransformation(sized(size));

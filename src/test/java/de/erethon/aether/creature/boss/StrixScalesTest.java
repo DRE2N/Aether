@@ -226,6 +226,28 @@ class StrixScalesTest {
         });
     }
 
+    /** A small group only gets it for its larger riddles, and a large group nearly always has many weights. */
+    @Test
+    void manyWeightsGetOneOrTwoSecondsMore() {
+        assertEquals(0, StrixScalesTime.counting(StrixScalesTime.FEW, 40));
+        assertEquals(20, StrixScalesTime.counting(StrixScalesTime.FEW + 1, 40));
+        assertEquals(40, StrixScalesTime.counting(StrixScalesTime.MANY, 40));
+        assertEquals(40, StrixScalesTime.counting(20, 40));
+        assertEquals(0, StrixScalesTime.counting(20, 0));
+        for (int group = 1; group <= 4; group++) {
+            int more = 0, most = 0, all = 0;
+            for (int round = 0; round < 3; round++) {
+                for (int i = 0; i < 400; i++, all++) {
+                    Riddle riddle = create(round, group, random);
+                    int ticks = StrixScalesTime.counting(riddle.weights().size() + fewest(riddle, group), 40);
+                    if (ticks > 0) more++;
+                    if (ticks == 40) most++;
+                }
+            }
+            assertTrue(more > all / 10 && (group > 2 || more < all * 3 / 4), more + " of " + all + " for " + group);
+        }
+    }
+
     @Test
     void moreHandsAreQuicker() {
         List<Load> loads = lay(List.of(1, 1, 2, 2, 3, 3));
