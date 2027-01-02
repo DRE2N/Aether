@@ -2,6 +2,7 @@ package de.erethon.aether.creature;
 
 import com.magmaguy.freeminecraftmodels.animation.AnimationStateType;
 import com.magmaguy.freeminecraftmodels.customentity.ModeledEntity;
+import com.magmaguy.freeminecraftmodels.dataconverter.HitboxBlueprint;
 import com.magmaguy.freeminecraftmodels.utils.DataMappings;
 import de.erethon.aether.Aether;
 import de.erethon.aether.combat.MobSettings;
@@ -20,6 +21,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
@@ -237,6 +240,14 @@ public class ModelledMob extends AetherBaseMob {
 
     public ModeledEntity getModel() {
         return model;
+    }
+
+    /** @return the hitbox of its model around a body, so that shots and spells hit what players see */
+    protected final AABB modelBox(Vec3 place, AABB body) {
+        if (model == null) return body; // Asked before the model is there
+        HitboxBlueprint hitbox = model.getSkeletonBlueprint().getHitbox();
+        double scale = model.getScaleModifier(), half = hitbox.getWidthX() * scale / 2, height = hitbox.getHeight() * scale;
+        return body.minmax(new AABB(place.x - half, place.y, place.z - half, place.x + half, place.y + height, place.z + half));
     }
 
     /** Gives it another body in the same tick. The old one is gone at once. */

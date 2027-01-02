@@ -8,6 +8,7 @@ import de.erethon.factions.region.RegionMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.event.entity.CreatureSpawnEvent;
@@ -28,14 +29,15 @@ public final class EncounterSpawnPlacement {
     }
 
     public static boolean fits(ServerLevel level, AetherBaseMob mob) {
-        return fits(level, mob, mob.getBoundingBox());
+        return fits(level, mob, mob.position());
     }
 
-    private static boolean fits(ServerLevel level, AetherBaseMob mob, AABB bounds) {
+    private static boolean fits(ServerLevel level, AetherBaseMob mob, Vec3 place) {
+        AABB bounds = mob.walkingBox(place);
         return level.hasChunksAt((int) Math.floor(bounds.minX), (int) Math.floor(bounds.minZ),
                         (int) Math.floor(bounds.maxX), (int) Math.floor(bounds.maxZ))
                 && level.getWorldBorder().isWithinBounds(bounds)
-                && level.noCollision(mob, mob.walkingBox(bounds)) && !level.containsAnyLiquid(bounds);
+                && level.noCollision(mob, bounds) && !level.containsAnyLiquid(bounds);
     }
 
     public static Location findEventPosition(ServerLevel level, AetherBaseMob mob, Location origin) {
@@ -56,9 +58,7 @@ public final class EncounterSpawnPlacement {
                             if (!Double.isFinite(floor)) continue;
                             targetY = feet.getY() + floor;
                         }
-                        AABB bounds = mob.getBoundingBox().move(targetX - mob.getX(),
-                                targetY - mob.getY(), targetZ - mob.getZ());
-                        if (fits(level, mob, bounds)) {
+                        if (fits(level, mob, new Vec3(targetX, targetY, targetZ))) {
                             return new Location(origin.getWorld(), targetX, targetY, targetZ, origin.getYaw(), origin.getPitch());
                         }
                     }

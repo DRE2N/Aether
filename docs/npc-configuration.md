@@ -985,7 +985,7 @@ boss:
   jump:
     everySeconds: 20            # 5 to 300, on average, a jump on a random player besides those that depend on her health
   brood:
-    clutchSeconds: 7            # 2 to 300, a new egg every so often, two from half health on
+    clutchSeconds: 7            # 2 to 300, also 8.75, a new egg every so often, two from half health on
     ripenSeconds: 14            # 3 to 120, until an egg hatches
     eggHealthPercent: 1         # 0.01 to 20, share of her own health
     eggSizePercent: 100         # 25 to 300, compared to its own file

@@ -1,5 +1,7 @@
 package de.erethon.aether.creature.boss;
 
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.bukkit.Location;
 import org.bukkit.util.Vector;
 import org.junit.jupiter.api.Test;
@@ -21,6 +23,21 @@ class BroodmotherBossTest {
 
     private static double away(Location a, Location b) {
         return a.toVector().distance(b.toVector());
+    }
+
+    @Test
+    void shotsHitAllOfHerLongBodyWhicheverWaySheLooks() {
+        Vec3 her = new Vec3(100, 64, -40);
+        AABB legs = new AABB(98.2, 64, -41.8, 101.8, 69.2, -38.2);
+        for (int yaw = -180; yaw <= 180; yaw += 15) {
+            AABB box = BroodMoves.hitBox(her, yaw, legs);
+            Vector way = BroodMoves.way(yaw + 90);
+            for (double along : new double[]{2.9, 0, -4, -7.9}) {
+                assertTrue(box.contains(her.add(way.getX() * along, 5, way.getZ() * along)), yaw + " " + along);
+            }
+            assertFalse(box.contains(her.add(way.getX() * 7, 2, way.getZ() * 7)), "in front of her at " + yaw);
+            assertEquals(box, box.minmax(legs));
+        }
     }
 
     @Test

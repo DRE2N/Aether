@@ -78,7 +78,7 @@ public final class TerrainSearch {
         double floor = level.getBlockFloorHeight(feet);
         if (!Double.isFinite(floor)) return null;
         Vec3 place = new Vec3(x, feet.getY() + floor, z);
-        AABB bounds = mob.getBoundingBox().move(place.subtract(mob.position()));
+        AABB bounds = mob.walkingBox(place);
         return level.noCollision(mob, bounds) && !level.containsAnyLiquid(bounds) ? place : null;
     }
 

@@ -235,7 +235,7 @@ public final class OutOfReachGoal extends Goal {
         Vec3 way = best.subtract(from);
         if (way.y > MAX_LEAP_HEIGHT || way.y < -MAX_LEAP_DEPTH || way.horizontalDistance() > MAX_LEAP_DISTANCE) return null;
         double height = Math.max(0, way.y) + LEAP_CLEARANCE;
-        if (!mob.level().noCollision(mob, mob.getBoundingBox().move(from.subtract(mob.position())).expandTowards(0, height, 0))) return null;
+        if (!mob.level().noCollision(mob, mob.walkingBox(from).expandTowards(0, height, 0))) return null;
         return TerrainSearch.isClear(mob, from.add(0, height + 0.2, 0), best.add(0, 0.5, 0)) ? best : null;
     }
 

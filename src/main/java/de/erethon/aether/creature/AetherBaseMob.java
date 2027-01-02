@@ -499,15 +499,29 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         return getBbHeight();
     }
 
-    /** @return the part of a body of this mob that needs room */
-    public final AABB walkingBox(AABB body) {
+    /**
+     * What of it can be hit when it stands there. Somebody whose looks are larger than its body returns more than that
+     * body, which alone needs room, see {@link #walkingBox}.
+     */
+    protected AABB hitBox(Vec3 place, AABB body) {
+        return body;
+    }
+
+    @Override
+    protected final AABB makeBoundingBox(Vec3 place) {
+        return hitBox(place, super.makeBoundingBox(place));
+    }
+
+    /** @return the part of this mob that needs room when it stands there */
+    public final AABB walkingBox(Vec3 place) {
+        AABB body = super.makeBoundingBox(place);
         return clearance() < body.getYsize() ? body.setMaxY(body.minY + clearance()) : body;
     }
 
     @Override
     public void move(MoverType type, Vec3 movement) {
-        AABB body = getBoundingBox(), walking = walkingBox(body);
-        if (walking == body) {
+        AABB walking = walkingBox(position());
+        if (walking.equals(getBoundingBox())) {
             super.move(type, movement);
             return;
         }

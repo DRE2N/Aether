@@ -20,6 +20,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.bukkit.Bukkit;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
@@ -192,6 +194,11 @@ public class BroodmotherBoss extends ActionBoss {
     @Override
     protected EntityDimensions getDefaultDimensions(Pose pose) {
         return BODY;
+    }
+
+    @Override
+    protected AABB hitBox(Vec3 place, AABB body) {
+        return BroodMoves.hitBox(place, yBodyRot, body);
     }
 
     @Override

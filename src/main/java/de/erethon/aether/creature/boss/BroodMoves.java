@@ -1,5 +1,7 @@
 package de.erethon.aether.creature.boss;
 
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.bukkit.Location;
 import org.bukkit.util.Vector;
 
@@ -64,6 +66,17 @@ final class BroodMoves {
     static final int EGGS_PER_CLUTCH = 4;
     /** From the middle of the nest to where she spins for the second time. */
     static final double ASIDE = 6;
+
+    /** From her head to the end of her abdomen, which is as high as that. In blocks, seen from her middle. */
+    private static final double FRONT = 3, BACK = 8, SIDE = 2.3, TOP = 7.5;
+
+    /** @return a box around her and all of her long body, whichever way she looks */
+    static AABB hitBox(Vec3 place, float yaw, AABB body) {
+        double x = -Math.sin(Math.toRadians(yaw)), z = Math.cos(Math.toRadians(yaw)), middle = (FRONT - BACK) / 2, length = (FRONT + BACK) / 2;
+        double wide = Math.abs(x) * length + Math.abs(z) * SIDE, deep = Math.abs(z) * length + Math.abs(x) * SIDE;
+        Vec3 center = place.add(x * middle, 0, z * middle);
+        return body.minmax(new AABB(center.x - wide, place.y, center.z - deep, center.x + wide, place.y + TOP, center.z + deep));
+    }
 
     static Vector way(double degrees) {
         return new Vector(Math.cos(Math.toRadians(degrees)), 0, Math.sin(Math.toRadians(degrees)));

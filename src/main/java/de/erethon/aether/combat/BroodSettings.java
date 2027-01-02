@@ -39,7 +39,7 @@ public record BroodSettings(int jumpTicks, int clutchTicks, int ripenTicks, Help
             .number("boss.jump.everySeconds", "Jumps on a player every (seconds)", 20, 5, 300, 1,
                     "On average. The real time is up to 40 % shorter or longer. Her jumps at certain shares of her health come on top.")
             .group("Eggs", "Broodmother_Egg")
-            .number("boss.brood.clutchSeconds", "New egg every (seconds)", 7, 2, 300, 1, "Two at once from half of her health on. Up to twelve eggs lie in the nest.")
+            .number("boss.brood.clutchSeconds", "New egg every (seconds)", 7, 2, 300, 0.25, "Two at once from half of her health on. Up to twelve eggs lie in the nest.")
             .number("boss.brood.ripenSeconds", "Eggs hatch after (seconds)", 14, 3, 120, 1, "Players hear knocking for the last four seconds.")
             .helper("boss.brood.egg", "an egg", "the Broodmother", 1, 0)
             .group("Spiderlings", "Broodmother_Spiderling")

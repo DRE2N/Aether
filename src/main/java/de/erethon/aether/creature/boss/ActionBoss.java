@@ -26,6 +26,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -160,6 +162,12 @@ public abstract class ActionBoss extends AbstractAetherBoss {
         setBreakbarMax(100);
         setupBossBar(data.getDisplayName());
         showDefianceBar();
+    }
+
+    /** As large as its model, or shots at its chest and its head would go through. */
+    @Override
+    protected AABB hitBox(Vec3 place, AABB body) {
+        return modelBox(place, body);
     }
 
     // -- For bosses
