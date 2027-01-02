@@ -13,9 +13,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** A line with a bar at the top of the screen that says what is about to happen in a fight, and when. */
+/**
+ * A line with a bar at the top of the screen that says what is about to happen in a fight, and when. Without hints it only
+ * says what {@link #state} is given, so that players have to find out themselves how a fight works.
+ */
 public final class Omen {
 
+    private final boolean hints;
     private final OmenBar bar = new OmenBar();
     /** For players who have to do something else than the others. */
     private final Map<UUID, OmenBar> own = new HashMap<>();
@@ -23,14 +27,33 @@ public final class Omen {
     private final Set<UUID> viewers = new HashSet<>();
     private boolean shown;
 
-    /** @param share how much time is left, from 0 to 1 */
+    /** @param hints whether players are told what to do */
+    public Omen(boolean hints) {
+        this.hints = hints;
+    }
+
+    public boolean hasHints() {
+        return hints;
+    }
+
+    /**
+     * A hint for everybody.
+     *
+     * @param share how much time is left, from 0 to 1
+     */
     public void show(@NotNull Component text, @NotNull OmenBar.Mood mood, double share) {
+        if (hints) state(text, mood, share);
+    }
+
+    /** Shown without hints as well. Only for what gives nothing away and cannot be seen in the fight, such as the time left. */
+    public void state(@NotNull Component text, @NotNull OmenBar.Mood mood, double share) {
         shown = true;
         bar.update(text, mood, share);
     }
 
-    /** One player reads this instead of what the others see. Only lasts for this tick, so it has to be said again. */
+    /** A hint that one player reads instead of what the others see. Only lasts for this tick, so it has to be said again. */
     public void tell(@NotNull Player player, @NotNull Component text, @NotNull OmenBar.Mood mood, double share) {
+        if (!hints) return;
         told.add(player.getUniqueId());
         own.computeIfAbsent(player.getUniqueId(), id -> new OmenBar()).update(text, mood, share);
     }

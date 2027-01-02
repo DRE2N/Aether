@@ -5,3 +5,7 @@ maxCampMobs: 0
 # How many blocks away from a dying monster somebody who hurt it still gets loot and experience. A monster always counts
 # everybody it would still follow, so this only matters if it is more than that. 0 leaves it at that distance.
 rewardDistance: 0
+
+# Whether raid bosses tell players what is about to happen and what to do about it. Without this, players have to find
+# out themselves. Names and times of trials are always shown.
+bossHints: false

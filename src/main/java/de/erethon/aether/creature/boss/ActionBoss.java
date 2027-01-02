@@ -96,7 +96,7 @@ public abstract class ActionBoss extends AbstractAetherBoss {
     protected final ScreenEffects effects = new ScreenEffects();
     protected final Echoes echoes = new Echoes();
     private final Pursuit pursuit = new Pursuit();
-    protected final Omen omen = new Omen();
+    protected final Omen omen = new Omen(Aether.getInstance().getConfig().getBoolean("bossHints", false));
     protected final Tether tether = new Tether();
     private final List<Tether> lashes = new ArrayList<>();
     private final Reflection reflection = new Reflection();

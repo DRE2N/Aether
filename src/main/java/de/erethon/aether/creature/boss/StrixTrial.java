@@ -261,7 +261,7 @@ abstract class StrixTrial extends StrixSection {
 
     private void announce() {
         play(CHAPTER, 1.5f, 0.6f);
-        players().forEach(player -> player.showTitle(Title.title(name(), rule(), TITLE)));
+        players().forEach(player -> player.showTitle(Title.title(name(), her.omen.hasHints() ? rule() : Component.empty(), TITLE)));
     }
 
     private void next() {
@@ -286,6 +286,11 @@ abstract class StrixTrial extends StrixSection {
     }
 
     private void show() {
+        if (!her.omen.hasHints()) {
+            boolean after = stage == Stage.AFTER;
+            her.omen.state(name(), !after ? OmenBar.Mood.CHANCE : lastSolved ? OmenBar.Mood.DONE : OmenBar.Mood.DANGER, stage == Stage.ROUND ? share() : 1);
+            return;
+        }
         switch (stage) {
             case INTRO -> her.omen.show(name(), OmenBar.Mood.CHANCE, 1);
             case PRELUDE -> her.omen.show(task(round), OmenBar.Mood.CHANCE, 1);
