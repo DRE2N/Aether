@@ -3,6 +3,7 @@ package de.erethon.aether.creature;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.core.component.DataComponents;
+import com.magmaguy.freeminecraftmodels.customentity.core.OBBHitDetection;
 import com.magmaguy.freeminecraftmodels.utils.DataMappings;
 import de.erethon.aether.ai.LowClearanceNavigation;
 import de.erethon.papyrus.combat.CombatContext;
@@ -645,9 +646,11 @@ public class AetherBaseMob extends Monster implements RangedAttackMob, CrossbowA
         }
         // Model hitboxes can forward an attack without vanilla's normal packet reach validation.
         // Use the player's configured entity-interaction range against the underlying mob bounds.
-        // Skills also name the player as the direct source, but bring their own range.
+        // Hits from the client are left alone. The server checked them with some room for lag, as players see mobs where
+        // they were a moment ago. Skills also name the player as the direct source, but bring their own range.
         if (source.getEntity() instanceof ServerPlayer player
                 && source.getDirectEntity() == player
+                && OBBHitDetection.applyDamage
                 && isMeleeHit()
                 && !isWithinPlayerInteractionRange(player)) {
             return false;
